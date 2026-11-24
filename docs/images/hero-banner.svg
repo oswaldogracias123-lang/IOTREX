@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#052e16"/>
+      <stop offset="48%" stop-color="#064e3b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="85%" cy="20%" r="40%">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="15%" cy="85%" r="35%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="360" rx="18" fill="url(#bgGrad)"/>
+  <rect width="1200" height="360" rx="18" fill="url(#grid)"/>
+  <rect width="1200" height="360" rx="18" fill="url(#glow1)"/>
+  <rect width="1200" height="360" rx="18" fill="url(#glow2)"/>
+  <rect x="0" y="0" width="1200" height="6" rx="3" fill="url(#accentGrad)"/>
+
+  <!-- Decorative live telemetry sparkline on right -->
+  <g transform="translate(815, 58)">
+    <rect x="0" y="0" width="335" height="238" rx="14" fill="#0f172a" fill-opacity="0.72" stroke="#22c55e" stroke-opacity="0.35" stroke-width="1.5"/>
+    <text x="20" y="28" fill="#86efac" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">LIVE TELEMETRY STREAM • 1000ms</text>
+    <circle cx="312" cy="24" r="5" fill="#22c55e"/>
+
+    <!-- Mini KPI row -->
+    <rect x="18" y="42" width="94" height="54" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <text x="28" y="60" fill="#94a3b8" font-family="-apple-system,sans-serif" font-size="10" font-weight="600">TEMP / RH</text>
+    <text x="28" y="83" fill="#f8fafc" font-family="-apple-system,sans-serif" font-size="16" font-weight="800">27.4°C</text>
+
+    <rect x="120" y="42" width="94" height="54" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <text x="130" y="60" fill="#94a3b8" font-family="-apple-system,sans-serif" font-size="10" font-weight="600">WATER pH</text>
+    <text x="130" y="83" fill="#38bdf8" font-family="-apple-system,sans-serif" font-size="16" font-weight="800">6.85</text>
+
+    <rect x="222" y="42" width="95" height="54" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <text x="232" y="60" fill="#94a3b8" font-family="-apple-system,sans-serif" font-size="10" font-weight="600">SOIL MOIST</text>
+    <text x="232" y="83" fill="#4ade80" font-family="-apple-system,sans-serif" font-size="16" font-weight="800">68.2%</text>
+
+    <!-- Chart box -->
+    <rect x="18" y="108" width="299" height="84" rx="8" fill="#0b1220" stroke="#1e293b" stroke-width="1"/>
+    <line x1="28" y1="130" x2="307" y2="130" stroke="#1e293b" stroke-dasharray="3,3"/>
+    <line x1="28" y1="154" x2="307" y2="154" stroke="#1e293b" stroke-dasharray="3,3"/>
+    <line x1="28" y1="178" x2="307" y2="178" stroke="#1e293b" stroke-dasharray="3,3"/>
+    <polyline points="28,170 62,162 96,158 130,148 164,152 198,136 232,140 266,126 305,122" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="28,176 62,174 96,169 130,164 164,167 198,159 232,154 266,150 305,146" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.85"/>
+    <circle cx="305" cy="122" r="4" fill="#4ade80"/>
+    <circle cx="305" cy="146" r="3.5" fill="#38bdf8"/>
+
+    <!-- Status footer inside card -->
+    <rect x="18" y="202" width="144" height="24" rx="6" fill="#14532d" fill-opacity="0.8"/>
+    <text x="30" y="218" fill="#86efac" font-family="-apple-system,sans-serif" font-size="11" font-weight="700">ESP32-S3 • 8/8 LIVE</text>
+    <rect x="172" y="202" width="145" height="24" rx="6" fill="#0c4a6e" fill-opacity="0.8"/>
+    <text x="184" y="218" fill="#7dd3fc" font-family="-apple-system,sans-serif" font-size="11" font-weight="700">YOLO11 • 102 CLASSES</text>
+  </g>
+
+  <!-- Left Hero Typography -->
+  <g transform="translate(52, 54)">
+    <rect x="0" y="0" width="248" height="28" rx="14" fill="#16a34a" fill-opacity="0.22" stroke="#4ade80" stroke-opacity="0.5" stroke-width="1"/>
+    <text x="16" y="18" fill="#86efac" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.2">SMART FARMING • IOT + AI</text>
+
+    <text x="0" y="90" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="56" font-weight="900" letter-spacing="2">IOTREX</text>
+    <text x="228" y="90" fill="url(#accentGrad)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="24" font-weight="800">v2.0</text>
+
+    <text x="0" y="130" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="19" font-weight="600">Autonomous Precision Agriculture &amp; Real-Time Telemetry Ecosystem</text>
+    <text x="0" y="158" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14">ESP32-S3 Edge Firmware  •  Redis + MongoDB Instant Sync  •  YOLO11 Vision  •  Hindi &amp; English Neural Voice</text>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0, 190)">
+      <rect x="0" y="0" width="136" height="34" rx="17" fill="#0f172a" fill-opacity="0.75" stroke="#22c55e" stroke-opacity="0.5"/>
+      <text x="16" y="21" fill="#dcfce7" font-family="-apple-system,sans-serif" font-size="12" font-weight="700">8 Physical Sensors</text>
+
+      <rect x="148" y="0" width="144" height="34" rx="17" fill="#0f172a" fill-opacity="0.75" stroke="#38bdf8" stroke-opacity="0.5"/>
+      <text x="164" y="21" fill="#e0f2fe" font-family="-apple-system,sans-serif" font-size="12" font-weight="700">2 Zero-Reset Relays</text>
+
+      <rect x="304" y="0" width="140" height="34" rx="17" fill="#0f172a" fill-opacity="0.75" stroke="#f59e0b" stroke-opacity="0.5"/>
+      <text x="320" y="21" fill="#fef3c7" font-family="-apple-system,sans-serif" font-size="12" font-weight="700">Redis + MongoDB</text>
+
+      <rect x="456" y="0" width="146" height="34" rx="17" fill="#0f172a" fill-opacity="0.75" stroke="#a855f7" stroke-opacity="0.5"/>
+      <text x="472" y="21" fill="#f3e8ff" font-family="-apple-system,sans-serif" font-size="12" font-weight="700">EN / हिंदी Voice UI</text>
+    </g>
+
+    <text x="0" y="264" fill="#64748b" font-family="-apple-system,sans-serif" font-size="12" font-weight="600">Main Platform: http://localhost:5173   |   Hardware Diagnostics: http://localhost:5174   |   YOLO11 AI: http://127.0.0.1:8001</text>
+  </g>
+</svg>

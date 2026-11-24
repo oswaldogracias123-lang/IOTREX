@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380">
+  <rect width="1200" height="380" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- LEFT PANEL: LATENCY BAR CHART -->
+  <g transform="translate(32, 28)">
+    <rect width="560" height="324" rx="12" fill="#111827" stroke="#1e293b" stroke-width="1.5"/>
+    <text x="22" y="34" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="15" font-weight="800">REAL-TIME PIPELINE LATENCY PROFILE</text>
+    <text x="22" y="53" fill="#94a3b8" font-family="-apple-system,sans-serif" font-size="11.5">Measured response intervals across hardware, cache, DB, AI, and UI</text>
+
+    <!-- Bars -->
+    <g font-family="-apple-system,sans-serif" font-size="12" font-weight="600">
+      <text x="22" y="92" fill="#e2e8f0">Redis Hot Cache Write</text>
+      <rect x="210" y="78" width="14" height="20" rx="4" fill="#ef4444"/>
+      <text x="232" y="92" fill="#fca5a5" font-weight="800">&lt; 3 ms</text>
+
+      <text x="22" y="132" fill="#e2e8f0">MongoDB Collection Persist</text>
+      <rect x="210" y="118" width="28" height="20" rx="4" fill="#22c55e"/>
+      <text x="246" y="132" fill="#86efac" font-weight="800">~15 ms</text>
+
+      <text x="22" y="172" fill="#e2e8f0">Relay Command Queue</text>
+      <rect x="210" y="158" width="54" height="20" rx="4" fill="#f59e0b"/>
+      <text x="272" y="172" fill="#fde68a" font-weight="800">50 ms (0 resets)</text>
+
+      <text x="22" y="212" fill="#e2e8f0">YOLO11 Pest Inference</text>
+      <rect x="210" y="198" width="118" height="20" rx="4" fill="#c084fc"/>
+      <text x="336" y="212" fill="#e9d5ff" font-weight="800">~180 ms (102 cls)</text>
+
+      <text x="22" y="252" fill="#e2e8f0">USB Serial Log Bridge</text>
+      <rect x="210" y="238" width="198" height="20" rx="4" fill="#38bdf8"/>
+      <text x="416" y="252" fill="#bae6fd" font-weight="800">500 ms poll</text>
+
+      <text x="22" y="292" fill="#e2e8f0">Live Chart.js UI Refresh</text>
+      <rect x="210" y="278" width="278" height="20" rx="4" fill="#10b981"/>
+      <text x="496" y="292" fill="#6ee7b7" font-weight="800">1000 ms</text>
+    </g>
+  </g>
+
+  <!-- RIGHT PANEL: TELEMETRY & AI COVERAGE DONUT + METRICS -->
+  <g transform="translate(612, 28)">
+    <rect width="556" height="324" rx="12" fill="#111827" stroke="#1e293b" stroke-width="1.5"/>
+    <text x="22" y="34" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="15" font-weight="800">MONITORING &amp; INTELLIGENCE COVERAGE</text>
+    <text x="22" y="53" fill="#94a3b8" font-family="-apple-system,sans-serif" font-size="11.5">4 Dashboards • 8 Live Sensors • 2 Actuators • 6 N-P-K Cards • 102 Pest Classes</text>
+
+    <!-- Donut Chart -->
+    <g transform="translate(132, 192)">
+      <circle r="76" fill="none" stroke="#1e293b" stroke-width="24"/>
+      <!-- Air (30%) -->
+      <circle r="76" fill="none" stroke="#22c55e" stroke-width="24" stroke-dasharray="143 478" stroke-dashoffset="0" transform="rotate(-90)"/>
+      <!-- Water (30%) -->
+      <circle r="76" fill="none" stroke="#38bdf8" stroke-width="24" stroke-dasharray="143 478" stroke-dashoffset="-143" transform="rotate(-90)"/>
+      <!-- Plant/Soil (20%) -->
+      <circle r="76" fill="none" stroke="#f59e0b" stroke-width="24" stroke-dasharray="96 478" stroke-dashoffset="-286" transform="rotate(-90)"/>
+      <!-- AI Vision (20%) -->
+      <circle r="76" fill="none" stroke="#c084fc" stroke-width="24" stroke-dasharray="96 478" stroke-dashoffset="-382" transform="rotate(-90)"/>
+
+      <text x="0" y="-4" text-anchor="middle" fill="#ffffff" font-family="-apple-system,sans-serif" font-size="26" font-weight="900">100%</text>
+      <text x="0" y="18" text-anchor="middle" fill="#86efac" font-family="-apple-system,sans-serif" font-size="11" font-weight="700">EN + हिंदी</text>
+    </g>
+
+    <!-- Legend -->
+    <g transform="translate(248, 92)" font-family="-apple-system,sans-serif">
+      <rect x="0" y="0" width="286" height="46" rx="8" fill="#0f172a" stroke="#1e293b"/>
+      <circle cx="18" cy="23" r="6" fill="#22c55e"/>
+      <text x="34" y="20" fill="#f8fafc" font-size="12" font-weight="700">Air &amp; Pollution (30%)</text>
+      <text x="34" y="36" fill="#94a3b8" font-size="10.5">Temp, Humidity, MQ-2, Rain, Lux, Heat Index, ET₀</text>
+
+      <rect x="0" y="56" width="286" height="46" rx="8" fill="#0f172a" stroke="#1e293b"/>
+      <circle cx="18" cy="79" r="6" fill="#38bdf8"/>
+      <text x="34" y="76" fill="#f8fafc" font-size="12" font-weight="700">Water Quality (30%)</text>
+      <text x="34" y="92" fill="#94a3b8" font-size="10.5">pH (0–14), TDS (ppm), Turbidity, Pump Safety</text>
+
+      <rect x="0" y="112" width="286" height="46" rx="8" fill="#0f172a" stroke="#1e293b"/>
+      <circle cx="18" cy="135" r="6" fill="#f59e0b"/>
+      <text x="34" y="132" fill="#f8fafc" font-size="12" font-weight="700">Plant Health &amp; N-P-K (20%)</text>
+      <text x="34" y="148" fill="#94a3b8" font-size="10.5">Soil Moisture, N-P-K/Zn/Fe/Mg Organic Matrix</text>
+
+      <rect x="0" y="168" width="286" height="46" rx="8" fill="#0f172a" stroke="#1e293b"/>
+      <circle cx="18" cy="191" r="6" fill="#c084fc"/>
+      <text x="34" y="188" fill="#f8fafc" font-size="12" font-weight="700">YOLO11 Pest &amp; Crop AI (20%)</text>
+      <text x="34" y="204" fill="#94a3b8" font-size="10.5">102 Pest Classes • Annotated Boxes • Strict NULL</text>
+    </g>
+  </g>
+</svg>
