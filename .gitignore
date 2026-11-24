@@ -1,0 +1,35 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+.venv-ai/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build outputs
+dist/
+dist-ssr/
+code-esp/build/
+
+# Environment & Secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs & runtime queues
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+tools/live_serial.log
+tools/serial_cmd_queue.txt
+
+# OS & Editor files
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo

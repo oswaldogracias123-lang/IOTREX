@@ -1,0 +1,25 @@
+{
+  "name": "smart-farming-test-dashboard",
+  "version": "1.0.0",
+  "description": "Standalone ESP32-S3 Smart Farming Testing Dashboard & Serial Monitor",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "preview": "vite preview --port 5174",
+    "terminal": "cd .. && ./run_serial_terminal.sh"
+  },
+  "dependencies": {
+    "lucide-react": "^0.344.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.66",
+    "@types/react-dom": "^18.2.22",
+    "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.7.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.19",
+    "vite": "^5.1.6"
+  }
+}

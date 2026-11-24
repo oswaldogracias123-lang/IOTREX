@@ -1,0 +1,12 @@
+# Git ignore for ESP-IDF and secrets
+build/
+sdkconfig
+sdkconfig.old
+*.bin
+*.map
+.vscode/
+.idea/
+
+# Secret Wi-Fi credentials
+main/wifi_credentials.h
+components/**/wifi_credentials.h

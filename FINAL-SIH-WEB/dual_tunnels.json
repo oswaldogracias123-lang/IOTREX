@@ -1,0 +1,12 @@
+{
+  "web1": {
+    "name": "Main Platform (FINAL-SIH-WEB)",
+    "port": 5173,
+    "url": "https://principles-pipes-letting-south.trycloudflare.com"
+  },
+  "web2": {
+    "name": "Hardware Test Dashboard",
+    "port": 5174,
+    "url": "https://bee-cams-advise-marketplace.trycloudflare.com"
+  }
+}
