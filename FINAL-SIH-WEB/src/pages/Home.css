@@ -170,7 +170,7 @@ body {
 }
 
 .body2-image img {
-    width: 80%;
+    width: 100%;
     height: 350px;
     object-fit: cover;
     display: block;
@@ -256,16 +256,15 @@ body {
 .pcard4,
 .pcard5,
 .pcard6 {
-    width: 20%;
-    height: 70%;
+    width: 30%;
     overflow: hidden;
 }
 
 .pcard4 img,
 .pcard5 img,
 .pcard6 img {
-    width: 140%;
-    height: 400px;
+    width: 100%;
+    height: 380px;
     object-fit: cover;
     display: block;
 }

@@ -735,3 +735,328 @@ html, body, #root {
         font-size: 10px !important;
     }
 }
+
+
+/* ==========================================================================
+   100x Phone & Tablet Image + Layout Optimization for Public Pages
+   (Home, About, Monitoring, Contact, DashboardLanding, Login, Register)
+   ========================================================================== */
+
+/* Crisp dark gradient scrim on all Hero Banners so white text is always readable */
+.hero {
+    height: auto !important;
+}
+
+.hero-text {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+}
+
+.hero-text::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(125deg, rgba(12, 36, 10, 0.65) 0%, rgba(12, 36, 10, 0.28) 65%, rgba(0, 0, 0, 0.15) 100%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.hero-text img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center !important;
+}
+
+.hero-content {
+    z-index: 2 !important;
+}
+
+/* Tablet Optimization (<= 1024px) */
+@media (max-width: 1024px) {
+    .hero-text {
+        height: 440px !important;
+    }
+
+    .hero-content {
+        top: 50% !important;
+        left: 0 !important;
+        transform: translateY(-50%) !important;
+        width: 100% !important;
+        max-width: 720px !important;
+        padding: 28px 36px !important;
+    }
+
+    .hero-content h1 {
+        font-size: clamp(36px, 6vw, 54px) !important;
+        line-height: 1.12 !important;
+        margin-bottom: 12px !important;
+    }
+
+    .hero-content p {
+        font-size: clamp(17px, 2.6vw, 24px) !important;
+        line-height: 1.4 !important;
+        margin-bottom: 0 !important;
+    }
+
+    /* Home split sections */
+    .body,
+    .body2 {
+        padding: 40px 24px !important;
+        gap: 28px !important;
+        min-height: auto !important;
+    }
+
+    .Body-content,
+    .Body2-content {
+        width: 52% !important;
+        padding: 12px !important;
+    }
+
+    .Body-content h1,
+    .Body2-content h1 {
+        font-size: clamp(26px, 3.6vw, 34px) !important;
+    }
+
+    .body-image,
+    .body2-image {
+        width: 48% !important;
+    }
+
+    .body-image img,
+    .body2-image img {
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 4 / 3 !important;
+        object-fit: cover !important;
+        object-position: center !important;
+    }
+
+    /* Home photo galleries */
+    .services,
+    .services2 {
+        padding: 44px 24px !important;
+    }
+
+    .services h2,
+    .services2 h2 {
+        font-size: clamp(26px, 4vw, 34px) !important;
+    }
+
+    .services-container,
+    .services2-container {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 16px !important;
+    }
+
+    .pcard1, .pcard2, .pcard3,
+    .pcard4, .pcard5, .pcard6 {
+        width: 100% !important;
+        height: auto !important;
+    }
+
+    .pcard1 img, .pcard2 img, .pcard3 img,
+    .pcard4 img, .pcard5 img, .pcard6 img {
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 4 / 3 !important;
+        object-fit: cover !important;
+        object-position: center !important;
+    }
+
+    /* About & Monitoring alternating feature cards */
+    .section {
+        width: 94% !important;
+        padding: 36px 12px !important;
+    }
+
+    .card1, .card2, .card3, .card4, .card5, .card6, .card7 {
+        gap: 28px !important;
+        margin-bottom: 40px !important;
+        padding: 22px !important;
+    }
+
+    .image1, .image2, .image3, .image4, .image5, .image6, .image7 {
+        width: 46% !important;
+    }
+
+    .image1 img, .image2 img, .image3 img, .image4 img,
+    .image5 img, .image6 img, .image7 img {
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 4 / 3 !important;
+        object-fit: cover !important;
+    }
+
+    .content1, .content2, .content3, .content4, .content5, .content6, .content7 {
+        width: 54% !important;
+    }
+}
+
+/* Phone Optimization (<= 768px) */
+@media (max-width: 768px) {
+    .hero-text {
+        height: 320px !important;
+    }
+
+    .hero-content {
+        padding: 20px 18px !important;
+    }
+
+    .hero-content h1 {
+        font-size: clamp(26px, 7.5vw, 38px) !important;
+    }
+
+    .hero-content p {
+        font-size: clamp(14.5px, 4vw, 18px) !important;
+    }
+
+    /* Home split sections stack cleanly with crisp 16:10 hero photos */
+    .body,
+    .body2 {
+        flex-direction: column-reverse !important;
+        padding: 28px 16px !important;
+        gap: 18px !important;
+    }
+
+    .Body-content,
+    .Body2-content,
+    .body-image,
+    .body2-image {
+        width: 100% !important;
+        padding: 0 !important;
+    }
+
+    .Body-content h1,
+    .Body2-content h1 {
+        font-size: 24px !important;
+        margin-bottom: 12px !important;
+    }
+
+    .Body-content p,
+    .Body2-content p {
+        font-size: 15px !important;
+        line-height: 1.6 !important;
+    }
+
+    .body-image img,
+    .body2-image img {
+        aspect-ratio: 16 / 10 !important;
+    }
+
+    /* Home photo galleries: 2 columns on wider phones, 1 column on narrow phones */
+    .services,
+    .services2 {
+        padding: 32px 16px !important;
+    }
+
+    .services h3,
+    .services2 h3 {
+        font-size: 16px !important;
+    }
+
+    .services h2,
+    .services2 h2 {
+        font-size: 23px !important;
+    }
+
+    .services-intro,
+    .services2-intro {
+        font-size: 15px !important;
+        line-height: 1.5 !important;
+    }
+
+    .services-container,
+    .services2-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+        margin-top: 20px !important;
+    }
+
+    .services-container > :last-child,
+    .services2-container > :last-child {
+        grid-column: 1 / -1;
+    }
+
+    .services-container > :last-child img,
+    .services2-container > :last-child img {
+        aspect-ratio: 16 / 9 !important;
+    }
+
+    .dtext {
+        min-height: auto !important;
+        padding: 32px 16px !important;
+    }
+
+    .dtext-content h1 {
+        font-size: 26px !important;
+    }
+
+    .dtext-content p {
+        font-size: 15px !important;
+    }
+
+    /* About & Monitoring cards stack cleanly: image always on top, full width 16:10 */
+    .section {
+        width: 100% !important;
+        padding: 20px 14px !important;
+    }
+
+    .card1, .card2, .card3, .card4, .card5, .card6, .card7 {
+        flex-direction: column !important;
+        gap: 16px !important;
+        margin-bottom: 24px !important;
+        padding: 16px !important;
+        border: 1px solid #e2ece0;
+    }
+
+    .image1, .image2, .image3, .image4, .image5, .image6, .image7,
+    .content1, .content2, .content3, .content4, .content5, .content6, .content7 {
+        width: 100% !important;
+    }
+
+    .image1 img, .image2 img, .image3 img, .image4 img,
+    .image5 img, .image6 img, .image7 img {
+        aspect-ratio: 16 / 10 !important;
+    }
+
+    .content1 h2, .content2 h2, .content3 h2, .content4 h2,
+    .content5 h2, .content6 h2, .content7 h2 {
+        font-size: 21px !important;
+        margin-bottom: 10px !important;
+    }
+
+    .content1 p, .content2 p, .content3 p, .content4 p,
+    .content5 p, .content6 p, .content7 p {
+        font-size: 14.5px !important;
+        line-height: 1.6 !important;
+        margin-bottom: 10px !important;
+    }
+
+    /* Contact page */
+    .Text1 {
+        padding: 28px 16px !important;
+    }
+
+    .Text1 h2 {
+        font-size: 24px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .hero-text {
+        height: 270px !important;
+    }
+
+    .services-container,
+    .services2-container {
+        grid-template-columns: 1fr !important;
+    }
+
+    .services-container > :last-child img,
+    .services2-container > :last-child img {
+        aspect-ratio: 16 / 10 !important;
+    }
+}

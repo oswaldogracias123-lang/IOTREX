@@ -70,7 +70,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
             events: [
                 {
                     time: nowTime,
-                    icon: '⚠️',
+                    icon: '',
                     level: 'high',
                     title: {
                         en: 'NODE 1 SENSOR CONNECTION LOST',
@@ -115,7 +115,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
     if (telemetry.isPreviousData) {
         events.push({
             time: telemetry.lastSeenTime || nowTime,
-            icon: '💾',
+            icon: '',
             level: 'medium',
             title: {
                 en: 'DISPLAYING LAST SYNCED DATABASE TELEMETRY',
@@ -138,7 +138,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
     if (telemetry.gasDetected) {
         events.push({
             time: nowTime,
-            icon: '🚨',
+            icon: '',
             level: 'high',
             title: { en: 'CRITICAL: GAS / SMOKE DETECTED', hi: 'गंभीर: गैस / धुआँ पाया गया', mr: 'तातडीचा इशारा: गॅस किंवा धूर आढळला' },
             details: {
@@ -167,7 +167,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
         if (temp > 35) {
             events.push({
                 time: nowTime,
-                icon: '🌡️',
+                icon: '',
                 level: 'high',
                 title: { en: `HEAT STRESS ALERT (${temp.toFixed(1)}°C)`, hi: `अत्यधिक गर्मी अलर्ट (${temp.toFixed(1)}°C)`, mr: `उष्णता ताण इशारा (${temp.toFixed(1)}°C)` },
                 details: {
@@ -193,7 +193,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
         } else if (temp < 15) {
             events.push({
                 time: nowTime,
-                icon: '❄️',
+                icon: '',
                 level: 'medium',
                 title: { en: `COLD STRESS WATCH (${temp.toFixed(1)}°C)`, hi: `ठंड का तनाव अलर्ट (${temp.toFixed(1)}°C)`, mr: `थंडीचा ताण इशारा (${temp.toFixed(1)}°C)` },
                 details: {
@@ -233,7 +233,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
         if (hum > 80) {
             events.push({
                 time: nowTime,
-                icon: '🌫️',
+                icon: '',
                 level: 'medium',
                 title: { en: `HIGH HUMIDITY — FUNGAL RISK (${hum.toFixed(0)}%)`, hi: `उच्च आर्द्रता — फफूंद जोखिम (${hum.toFixed(0)}%)`, mr: `जास्त आर्द्रता — बुरशीचा धोका (${hum.toFixed(0)}%)` },
                 details: {
@@ -272,7 +272,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
     if (telemetry.rainDetected) {
         events.push({
             time: nowTime,
-            icon: '🌧️',
+            icon: '',
             level: 'medium',
             title: { en: 'ACTIVE RAINFALL DETECTED', hi: 'वर्षा का पता चला', mr: 'पाऊस सुरू झाल्याची नोंद' },
             details: {
@@ -323,7 +323,7 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
 
     events.push({
         time: nowTime,
-        icon: '📡',
+        icon: '',
         level: 'positive',
         title: {
             en: telemetry.isPreviousData ? 'DATABASE HISTORICAL SYNC ACTIVE' : 'NODE 1 TELEMETRY STREAMING LIVE',
@@ -373,7 +373,7 @@ export function buildWaterIntelligence(telemetry) {
             events: [
                 {
                     time: nowTime,
-                    icon: '⚠️',
+                    icon: '',
                     level: 'high',
                     title: { en: 'NODE 2 WATER NODE OFFLINE', hi: 'नोड 2 जल सेंसर ऑफ़लाइन', mr: 'नोड २ पाणी सेन्सर ऑफलाईन' },
                     details: {
@@ -412,7 +412,7 @@ export function buildWaterIntelligence(telemetry) {
     if (telemetry.isPreviousData) {
         events.push({
             time: telemetry.lastSeenTime || nowTime,
-            icon: '💾',
+            icon: '',
             level: 'medium',
             title: { en: 'DISPLAYING LAST SYNCED WATER TELEMETRY', hi: 'पिछला डेटाबेस जल डेटा दिखाया जा रहा है', mr: 'मागील जतन केलेली पाणी माहिती दाखवत आहे' },
             details: {
@@ -427,7 +427,7 @@ export function buildWaterIntelligence(telemetry) {
         if (ph >= 12.5 || ph <= 1.5) {
             events.push({
                 time: nowTime,
-                icon: '🔌',
+                icon: '',
                 level: 'high',
                 title: { en: `EXTREME pH READING (${ph.toFixed(2)}) — CHECK PROBE`, hi: `अत्यधिक पीएच मान (${ph.toFixed(2)}) — प्रोब जाँचें`, mr: `अतिरेकी पीएच वाचन (${ph.toFixed(2)}) — सेन्सर तपासा` },
                 details: {
@@ -453,7 +453,7 @@ export function buildWaterIntelligence(telemetry) {
         } else if (ph < 6.0) {
             events.push({
                 time: nowTime,
-                icon: '🧪',
+                icon: '',
                 level: 'high',
                 title: { en: `ACIDIC WATER ALERT (pH ${ph.toFixed(2)})`, hi: `अम्लीय जल अलर्ट (pH ${ph.toFixed(2)})`, mr: `आम्लयुक्त पाणी इशारा (pH ${ph.toFixed(2)})` },
                 details: {
@@ -479,7 +479,7 @@ export function buildWaterIntelligence(telemetry) {
         } else if (ph > 7.5) {
             events.push({
                 time: nowTime,
-                icon: '🧪',
+                icon: '',
                 level: 'high',
                 title: { en: `ALKALINE WATER ALERT (pH ${ph.toFixed(2)})`, hi: `क्षारीय जल अलर्ट (pH ${ph.toFixed(2)})`, mr: `क्षारीय पाणी इशारा (pH ${ph.toFixed(2)})` },
                 details: {
@@ -519,7 +519,7 @@ export function buildWaterIntelligence(telemetry) {
         if (tds > 1000) {
             events.push({
                 time: nowTime,
-                icon: '💧',
+                icon: '',
                 level: 'high',
                 title: { en: `HIGH SALINITY / TDS (${tds} ppm)`, hi: `उच्च लवणता / टीडीएस (${tds} ppm)`, mr: `जास्त क्षारता / टीडीएस (${tds} ppm)` },
                 details: {
@@ -570,7 +570,7 @@ export function buildWaterIntelligence(telemetry) {
     if (telemetry.pumpState === 'ON') {
         events.push({
             time: nowTime,
-            icon: '🚰',
+            icon: '',
             level: 'positive',
             title: { en: 'DC IRRIGATION PUMP RUNNING', hi: 'डीसी सिंचाई पंप चल रहा है', mr: 'डीसी सिंचन पंप सुरू आहे' },
             details: {
@@ -583,7 +583,7 @@ export function buildWaterIntelligence(telemetry) {
 
     events.push({
         time: nowTime,
-        icon: '📡',
+        icon: '',
         level: 'positive',
         title: {
             en: telemetry.isPreviousData ? 'DATABASE HISTORICAL SYNC ACTIVE' : 'NODE 2 TELEMETRY STREAMING LIVE',
@@ -615,7 +615,7 @@ export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
     if (waterloggingData?.flood_risk_level && waterloggingData.flood_risk_level !== 'NONE') {
         events.push({
             time: nowTime,
-            icon: '🌊',
+            icon: '',
             level: waterloggingData.flood_risk_level === 'CRITICAL' ? 'high' : 'medium',
             title: {
                 en: `${waterloggingData.flood_risk_level} WATERLOGGING / ROOT ROT RISK`,
@@ -639,7 +639,7 @@ export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
         const conf = aiResult.confidence_score ?? '--';
         events.push({
             time: nowTime,
-            icon: '🔬',
+            icon: '',
             level: 'high',
             title: {
                 en: `AI DISEASE DETECTED: ${aiResult.disease_name.toUpperCase()} (${conf}%)`,
@@ -667,7 +667,7 @@ export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
         if (moistNum < 30) {
             events.push({
                 time: nowTime,
-                icon: '🏜️',
+                icon: '',
                 level: 'high',
                 title: { en: `LOW SOIL MOISTURE (${moistNum}%) — DROUGHT STRESS`, hi: `कम मिट्टी नमी (${moistNum}%) — सूखा तनाव`, mr: `कमी मातीतील ओलावा (${moistNum}%) — पाण्याचा ताण` },
                 details: {
@@ -726,7 +726,7 @@ export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
     if (events.length === 0) {
         events.push({
             time: nowTime,
-            icon: '🌱',
+            icon: '',
             level: 'positive',
             title: { en: 'CANOPY & ROOT ZONE MONITORING NOMINAL', hi: 'कैनोपी एवं जड़ क्षेत्र निगरानी सामान्य', mr: 'पीक आणि मुळांचे निरीक्षण सामान्य आहे' },
             details: {
@@ -753,7 +753,7 @@ export function buildPestIntelligence(pestName, pestCount, severity, confidence)
     if (count > 0 && pestName && !/no pest/i.test(pestName)) {
         events.push({
             time: nowTime,
-            icon: '🐛',
+            icon: '',
             level: sev === 'HIGH' || sev === 'CRITICAL' ? 'high' : 'medium',
             title: {
                 en: `ACTIVE PEST ALERT: ${pestName.toUpperCase()} (×${count}, ${sev})`,
@@ -794,7 +794,7 @@ export function buildPestIntelligence(pestName, pestCount, severity, confidence)
     } else {
         events.push({
             time: nowTime,
-            icon: '🛡️',
+            icon: '',
             level: 'positive',
             title: { en: 'BIO-SECURITY CLEAR — ZERO ACTIVE PESTS', hi: 'जैव-सुरक्षा सुरक्षित — कोई सक्रिय कीट नहीं', mr: 'पीक सुरक्षित — कोणतीही सक्रिय कीड नाही' },
             details: {
