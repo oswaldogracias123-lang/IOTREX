@@ -48,14 +48,15 @@ export async function getPreviousMongoDbSensorValues() {
             temperature: prevAir?.current_temperature ?? null,
             humidity: prevAir?.current_humidity ?? null,
             co2: prevAir?.co2_ppm ?? null,
-            gasDetected: prevAir ? (prevAir.smoke_gas_status === 'GAS_DETECTED' || prevAir.smoke_gas_status === 'DETECTED') : null,
+            gasDetected: prevAir ? (prevAir.gas_detected === true || prevAir.smoke_gas_status === 'GAS_DETECTED' || prevAir.smoke_gas_status === 'DETECTED') : null,
+            rainDetected: prevAir ? Boolean(prevAir.rain_detected) : false,
             ph: prevWater?.current_ph ?? null,
             tds_ppm: prevWater?.tds_ppm ?? null,
             turbidity_ntu: prevWater?.turbidity_ntu ?? null,
             soil_moisture: prevSoil?.moisture_percentage ?? null,
             lux: prevLight?.lux_value ?? null,
             water_temperature: prevWater?.current_water_temp ?? null,
-            recorded_at: prevAir?.recorded_at || prevWater?.recorded_at || prevSoil?.recorded_at || null
+            recorded_at: prevAir?.recorded_at || prevWater?.recorded_at || prevSoil?.recorded_at || prevLight?.recorded_at || null
         };
     } catch (err) {
         console.warn('[Telemetry Pipeline] Error fetching previous MongoDB records:', err.message);
@@ -279,14 +280,19 @@ export async function getDynamicTelemetry(forceNetworkOnline = null) {
             }
         } catch (_rErr) { }
 
-        // 2. If not in Redis, extract last known connected data from MongoDB
+        // 2. If not in Redis, extract latest complete sensor snapshot from MongoDB
         if (!resolvedData) {
             const prevMongo = await getPreviousMongoDbSensorValues();
             if (prevMongo) {
+                const isFreshCloudLive = Boolean(
+                    prevMongo.recorded_at &&
+                    (Date.now() - new Date(prevMongo.recorded_at).getTime()) < 30000
+                );
                 resolvedData = {
-                    isLive: false,
-                    isHistorical: true,
-                    dataSource: 'MONGODB_PREVIOUS_DATA',
+                    isLive: isFreshCloudLive,
+                    isHistorical: !isFreshCloudLive,
+                    dataSource: isFreshCloudLive ? 'MONGODB_ATLAS_LIVE' : 'MONGODB_PREVIOUS_DATA',
+                    timestamp: prevMongo.recorded_at || new Date().toISOString(),
                     last_sensor_connection: prevMongo.recorded_at,
                     temperature: prevMongo.temperature,
                     humidity: prevMongo.humidity,
@@ -297,21 +303,31 @@ export async function getDynamicTelemetry(forceNetworkOnline = null) {
                     turbidity_ntu: prevMongo.turbidity_ntu,
                     soil_moisture: prevMongo.soil_moisture,
                     lux: prevMongo.lux,
-                    rainDetected: false,
+                    rainDetected: prevMongo.rainDetected ?? false,
                     water_temperature: prevMongo.water_temperature,
                     node1: {
-                        online: false,
-                        isPreviousData: true,
-                        recorded_at: prevMongo.recorded_at
+                        online: isFreshCloudLive,
+                        isPreviousData: !isFreshCloudLive,
+                        recorded_at: prevMongo.recorded_at,
+                        temperature: prevMongo.temperature,
+                        humidity: prevMongo.humidity,
+                        lux: prevMongo.lux,
+                        gasDetected: prevMongo.gasDetected,
+                        rainDetected: prevMongo.rainDetected ?? false
                     },
                     node2: {
-                        online: false,
-                        isPreviousData: true,
-                        recorded_at: prevMongo.recorded_at
+                        online: isFreshCloudLive,
+                        isPreviousData: !isFreshCloudLive,
+                        recorded_at: prevMongo.recorded_at,
+                        ph: prevMongo.ph,
+                        tds_ppm: prevMongo.tds_ppm,
+                        turbidity_ntu: prevMongo.turbidity_ntu,
+                        soil_moisture: prevMongo.soil_moisture
                     }
                 };
-                dataSource = 'MONGODB_PREVIOUS_DATA';
-                setCache(SENSOR_CACHE_KEY, resolvedData, 86400).catch(() => {});
+                dataSource = resolvedData.dataSource;
+                // Short 5s TTL so cloud Render/Vercel always picks up fresh Mac -> MongoDB Atlas sensor writes
+                setCache(SENSOR_CACHE_KEY, resolvedData, 5).catch(() => {});
             }
         }
 

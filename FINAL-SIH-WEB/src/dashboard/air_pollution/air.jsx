@@ -63,19 +63,19 @@ const AirPollutionDashboard = () => {
                 let isPreviousData = Boolean(node1.isPreviousData || data.status === 'FALLBACK_DATABASE');
                 let lastSeenTime = node1.lastSeen || node1.recorded_at || null;
 
-                // Fallback to previous data from the database if live node is offline or readings are null
-                if ((!online || tempVal === null) && !isPreviousData) {
+                // Fallback to previous data from the database if temperature is missing or live node is offline
+                if (tempVal === null || (!online && !isPreviousData)) {
                     try {
                         const { data: dbLogs } = await fetchAirQualityLogs(1);
                         if (dbLogs && dbLogs.length > 0) {
                             const latest = dbLogs[0];
-                            tempVal = latest.current_temperature ?? null;
-                            humVal = latest.current_humidity ?? null;
-                            luxVal = latest.lux_value ?? null;
-                            gasVal = latest.smoke_gas_status ? (latest.smoke_gas_status === 'DETECTED') : null;
-                            rainVal = null;
+                            tempVal = tempVal ?? latest.current_temperature ?? null;
+                            humVal = humVal ?? latest.current_humidity ?? null;
+                            luxVal = luxVal ?? latest.lux_value ?? null;
+                            gasVal = gasVal ?? (latest.gas_detected === true || latest.smoke_gas_status === 'DETECTED' || latest.smoke_gas_status === 'GAS_DETECTED');
+                            rainVal = rainVal ?? Boolean(latest.rain_detected);
                             isPreviousData = true;
-                            lastSeenTime = latest.recorded_at;
+                            lastSeenTime = lastSeenTime || latest.recorded_at;
                         }
                     } catch (_err) {}
                 }
