@@ -78,3 +78,37 @@
     border-color: #65b32e;
     color: #ffffff;
 }
+
+@media (max-width: 900px) {
+    .footer {
+        flex-direction: column;
+        gap: 28px;
+        padding: 40px 28px;
+        min-height: auto;
+    }
+    .footer-info {
+        max-width: 100%;
+    }
+    .footer-info h3 {
+        font-size: 28px;
+    }
+    .social-links {
+        position: static;
+        margin-top: 8px;
+    }
+}
+
+@media (max-width: 480px) {
+    .footer {
+        padding: 32px 18px;
+    }
+    .footer-links {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+    }
+    .social-links a {
+        width: 42px;
+        height: 42px;
+    }
+}

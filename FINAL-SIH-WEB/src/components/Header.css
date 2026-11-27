@@ -1,11 +1,14 @@
 .top-header {
     width: 90%;
     max-width: 1100px;
-    height: 40px;
+    min-height: 40px;
+    padding: 6px 0;
     margin: auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
     border-bottom: 1px solid #eef2f7;
     font-size: 13px;
     background-color: #ffffff;
@@ -112,4 +115,31 @@
     height: 16px;
     background: #dcdcdc;
     display: inline-block;
+}
+
+@media (max-width: 768px) {
+    .top-header {
+        width: 100%;
+        padding: 8px 16px;
+        font-size: 12px;
+    }
+    .top-right {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .system-badge {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .top-header {
+        justify-content: space-between;
+    }
+    .top-left {
+        font-size: 11px;
+    }
+    .divider {
+        display: none;
+    }
 }

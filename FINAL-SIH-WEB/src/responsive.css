@@ -1,0 +1,332 @@
+/* ============================================================================
+ * Global Responsive System — Phones, Tablets, Laptops & Wide Desktops
+ * ============================================================================ */
+
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
+}
+
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+}
+
+/* Touch-friendly controls across tablets & phones */
+button,
+a,
+input,
+select,
+textarea {
+    touch-action: manipulation;
+}
+
+/* Dashboard Sub-Navigation (Air / Water / Plant / Pest) */
+.sub-nav {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+
+.sub-nav .nav-links2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 14px;
+    min-width: max-content;
+}
+
+.sub-nav .nav-links2 a {
+    white-space: nowrap;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ============================================================================
+ * TABLET BREAKPOINT (<= 1024px)
+ * ============================================================================ */
+@media (max-width: 1024px) {
+    /* Public pages hero & split sections */
+    .hero,
+    .hero-text {
+        height: 460px;
+    }
+
+    .hero-content {
+        top: 40px !important;
+        left: 32px !important;
+        width: min(500px, calc(100% - 64px)) !important;
+        padding: 32px !important;
+    }
+
+    .hero-content h1 {
+        font-size: clamp(32px, 5.5vw, 56px) !important;
+    }
+
+    .hero-content p {
+        font-size: clamp(16px, 2.6vw, 24px) !important;
+    }
+
+    .body {
+        padding: 36px 24px !important;
+        gap: 24px;
+    }
+
+    .Body-content {
+        width: 55% !important;
+        padding: 20px !important;
+    }
+
+    .body-image {
+        width: 42% !important;
+    }
+
+    /* Dashboards: 2-column metric grids on tablets */
+    .air-pollution-page .temp,
+    .air-pollution-page .hum,
+    .water-quality-page .temp,
+    .water-quality-page .hum,
+    .plant-health-page .hum,
+    .pest-detection-page .hum {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 14px !important;
+    }
+
+    .air-pollution-page .graph,
+    .water-quality-page .graph,
+    .plant-health-page .graph,
+    .pest-detection-page .graph {
+        width: 100% !important;
+        padding: 14px !important;
+    }
+}
+
+/* ============================================================================
+ * SMALL TABLET & LARGE PHONE BREAKPOINT (<= 768px)
+ * ============================================================================ */
+@media (max-width: 768px) {
+    /* Sub-nav scrolls smoothly left/right on phones */
+    .sub-nav .nav-links2 {
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 8px;
+        padding: 8px 12px;
+    }
+
+    /* Public pages */
+    .hero,
+    .hero-text {
+        height: 380px !important;
+    }
+
+    .hero-content {
+        top: 24px !important;
+        left: 16px !important;
+        right: 16px !important;
+        width: calc(100% - 32px) !important;
+        padding: 22px !important;
+    }
+
+    .body {
+        flex-direction: column !important;
+        padding: 28px 16px !important;
+        min-height: auto !important;
+    }
+
+    .Body-content,
+    .body-image {
+        width: 100% !important;
+        padding: 10px 0 !important;
+    }
+
+    .Body-content h1 {
+        font-size: 28px !important;
+    }
+
+    .body-image img {
+        height: 240px !important;
+    }
+
+    /* Auth pages (Login / Register) */
+    .login-container,
+    .register-container {
+        flex-direction: column !important;
+        min-height: 100dvh;
+    }
+
+    .login-left,
+    .register-left,
+    .login-right,
+    .register-right {
+        width: 100% !important;
+        min-height: auto !important;
+        padding: 28px 18px !important;
+    }
+
+    .form-box {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 24px 18px !important;
+    }
+
+    /* Dashboard containers & cards */
+    .air-pollution-page .overview,
+    .water-quality-page .overview,
+    .plant-health-page .overview,
+    .pest-detection-page .overview,
+    .air-pollution-page .head,
+    .water-quality-page .head,
+    .plant-health-page .head,
+    .pest-detection-page .head {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+    }
+
+    .air-pollution-page .main,
+    .water-quality-page .main,
+    .plant-health-page .main,
+    .pest-detection-page .main {
+        flex-direction: column !important;
+        gap: 14px !important;
+    }
+
+    .air-pollution-page .left,
+    .air-pollution-page .right,
+    .water-quality-page .left,
+    .water-quality-page .right,
+    .plant-health-page .left,
+    .plant-health-page .right,
+    .pest-detection-page .left,
+    .pest-detection-page .right {
+        width: 100% !important;
+    }
+
+    .air-pollution-page .gly1,
+    .air-pollution-page .gly2,
+    .water-quality-page .gly1,
+    .water-quality-page .gly2,
+    .plant-health-page .gly1,
+    .plant-health-page .gly2,
+    .pest-detection-page .gly1,
+    .pest-detection-page .gly2,
+    .air-pollution-page .insights,
+    .water-quality-page .insights,
+    .plant-health-page .insights,
+    .pest-detection-page .insights {
+        flex-direction: column !important;
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    .air-pollution-page .panel,
+    .water-quality-page .panel,
+    .plant-health-page .panel,
+    .pest-detection-page .panel {
+        flex-direction: column !important;
+        gap: 12px !important;
+        padding: 14px !important;
+    }
+
+    .air-pollution-page .modes,
+    .water-quality-page .modes,
+    .plant-health-page .modes,
+    .pest-detection-page .modes,
+    .air-pollution-page .filters,
+    .water-quality-page .filters,
+    .plant-health-page .filters,
+    .pest-detection-page .filters {
+        width: 100% !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    .air-pollution-page .modes button,
+    .water-quality-page .modes button,
+    .plant-health-page .modes button,
+    .pest-detection-page .modes button,
+    .air-pollution-page .filters button,
+    .water-quality-page .filters button,
+    .plant-health-page .filters button,
+    .pest-detection-page .filters button,
+    .dlayout button {
+        min-height: 42px;
+        flex: 1 1 auto;
+    }
+
+    /* Charts stay inside viewport */
+    canvas {
+        max-width: 100% !important;
+        height: auto !important;
+    }
+
+    /* Modals fit phone screens */
+    .camera-modal-container,
+    .nutrient-modal-content {
+        width: 94vw !important;
+        max-width: 94vw !important;
+        max-height: 90dvh !important;
+        overflow-y: auto !important;
+    }
+
+    /* Profile & Notifications pages */
+    .notifications-page,
+    .profile-page {
+        padding: 16px 12px !important;
+    }
+}
+
+/* ============================================================================
+ * COMPACT PHONE BREAKPOINT (<= 480px)
+ * ============================================================================ */
+@media (max-width: 480px) {
+    .air-pollution-page .temp,
+    .air-pollution-page .hum,
+    .water-quality-page .temp,
+    .water-quality-page .hum,
+    .plant-health-page .hum,
+    .pest-detection-page .hum {
+        grid-template-columns: 1fr !important;
+    }
+
+    .air-pollution-page .head h1,
+    .water-quality-page .head h1,
+    .plant-health-page .head h1,
+    .pest-detection-page .head h1 {
+        font-size: 20px !important;
+    }
+
+    .air-pollution-page .unit,
+    .water-quality-page .unit,
+    .plant-health-page .unit,
+    .pest-detection-page .unit {
+        font-size: clamp(20px, 6vw, 28px) !important;
+        word-break: break-word;
+    }
+
+    .hero,
+    .hero-text {
+        height: 320px !important;
+    }
+
+    .hero-content {
+        padding: 16px !important;
+    }
+}

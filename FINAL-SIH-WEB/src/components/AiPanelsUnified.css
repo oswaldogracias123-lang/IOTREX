@@ -362,10 +362,65 @@
     border-radius: 2px;
 }
 
-/* Responsive Stacking */
-@media (max-width: 1120px) {
+/* Responsive Stacking: Tablet (2-col) & Mobile (1-col) */
+@media (max-width: 1180px) and (min-width: 769px) {
+    .plant-health-page .ai-panels,
+    .pest-detection-page .ai-panels {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        padding: 16px;
+    }
+    .plant-health-page .ai-panels > .manual-upload,
+    .pest-detection-page .ai-panels > .manual-upload {
+        grid-column: 1 / -1;
+    }
+    .plant-health-page .cam-frame,
+    .pest-detection-page .cam-frame,
+    .plant-health-page .output-frame,
+    .pest-detection-page .output-frame {
+        height: 300px !important;
+        min-height: 300px !important;
+        max-height: 300px !important;
+    }
+    .plant-health-page .upload-container,
+    .pest-detection-page .upload-container {
+        height: 220px !important;
+        min-height: 220px !important;
+        max-height: 220px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .plant-health-page .ai-model,
+    .pest-detection-page .ai-model {
+        padding: 14px 12px;
+    }
     .plant-health-page .ai-panels,
     .pest-detection-page .ai-panels {
         grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 12px;
+    }
+    .plant-health-page .cam-frame,
+    .pest-detection-page .cam-frame,
+    .plant-health-page .output-frame,
+    .pest-detection-page .output-frame,
+    .plant-health-page .upload-container,
+    .pest-detection-page .upload-container {
+        height: 250px !important;
+        min-height: 250px !important;
+        max-height: 250px !important;
+    }
+    .ai-panel-footer {
+        height: auto;
+        min-height: 52px;
+        padding: 10px 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .ai-ctrl-btn {
+        min-height: 40px;
+        padding: 8px 12px;
+        flex: 1 1 auto;
     }
 }
