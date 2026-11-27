@@ -1,0 +1,371 @@
+/* ============================================================================
+ * Unified 3-Panel AI Detection Layout for Crop AI Detection & Pest Detection
+ * Guarantees 100% symmetrical heights, headers, 340px viewports & 54px footers
+ * ============================================================================ */
+
+.plant-health-page .ai-model,
+.pest-detection-page .ai-model {
+    width: 100%;
+    padding: 20px 24px;
+    background: #f5f8f3;
+}
+
+.plant-health-page .ai-panels,
+.pest-detection-page .ai-panels {
+    width: 100%;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #dce6d8;
+    border-radius: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.plant-health-page .cam-panel,
+.pest-detection-page .cam-panel {
+    background: #ffffff !important;
+    border: 1.5px solid #cfe0c7 !important;
+    border-radius: 10px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    overflow: hidden !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+    height: auto !important;
+    min-width: 0 !important;
+}
+
+.plant-health-page .cam-panel:hover,
+.pest-detection-page .cam-panel:hover {
+    border-color: #65b32e !important;
+    box-shadow: 0 8px 22px rgba(27, 94, 32, 0.1) !important;
+    transform: none !important;
+}
+
+/* Uniform 48px Card Header */
+.plant-health-page .cam-panel-header,
+.pest-detection-page .cam-panel-header {
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    background: #f8fbf6 !important;
+    border-bottom: 1px solid #e2ece0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    flex-shrink: 0;
+}
+
+.plant-health-page .cam-panel-header h2,
+.pest-detection-page .cam-panel-header h2 {
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    color: #1e293b !important;
+    margin: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.plant-health-page .status-pill,
+.pest-detection-page .status-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0;
+}
+
+.plant-health-page .status-dot,
+.pest-detection-page .status-dot {
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+    flex-shrink: 0;
+}
+
+/* Uniform 340px Viewport Across ALL 3 Panels */
+.plant-health-page .cam-frame,
+.pest-detection-page .cam-frame,
+.plant-health-page .output-frame,
+.pest-detection-page .output-frame,
+.plant-health-page .upload-container,
+.pest-detection-page .upload-container {
+    height: 340px !important;
+    min-height: 340px !important;
+    max-height: 340px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    position: relative !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #0f172a !important;
+    border: none !important;
+    border-radius: 0 !important;
+    flex: none !important;
+}
+
+.plant-health-page .upload-container,
+.pest-detection-page .upload-container {
+    background: #f8fbf6 !important;
+    padding: 14px !important;
+}
+
+/* Live & AI Diagnostic Media Fill */
+.plant-health-page .ai-output-container,
+.pest-detection-page .ai-output-container,
+.plant-health-page .detection-image-container,
+.pest-detection-page .detection-image-container,
+.plant-health-page .ai-image-wrapper,
+.pest-detection-page .ai-image-wrapper {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+    background: #0f172a !important;
+    overflow: hidden !important;
+}
+
+.plant-health-page .cam-frame .cam-live-feed,
+.pest-detection-page .cam-frame .cam-live-feed {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+}
+
+.plant-health-page .output-image,
+.pest-detection-page .output-image,
+.plant-health-page .ai-image-wrapper .output-image,
+.pest-detection-page .ai-image-wrapper .output-image {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    display: block !important;
+    background: #0f172a !important;
+}
+
+/* Floating HUD Pill inside AI Diagnostics */
+.ai-unified-hud-pill {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(6px);
+    color: #f8fafc;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid rgba(34, 197, 94, 0.5);
+    white-space: nowrap;
+    max-width: 92%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    z-index: 6;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.ai-unified-hud-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    flex-shrink: 0;
+}
+
+/* Manual Verification Dropzone & Preview (Exact 100% fill inside 340px viewport) */
+.plant-health-page .upload-dropzone,
+.pest-detection-page .upload-dropzone {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    border: 2px dashed #9fc98a !important;
+    border-radius: 8px !important;
+    background: #eef7ea !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    padding: 18px !important;
+    text-align: center !important;
+    cursor: pointer !important;
+    transition: background 0.2s ease, border-color 0.2s ease !important;
+}
+
+.plant-health-page .upload-dropzone:hover,
+.pest-detection-page .upload-dropzone:hover {
+    background: #e2f2db !important;
+    border-color: #65b32e !important;
+}
+
+.plant-health-page .upload-preview-wrapper,
+.pest-detection-page .upload-preview-wrapper {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    border: none !important;
+    border-radius: 8px !important;
+    background: #0f172a !important;
+    overflow: hidden !important;
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.plant-health-page .upload-preview-image,
+.pest-detection-page .upload-preview-image {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    display: block !important;
+}
+
+/* Uniform 54px Footer Bar Across ALL 3 Panels */
+.ai-panel-footer {
+    height: 54px;
+    min-height: 54px;
+    padding: 0 14px;
+    background: #ffffff;
+    border-top: 1px solid #e2ece0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.ai-panel-footer-between {
+    justify-content: space-between;
+}
+
+.ai-footer-meta {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ai-ctrl-btn {
+    padding: 7px 13px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.ai-ctrl-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.ai-ctrl-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.ai-ctrl-btn.is-auto-active {
+    border-color: #10b981;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.ai-ctrl-btn.is-manual {
+    border-color: #93c5fd;
+    color: #1d4ed8;
+}
+
+.ai-ctrl-btn.is-manual:hover:not(:disabled) {
+    background: #eff6ff;
+}
+
+.ai-ctrl-btn.is-stop-active {
+    border-color: #ef4444;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.ai-ctrl-btn.is-primary {
+    border-color: #16a34a;
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.ai-ctrl-btn.is-primary:hover {
+    background: #15803d;
+}
+
+.ai-ctrl-btn.is-danger {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.ai-ctrl-btn.is-danger:hover {
+    background: #fee2e2;
+}
+
+.ai-ctrl-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94a3b8;
+}
+
+.ai-ctrl-btn.is-auto-active .ai-ctrl-dot {
+    background: #10b981;
+}
+
+.ai-ctrl-btn.is-stop-active .ai-ctrl-dot {
+    background: #ef4444;
+    border-radius: 2px;
+}
+
+/* Responsive Stacking */
+@media (max-width: 1120px) {
+    .plant-health-page .ai-panels,
+    .pest-detection-page .ai-panels {
+        grid-template-columns: 1fr;
+    }
+}

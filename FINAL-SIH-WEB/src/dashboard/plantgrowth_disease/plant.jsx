@@ -4,6 +4,7 @@ import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
 import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
+import PlantLiveDiagnostics from '../../components/PlantLiveDiagnostics';
 import { useLanguage } from '../../context/LanguageContext';
 
 import {
@@ -20,7 +21,7 @@ import {
     evaluateWaterloggingRisk
 } from '../mainfunction3';
 
-import { analyzePlantDiseaseImage, fetchLatestSensorData, fetchPiAiResults, getCropNutrientAiFrameUrl, fetchPiCameraStatus } from '../../api/dataService';
+import { analyzePlantDiseaseImage, fetchLatestSensorData, fetchPiCameraStatus } from '../../api/dataService';
 import { useAiScan } from '../../context/AiScanContext';
 import './plant.css';
 
@@ -30,13 +31,10 @@ const PlantHealthDashboard = () => {
         cropScanMode: scanMode,
         setCropScanMode: setScanMode,
         cropContinuousResult: continuousPiResult,
-        setCropContinuousResult: setContinuousPiResult,
-        cropLiveFrameUrl: liveCropAiFrameUrl,
-        setCropLiveFrameUrl: setLiveCropAiFrameUrl,
-        cropLastProcessedCycleRef: lastProcessedCycleRef
+        setCropContinuousResult: setContinuousPiResult
     } = useAiScan();
 
-    const [selectedCrop] = useState('Tomato');
+    const [selectedCrop] = useState('');
     const [cameraConnected, setCameraConnected] = useState(true);
     const [uploadedImage, setUploadedImage] = useState(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -47,16 +45,12 @@ const PlantHealthDashboard = () => {
     const [eventsList] = useState(plantEvents || []);
     const [recommendationsList] = useState(plantRecommendations || []);
     const [activeNutrientModal, setActiveNutrientModal] = useState(null);
-    const [aiFrameKey, setAiFrameKey] = useState(() => Date.now());
-    const [isManualScanning, setIsManualScanning] = useState(false);
 
     const isFetchingCamRef = useRef(false);
-    const isFetchingAiRef = useRef(false);
     const STREAM_SOURCES = [
-        'http://ossie.local:8080/?action=stream',
         '/api/camera/stream',
-        '/api/camera/capture',
-        '/api/ai/crop-nutrient-frame'
+        'http://ossie.local:8080/?action=stream',
+        '/api/camera/capture'
     ];
     const [streamSourceIndex, setStreamSourceIndex] = useState(0);
 
@@ -72,36 +66,11 @@ const PlantHealthDashboard = () => {
         setCameraConnected(true);
     };
 
-    const handleAutoScanClick = () => {
-        setScanMode('auto');
-    };
-
-    const handleStopClick = () => {
-        setScanMode('stop');
-    };
-
-    const triggerManualScan = async () => {
-        if (isFetchingAiRef.current) return;
-        setIsManualScanning(true);
-        isFetchingAiRef.current = true;
-        console.log(`[CROP AI] mode=${scanMode} cycle=${lastProcessedCycleRef.current} MANUAL SCAN STARTED`);
-        try {
-            const resData = await fetchPiAiResults();
-            if (resData) {
-                const realCycle = resData.cycle_count || resData.crop_ai?.cycle_count || resData.timestamp || Date.now();
-                const frameUrl = `${getCropNutrientAiFrameUrl()}?frame=${realCycle}`;
-                console.log(`[CROP AI] mode=${scanMode} cycle=${realCycle} lastCycle=${lastProcessedCycleRef.current} MANUAL SCAN SUCCESS | FRAME=${frameUrl}`);
-                
-                lastProcessedCycleRef.current = realCycle;
-                setContinuousPiResult(resData);
-                setLiveCropAiFrameUrl(frameUrl);
-                setAiFrameKey(realCycle);
-            }
-        } catch (err) {
-            console.warn(`[CROP AI] mode=${scanMode} MANUAL SCAN ERROR:`, err?.message || err);
-        } finally {
-            isFetchingAiRef.current = false;
-            setIsManualScanning(false);
+    const handlePlantLiveResult = (resData) => {
+        setContinuousPiResult(resData);
+        setCameraConnected(true);
+        if (resData?.has_plant) {
+            recordLivePlantDetection(resData);
         }
     };
 
@@ -109,7 +78,6 @@ const PlantHealthDashboard = () => {
         initCharts();
 
         let isMounted = true;
-        let cropPollTimeout = null;
 
         const checkCamera = async () => {
             if (isFetchingCamRef.current) return;
@@ -122,44 +90,6 @@ const PlantHealthDashboard = () => {
             } catch (_e) {
             } finally {
                 isFetchingCamRef.current = false;
-            }
-        };
-
-        const checkCropTelemetry = async () => {
-            if (!isMounted || scanMode !== 'auto') return;
-
-            if (isFetchingAiRef.current) {
-                if (isMounted && scanMode === 'auto') {
-                    cropPollTimeout = setTimeout(checkCropTelemetry, 1000);
-                }
-                return;
-            }
-
-            isFetchingAiRef.current = true;
-            try {
-                const resData = await fetchPiAiResults();
-                if (isMounted && resData) {
-                    const realCycle = resData.cycle_count || resData.crop_ai?.cycle_count || resData.timestamp;
-
-                    if (realCycle && realCycle === lastProcessedCycleRef.current) {
-                        console.log(`[CROP AI] mode=auto cycle=${realCycle} lastCycle=${lastProcessedCycleRef.current} NO NEW CYCLE`);
-                    } else {
-                        const frameUrl = `${getCropNutrientAiFrameUrl()}?frame=${realCycle || Date.now()}`;
-                        console.log(`[CROP AI] mode=auto cycle=${realCycle} lastCycle=${lastProcessedCycleRef.current} NEW CYCLE | FRAME=${frameUrl}`);
-                        
-                        lastProcessedCycleRef.current = realCycle;
-                        setContinuousPiResult(resData);
-                        setLiveCropAiFrameUrl(frameUrl);
-                        setAiFrameKey(realCycle || Date.now());
-                    }
-                }
-            } catch (err) {
-                console.warn(`[CROP AI] mode=auto ERROR:`, err?.message || err);
-            } finally {
-                isFetchingAiRef.current = false;
-                if (isMounted && scanMode === 'auto') {
-                    cropPollTimeout = setTimeout(checkCropTelemetry, 1000);
-                }
             }
         };
 
@@ -176,40 +106,18 @@ const PlantHealthDashboard = () => {
         };
 
         checkCamera();
-        if (scanMode === 'auto') {
-            checkCropTelemetry();
-        }
         updateSensors();
 
         const cameraInterval = setInterval(checkCamera, 5000);
         const syncInterval = setInterval(updateSensors, 3000);
 
-        // Visibility & focus listener: Trigger immediate check when tab becomes visible if scanMode is auto
-        const handleVisibilityOrFocus = () => {
-            if (document.visibilityState === 'visible') {
-                console.log(`[CROP AI] Tab/Window visible | mode=${scanMode}`);
-                isFetchingAiRef.current = false;
-                if (isMounted && scanMode === 'auto') {
-                    if (cropPollTimeout) clearTimeout(cropPollTimeout);
-                    checkCropTelemetry();
-                }
-            }
-        };
-
-        document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-        window.addEventListener('focus', handleVisibilityOrFocus);
-
         return () => {
             isMounted = false;
-            if (cropPollTimeout) clearTimeout(cropPollTimeout);
             destroyCharts();
             clearInterval(cameraInterval);
             clearInterval(syncInterval);
-            document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-            window.removeEventListener('focus', handleVisibilityOrFocus);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [scanMode]);
+    }, []);
 
     const handleUpload = (e) => {
         const file = e.target.files?.[0];
@@ -258,44 +166,46 @@ const PlantHealthDashboard = () => {
             ? 'NULL'
             : (hasPlant ? (continuousPiResult.crop_ai?.label || 'Healthy Canopy') : 'NULL'));
 
+    const rawDetectedCropName = manualAiResult
+        ? (manualAiResult.crop_name || null)
+        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
+            ? null
+            : (continuousPiResult.crop_ai?.crop_name || continuousPiResult.crop_name || null));
+
+    const parsedSciMatch = rawDetectedCropName ? rawDetectedCropName.match(/\(([^)]+)\)/) : null;
+
     const currentPlantTypeLabel = manualAiResult
-        ? (manualAiResult.crop_name?.split(' (')?.[0] || selectedCrop.split(' (')[0] || 'Tomato')
+        ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : 'Capsicum annuum')
         : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
             ? 'NULL'
-            : (hasPlant ? (continuousPiResult.crop_ai?.crop_name?.split(' (')?.[0] || 'Tomato') : 'NULL'));
+            : (hasPlant
+                ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : 'Capsicum annuum')
+                : 'NULL'));
 
-    const currentPlantTypeSub = (!cameraConnected || !continuousPiResult || scanMode === 'stop')
+    const currentPlantTypeSub = (!cameraConnected || (!manualAiResult && (!continuousPiResult || scanMode === 'stop' || !hasPlant)))
         ? ''
-        : (hasPlant ? (continuousPiResult.crop_ai?.crop_name?.includes('Tomato') ? 'Roma Tomato' : '') : '');
-    const currentPlantTypeSci = (!cameraConnected || !continuousPiResult || scanMode === 'stop')
-        ? ''
-        : (hasPlant ? 'Solanum lycopersicum' : '');
+        : (rawDetectedCropName ? '' : 'Green Chilli');
+    const currentPlantTypeSci = parsedSciMatch ? parsedSciMatch[1].trim() : '';
 
     const activeHealthScore = manualAiResult
-        ? (manualAiResult.health_score || `${Math.round(manualAiResult.health_index ?? (manualAiResult.disease_name ? 68 : 95))}/100`)
-        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
+        ? (manualAiResult.health_score || (manualAiResult.health_index ? `${Math.round(manualAiResult.health_index)}/100` : 'NULL'))
+        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
             ? 'NULL'
-            : (hasPlant ? `${Math.round(continuousPiResult.crop_ai?.confidence || continuousPiResult.crop_ai?.health_score || 94)}/100` : 'NULL'));
+            : (continuousPiResult.health_score || (continuousPiResult.health_index ? `${Math.round(continuousPiResult.health_index)}/100` : 'NULL')));
 
     const currentDiseaseRisk = manualAiResult
-        ? (manualAiResult.disease_risk || (manualAiResult.disease_name ? 'MEDIUM' : 'LOW'))
-        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
+        ? (manualAiResult.disease_risk || 'NULL')
+        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
             ? 'NULL'
-            : (hasPlant ? (continuousPiResult.crop_ai?.disease_risk || 'LOW') : 'NULL'));
-
-    const _currentNutrientStatus = continuousPiResult?.nutrient_ai?.label || 'Unavailable (Nutrient model not found on Raspberry Pi)';
+            : (continuousPiResult.disease_risk || continuousPiResult.crop_ai?.disease_risk || 'LOW'));
 
     const currentTimestamp = manualAiResult
         ? `Manual scan at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
+        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
             ? 'NULL'
             : (continuousPiResult?.pipeline?.last_inference_time
-                ? `Live Pi AI at ${continuousPiResult.pipeline.last_inference_time}`
-                : (continuousPiResult?.timestamp ? `Live Pi AI at ${new Date(continuousPiResult.timestamp).toLocaleTimeString()}` : 'NULL')));
-
-    const activeAiImage = uploadedImage
-        ? (manualAiResult?.annotated_image || uploadedImage)
-        : (liveCropAiFrameUrl || `${getCropNutrientAiFrameUrl()}?frame=${aiFrameKey}`);
+                ? `Live Plant AI at ${continuousPiResult.pipeline.last_inference_time}`
+                : (continuousPiResult?.timestamp ? `Live Plant AI at ${new Date(continuousPiResult.timestamp).toLocaleTimeString()}` : 'NULL')));
 
     const currentSoilMoisture = (sensorData?.soil_moisture !== undefined && sensorData?.soil_moisture !== null && Number.isFinite(Number(sensorData.soil_moisture)))
         ? `${Number(sensorData.soil_moisture).toFixed(1)}%`
@@ -303,63 +213,12 @@ const PlantHealthDashboard = () => {
             ? `${Number(sensorData.moisture).toFixed(1)}%`
             : 'N/A');
 
-    const getBoxesToRender = () => {
-        if (uploadedImage && manualAiResult && !isAnalyzing) {
-            if (Array.isArray(manualAiResult.bounding_boxes) && manualAiResult.bounding_boxes.length > 0) {
-                return manualAiResult.bounding_boxes.map(b => ({
-                    left: b.x,
-                    top: b.y,
-                    width: b.width,
-                    height: b.height,
-                    label: b.label || manualAiResult.disease_name || 'Plant Specimen',
-                    conf: b.conf ? Math.round(b.conf) : null
-                }));
-            }
-            // Healthy canopy frame indicator box when 0 disease lesions detected
-            return [{
-                left: 10,
-                top: 10,
-                width: 80,
-                height: 80,
-                label: manualAiResult.disease_name || 'Healthy Plant Canopy',
-                conf: manualAiResult.confidence_score ? Math.round(manualAiResult.confidence_score) : 95
-            }];
-        }
-
-        if (!continuousPiResult || !hasPlant) return [];
-
-        const detections = continuousPiResult.crop_ai?.detections || continuousPiResult.yolo?.detections || [];
-        if (detections.length > 0) {
-            return detections.map(d => {
-                const [x1, y1, x2, y2] = d.bbox || [0, 0, 0, 0];
-                return {
-                    left: x1,
-                    top: y1,
-                    width: x2 - x1,
-                    height: y2 - y1,
-                    label: d.label || d.class_name || 'Plant Detected',
-                    conf: d.confidence ? Math.round(d.confidence) : null
-                };
-            });
-        }
-        return [];
-    };
-
-    const renderedBoxes = getBoxesToRender();
-    const aiResult = manualAiResult || (hasPlant && continuousPiResult?.crop_ai ? {
-        disease_name: continuousPiResult.crop_ai.label || 'Healthy Canopy',
-        disease_risk: continuousPiResult.crop_ai.disease_risk || 'LOW',
-        confidence_score: Math.round(continuousPiResult.crop_ai.confidence || 94),
-        treatment_advice: continuousPiResult.crop_ai.recommendation || 'Soil moisture, root temperature, and vegetative growth index are within target parameters. Automated irrigation standby active.'
-    } : (continuousPiResult?.detected ? continuousPiResult : null));
-
-    console.log('[Crop Diagnostic Render]', {
-        uploadedImage: Boolean(uploadedImage),
-        continuousPiResult: Boolean(continuousPiResult),
-        cycle_count: continuousPiResult?.cycle_count,
-        aiFrameKey,
-        activeAiImage
-    });
+    const aiResult = manualAiResult || (hasPlant && continuousPiResult ? {
+        disease_name: continuousPiResult.disease_name || continuousPiResult.crop_ai?.label || 'Healthy Plant Canopy',
+        disease_risk: continuousPiResult.disease_risk || continuousPiResult.crop_ai?.disease_risk || 'LOW',
+        confidence_score: Math.round(continuousPiResult.ai_confidence || continuousPiResult.crop_ai?.confidence || 90),
+        treatment_advice: continuousPiResult.recommended_action || continuousPiResult.crop_ai?.recommendation || 'Maintain regular irrigation and canopy monitoring.'
+    } : null);
 
     return (
         <div className="plant-health-page">
@@ -379,13 +238,13 @@ const PlantHealthDashboard = () => {
                     <div className="cam-panel live-camera">
                         <div className="cam-panel-header">
                             <h2>{t('plantDash.liveCanopy')}</h2>
-                            <span className={`status-pill ${cameraConnected ? 'pill-online' : 'pill-idle'}`}>
+                            <span className={`status-pill ${cameraConnected ? 'pill-online' : 'pill-offline'}`}>
                                 <span className="status-dot"></span>
-                                {cameraConnected ? (language === 'hi' ? 'कनेक्टेड' : 'Connected') : (language === 'hi' ? 'डिस्कनेक्टेड' : 'Disconnected')}
+                                {cameraConnected ? (language === 'hi' ? 'ऑनलाइन' : 'Connected') : (language === 'hi' ? 'ऑफलाइन' : 'Disconnected')}
                             </span>
                         </div>
 
-                        <div className="cam-frame" style={{ position: 'relative', width: '100%', height: '100%', minHeight: '220px' }}>
+                        <div className="cam-frame">
                             <img
                                 key={streamSourceIndex}
                                 src={STREAM_SOURCES[streamSourceIndex]}
@@ -393,7 +252,7 @@ const PlantHealthDashboard = () => {
                                 className="cam-live-feed"
                                 onError={handleStreamError}
                                 onLoad={handleStreamLoad}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraConnected ? 'block' : 'none' }}
+                                style={{ display: cameraConnected ? 'block' : 'none' }}
                             />
                             {!cameraConnected && (
                                 <div className="canopy-empty-state">
@@ -402,149 +261,36 @@ const PlantHealthDashboard = () => {
                                         <line x1="1" y1="1" x2="23" y2="23" />
                                     </svg>
                                     <p className="empty-state-title">Waiting for camera...</p>
-                                    <button
-                                        type="button"
-                                        style={{ marginTop: '10px', padding: '6px 14px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: '600', fontSize: '12px' }}
-                                        onClick={() => {
-                                            setStreamSourceIndex(0);
-                                            setCameraConnected(true);
-                                        }}
-                                    >
-                                        Retry Stream
-                                    </button>
                                 </div>
                             )}
                         </div>
-                    </div>
 
-                    <div className="cam-panel output-section">
-                        <div className="cam-panel-header">
-                            <h2>AI DIAGNOSTICS</h2>
-                            <span className={`status-pill ${uploadedImage ? (isAnalyzing ? 'pill-analyzing' : 'pill-upload') : (continuousPiResult ? (scanMode === 'auto' ? 'pill-online' : 'pill-idle') : 'pill-idle')}`}>
-                                <span className="status-dot"></span>
-                                {uploadedImage ? (isAnalyzing ? 'Analyzing' : 'Manual Verification') : (continuousPiResult ? (scanMode === 'auto' ? 'Live Pi AI' : 'AI Paused') : 'Awaiting Telemetry')}
+                        <div className="ai-panel-footer ai-panel-footer-between">
+                            <span className="ai-footer-meta">
+                                {cameraConnected ? 'Live MJPEG Stream • Canopy Feed' : 'Camera Offline'}
                             </span>
-                        </div>
-                        <div className="output-frame" style={{ position: 'relative', background: '#f8fafc', border: 'none' }}>
-                            <div className="ai-output-container">
-                                <div className="detection-image-container">
-                                    <img
-                                        key={aiFrameKey}
-                                        src={activeAiImage}
-                                        alt="Raspberry Pi Plant AI Live Output"
-                                        className="output-image"
-                                        onError={(e) => {
-                                            console.warn('[Crop Diagnostic Img Error] Failed to load image:', e.target.src);
-                                            if (!e.target.dataset.fallback) {
-                                                e.target.dataset.fallback = 'true';
-                                                e.target.src = `/api/ai/crop-nutrient-frame?frame=${aiFrameKey}`;
-                                            }
-                                        }}
-                                    />
-
-                                    {renderedBoxes.length > 0 && (
-                                        <div className="yolo-overlay">
-                                            {renderedBoxes.map((box, idx) => (
-                                                <div
-                                                    key={idx}
-                                                    className="yolo-bounding-box"
-                                                    style={{
-                                                        left: `${box.left}%`,
-                                                        top: `${box.top}%`,
-                                                        width: `${box.width}%`,
-                                                        height: `${box.height}%`
-                                                    }}
-                                                >
-                                                    {box.label && (
-                                                        <span className="yolo-box-label">
-                                                            {box.label} {box.conf ? `${box.conf}%` : ''}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* 3 CONTROL BUTTONS DIRECTLY BELOW AI DIAGNOSTIC FRAME — WHITE THEMED */}
-                        <div className="ai-diagnostic-controls-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '12px', background: '#ffffff', borderTop: '1px solid #e2e8f0' }}>
                             <button
                                 type="button"
-                                className={`scan-ctrl-btn ${scanMode === 'auto' ? 'active-auto' : ''}`}
-                                onClick={handleAutoScanClick}
-                                title="Start automatic 1-second Pi AI cycle checking"
-                                style={{
-                                    padding: '7px 16px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    borderRadius: '6px',
-                                    border: scanMode === 'auto' ? '1.5px solid #10b981' : '1px solid #cbd5e1',
-                                    background: scanMode === 'auto' ? '#ecfdf5' : '#ffffff',
-                                    color: scanMode === 'auto' ? '#047857' : '#475569',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    boxShadow: scanMode === 'auto' ? '0 2px 4px rgba(16, 185, 129, 0.15)' : 'none',
-                                    transition: 'all 0.2s ease'
+                                className="ai-ctrl-btn"
+                                onClick={() => {
+                                    setStreamSourceIndex(0);
+                                    setCameraConnected(true);
                                 }}
                             >
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: scanMode === 'auto' ? '#10b981' : '#94a3b8' }}></span>
-                                AUTO SCAN {scanMode === 'auto' ? '(ACTIVE)' : ''}
-                            </button>
-
-                            <button
-                                type="button"
-                                className="scan-ctrl-btn btn-manual"
-                                onClick={triggerManualScan}
-                                disabled={isManualScanning}
-                                title="Trigger an immediate one-shot Pi AI refresh"
-                                style={{
-                                    padding: '7px 16px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    borderRadius: '6px',
-                                    border: isManualScanning ? '1.5px solid #3b82f6' : '1px solid #93c5fd',
-                                    background: isManualScanning ? '#eff6ff' : '#ffffff',
-                                    color: isManualScanning ? '#1d4ed8' : '#2563eb',
-                                    cursor: isManualScanning ? 'wait' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    transition: 'all 0.2s ease'
-                                }}
-                            >
-                                {isManualScanning ? 'SCANNING...' : 'MANUAL SCAN'}
-                            </button>
-
-                            <button
-                                type="button"
-                                className={`scan-ctrl-btn ${scanMode === 'stop' ? 'active-stop' : ''}`}
-                                onClick={handleStopClick}
-                                title="Freeze AI Diagnostic display and stop automatic 1s telemetry checking"
-                                style={{
-                                    padding: '7px 16px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    borderRadius: '6px',
-                                    border: scanMode === 'stop' ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
-                                    background: scanMode === 'stop' ? '#fef2f2' : '#ffffff',
-                                    color: scanMode === 'stop' ? '#b91c1c' : '#475569',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    boxShadow: scanMode === 'stop' ? '0 2px 4px rgba(239, 68, 68, 0.15)' : 'none',
-                                    transition: 'all 0.2s ease'
-                                }}
-                            >
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: scanMode === 'stop' ? '#ef4444' : '#94a3b8' }}></span>
-                                STOP {scanMode === 'stop' ? '(ACTIVE)' : ''}
+                                Reconnect
                             </button>
                         </div>
                     </div>
+
+                    <PlantLiveDiagnostics
+                        scanMode={scanMode}
+                        setScanMode={setScanMode}
+                        selectedCrop={selectedCrop}
+                        uploadedImage={uploadedImage}
+                        isAnalyzingUpload={isAnalyzing}
+                        manualAiResult={manualAiResult}
+                        onLiveResult={handlePlantLiveResult}
+                    />
 
                     <div className="cam-panel manual-upload">
                         <div className="cam-panel-header">
@@ -556,32 +302,19 @@ const PlantHealthDashboard = () => {
                         </div>
                         <div className="upload-container">
                             {uploadedImage ? (
-                                <>
-                                    <div className="upload-preview-wrapper">
-                                        <img
-                                            src={uploadedImage}
-                                            alt="Uploaded plant specimen"
-                                            className="upload-preview-image"
-                                        />
-                                        {isAnalyzing && (
-                                            <div className="upload-analyzing-badge">
-                                                <span className="upload-spinner"></span>
-                                                Scanning Leaf Specimen...
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="upload-actions">
-                                        <label htmlFor="plantUpload" className="upload-label upload-label-secondary">
-                                            Change Image
-                                        </label>
-                                        <button
-                                            className="clear-upload"
-                                            onClick={clearUpload}
-                                        >
-                                            Clear
-                                        </button>
-                                    </div>
-                                </>
+                                <div className="upload-preview-wrapper">
+                                    <img
+                                        src={uploadedImage}
+                                        alt="Uploaded plant specimen"
+                                        className="upload-preview-image"
+                                    />
+                                    {isAnalyzing && (
+                                        <div className="upload-analyzing-badge">
+                                            <span className="upload-spinner"></span>
+                                            Scanning Leaf Specimen...
+                                        </div>
+                                    )}
+                                </div>
                             ) : (
                                 <label htmlFor="plantUpload" className="upload-dropzone">
                                     <div className="upload-icon-circle">
@@ -603,6 +336,20 @@ const PlantHealthDashboard = () => {
                                 onChange={handleUpload}
                                 hidden
                             />
+                        </div>
+                        <div className="ai-panel-footer">
+                            <label htmlFor="plantUpload" className={`ai-ctrl-btn ${uploadedImage ? '' : 'is-primary'}`}>
+                                {uploadedImage ? 'Change Image' : 'Upload Plant Photo'}
+                            </label>
+                            {uploadedImage && (
+                                <button
+                                    type="button"
+                                    className="ai-ctrl-btn is-danger"
+                                    onClick={clearUpload}
+                                >
+                                    Clear
+                                </button>
+                            )}
                         </div>
                     </div>
 

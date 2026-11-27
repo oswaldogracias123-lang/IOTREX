@@ -1383,7 +1383,10 @@ export function createApiMiddleware() {
                                 method: 'GET',
                                 timeout: 1200
                             }, (pRes) => {
-                                resolve(pRes.statusCode >= 200 && pRes.statusCode < 500);
+                                const ok = pRes.statusCode >= 200 && pRes.statusCode < 500;
+                                pRes.destroy();
+                                probe.destroy();
+                                resolve(ok);
                             });
                             probe.on('error', () => resolve(false));
                             probe.on('timeout', () => { probe.destroy(); resolve(false); });
@@ -1675,6 +1678,126 @@ export function createApiMiddleware() {
 
 
 
+            if (pathname === '/api/ai/live-frame-diagnose' && req.method === 'GET') {
+                const mode = (url.searchParams.get('mode') || 'plant').toLowerCase() === 'pest' ? 'pest' : 'plant';
+                const cropName = url.searchParams.get('cropName') || null;
+                try {
+                    const { getESP32Status, markCameraOnline } = await import('./esp32SerialService.js');
+                    const st = getESP32Status();
+                    let frameBuf = null;
+
+                    // 1. Prefer live sniffed MJPEG frame if fresh (< 300ms) for zero-latency millisecond diagnosis
+                    if (latestStreamFrameBuffer && (Date.now() - latestStreamFrameTime < 300)) {
+                        frameBuf = latestStreamFrameBuffer;
+                    } else {
+                        // 2. Otherwise grab a fresh snapshot directly from the live canopy camera
+                        let snapUrl = st.streamUrl || 'http://ossie.local:8080/?action=stream';
+                        if (!snapUrl.startsWith('http')) snapUrl = `http://${snapUrl}`;
+                        if (snapUrl.includes('?action=stream')) {
+                            snapUrl = snapUrl.replace('?action=stream', '?action=snapshot');
+                        } else if (snapUrl.includes('/api/camera')) {
+                            snapUrl = 'http://ossie.local:8080/?action=snapshot';
+                        }
+                        const snapRes = await fetch(snapUrl, { signal: AbortSignal.timeout(4000) });
+                        if (snapRes.ok) {
+                            const arrBuf = await snapRes.arrayBuffer();
+                            frameBuf = Buffer.from(arrBuf);
+                            latestStreamFrameBuffer = frameBuf;
+                            latestStreamFrameTime = Date.now();
+                            try { markCameraOnline(new URL(snapUrl).hostname); } catch (_e) {}
+                        }
+                    }
+
+                    if (!frameBuf || frameBuf.length < 100) {
+                        return sendJson(503, {
+                            status: 'offline',
+                            message: 'Live canopy frame unavailable'
+                        });
+                    }
+
+                    const base64Frame = `data:image/jpeg;base64,${frameBuf.toString('base64')}`;
+                    const pyRes = await fetch('http://127.0.0.1:8001/predict/base64', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            image: base64Frame,
+                            cropName,
+                            ai_type: mode === 'pest' ? 'pest' : 'disease'
+                        }),
+                        signal: AbortSignal.timeout(10000)
+                    });
+
+                    if (!pyRes.ok) {
+                        return sendJson(503, {
+                            status: 'error',
+                            message: `YOLO11 server returned HTTP ${pyRes.status}`
+                        });
+                    }
+
+                    const pyResult = await pyRes.json();
+                    const nowIso = new Date().toISOString();
+                    const cycleCount = Date.now();
+                    const boxes = Array.isArray(pyResult.bounding_boxes) ? pyResult.bounding_boxes : [];
+                    const detections = Array.isArray(pyResult.detections) ? pyResult.detections : [];
+                    const hasDetection = boxes.length > 0 || (pyResult.pest_count || 0) > 0 || Boolean(pyResult.disease_name || pyResult.detected_pest);
+
+                    return sendJson(200, {
+                        status: 'success',
+                        mode,
+                        source: 'live_yolo11',
+                        cycle_count: cycleCount,
+                        timestamp: nowIso,
+                        inference_ms: pyResult.inference_ms || null,
+                        has_detection: hasDetection,
+                        has_plant: mode === 'plant' && hasDetection,
+                        has_pest: mode === 'pest' && hasDetection,
+                        annotated_image: pyResult.annotated_image || base64Frame,
+                        bounding_boxes: boxes,
+                        detections,
+                        // Pest fields
+                        detected_pest: pyResult.detected_pest || null,
+                        pest_count: pyResult.pest_count || 0,
+                        severity_level: pyResult.severity_level || null,
+                        ai_confidence: pyResult.ai_confidence ?? pyResult.confidence ?? null,
+                        recommended_action: pyResult.recommended_action || pyResult.treatment_advice || null,
+                        // Plant fields
+                        crop_name: pyResult.crop_name || cropName || null,
+                        disease_name: pyResult.disease_name || null,
+                        health_index: pyResult.health_index ?? null,
+                        health_score: pyResult.health_score || null,
+                        disease_risk: pyResult.disease_risk || null,
+                        crop_ai: (mode === 'plant' && hasDetection) ? {
+                            has_plant: true,
+                            label: pyResult.disease_name || 'Detected Specimen',
+                            crop_name: pyResult.crop_name || cropName || null,
+                            confidence: pyResult.confidence_score ?? pyResult.confidence ?? 0,
+                            health_score: pyResult.health_index ?? null,
+                            disease_risk: pyResult.disease_risk || 'MEDIUM',
+                            recommendation: pyResult.treatment_advice || null,
+                            detections
+                        } : null,
+                        yolo: {
+                            cycle_count: cycleCount,
+                            pest_count: mode === 'pest' ? (pyResult.pest_count || boxes.length || 0) : 0,
+                            primary_pest: mode === 'pest' ? (pyResult.detected_pest || null) : null,
+                            confidence: mode === 'pest' ? (pyResult.ai_confidence ?? null) : null,
+                            detections: mode === 'pest' ? detections.map(d => ({
+                                ...d,
+                                label: d.class_name || d.label
+                            })) : []
+                        },
+                        pipeline: {
+                            last_inference_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                        }
+                    });
+                } catch (err) {
+                    return sendJson(503, {
+                        status: 'error',
+                        message: err.message
+                    });
+                }
+            }
+
             if (pathname === '/api/ai/predict/pest' && req.method === 'POST') {
                 let body = '';
                 req.on('data', chunk => { body += chunk; });
@@ -1696,7 +1819,7 @@ export function createApiMiddleware() {
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     image: payload.image,
-                                    cropName: payload.cropName || 'Tomato (Solanum lycopersicum)',
+                                    cropName: payload.cropName || null,
                                     ai_type: 'pest'
                                 }),
                                 signal: AbortSignal.timeout(15000)
@@ -1773,7 +1896,7 @@ export function createApiMiddleware() {
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     image: payload.image,
-                                    cropName: payload.cropName || 'Tomato (Solanum lycopersicum)',
+                                    cropName: payload.cropName || null,
                                     ai_type: 'disease'
                                 }),
                                 signal: AbortSignal.timeout(15000)

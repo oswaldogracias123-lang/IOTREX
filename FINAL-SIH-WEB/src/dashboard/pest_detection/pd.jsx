@@ -4,6 +4,7 @@ import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
 import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
+import PestLiveDiagnostics from '../../components/PestLiveDiagnostics';
 import { useLanguage } from '../../context/LanguageContext';
 
 import {
@@ -18,7 +19,7 @@ import {
 } from '../mainfunction4';
 
 import { useRef } from 'react';
-import { analyzePestImage, fetchPiAiResults, fetchPiCameraStatus, getPestAiFrameUrl, insertLog } from '../../api/dataService';
+import { analyzePestImage, fetchPiCameraStatus, insertLog } from '../../api/dataService';
 import { useAiScan } from '../../context/AiScanContext';
 import './pd.css';
 
@@ -28,10 +29,7 @@ const PD = () => {
         pestScanMode: scanMode,
         setPestScanMode: setScanMode,
         pestContinuousResults: continuousPiResults,
-        setPestContinuousResults: setContinuousPiResults,
-        pestLiveFrameUrl: livePestAiFrameUrl,
-        setPestLiveFrameUrl: setLivePestAiFrameUrl,
-        pestLastProcessedCycleRef: lastProcessedCycleRef
+        setPestContinuousResults: setContinuousPiResults
     } = useAiScan();
 
     const [cameraConnected, setCameraConnected] = useState(true);
@@ -42,17 +40,12 @@ const PD = () => {
     const [eventsList, setEventsList] = useState(pestEvents);
     const [recommendationsList, setRecommendationsList] = useState(pestRecommendations);
 
-    const [aiFrameKey, setAiFrameKey] = useState(() => Date.now());
-    const [isManualScanning, setIsManualScanning] = useState(false);
-
     const isFetchingCamRef = useRef(false);
-    const isFetchingAiRef = useRef(false);
 
     const STREAM_SOURCES = [
-        'http://ossie.local:8080/?action=stream',
         '/api/camera/stream',
-        '/api/camera/capture',
-        '/api/ai/pest-frame'
+        'http://ossie.local:8080/?action=stream',
+        '/api/camera/capture'
     ];
     const [streamSourceIndex, setStreamSourceIndex] = useState(0);
 
@@ -68,36 +61,11 @@ const PD = () => {
         setCameraConnected(true);
     };
 
-    const handleAutoScanClick = () => {
-        setScanMode('auto');
-    };
-
-    const handleStopClick = () => {
-        setScanMode('stop');
-    };
-
-    const triggerManualScan = async () => {
-        if (isFetchingAiRef.current) return;
-        setIsManualScanning(true);
-        isFetchingAiRef.current = true;
-        console.log(`[PEST AI] mode=${scanMode} cycle=${lastProcessedCycleRef.current} MANUAL SCAN STARTED`);
-        try {
-            const resData = await fetchPiAiResults();
-            if (resData) {
-                const realCycle = resData.cycle_count || resData.yolo?.cycle_count || resData.timestamp || Date.now();
-                const frameUrl = `${getPestAiFrameUrl()}?frame=${realCycle}`;
-                console.log(`[PEST AI] mode=${scanMode} cycle=${realCycle} lastCycle=${lastProcessedCycleRef.current} MANUAL SCAN SUCCESS | FRAME=${frameUrl}`);
-
-                lastProcessedCycleRef.current = realCycle;
-                setContinuousPiResults(resData);
-                setLivePestAiFrameUrl(frameUrl);
-                setAiFrameKey(realCycle);
-            }
-        } catch (err) {
-            console.warn(`[PEST AI] mode=${scanMode} MANUAL SCAN ERROR:`, err?.message || err);
-        } finally {
-            isFetchingAiRef.current = false;
-            setIsManualScanning(false);
+    const handlePestLiveResult = (resData) => {
+        setContinuousPiResults(resData);
+        setCameraConnected(true);
+        if (resData?.has_pest) {
+            recordLivePestDetection(resData);
         }
     };
 
@@ -105,7 +73,6 @@ const PD = () => {
         initCharts();
 
         let isMounted = true;
-        let aiPollTimeout = null;
 
         const checkCamera = async () => {
             if (isFetchingCamRef.current) return;
@@ -121,76 +88,15 @@ const PD = () => {
             }
         };
 
-        const checkPestTelemetry = async () => {
-            if (!isMounted || scanMode !== 'auto') return;
-
-            if (isFetchingAiRef.current) {
-                if (isMounted && scanMode === 'auto') {
-                    aiPollTimeout = setTimeout(checkPestTelemetry, 1000);
-                }
-                return;
-            }
-
-            isFetchingAiRef.current = true;
-            try {
-                const resData = await fetchPiAiResults();
-                if (isMounted && resData) {
-                    const realCycle = resData.cycle_count || resData.yolo?.cycle_count || resData.timestamp;
-
-                    if (realCycle && realCycle === lastProcessedCycleRef.current) {
-                        console.log(`[PEST AI] mode=auto cycle=${realCycle} lastCycle=${lastProcessedCycleRef.current} NO NEW CYCLE`);
-                    } else {
-                        const frameUrl = `${getPestAiFrameUrl()}?frame=${realCycle || Date.now()}`;
-                        console.log(`[PEST AI] mode=auto cycle=${realCycle} lastCycle=${lastProcessedCycleRef.current} NEW CYCLE | FRAME=${frameUrl}`);
-
-                        lastProcessedCycleRef.current = realCycle;
-                        setContinuousPiResults(resData);
-                        setLivePestAiFrameUrl(frameUrl);
-                        setAiFrameKey(realCycle || Date.now());
-                    }
-                }
-            } catch (err) {
-                console.warn(`[PEST AI] mode=auto ERROR:`, err?.message || err);
-            } finally {
-                isFetchingAiRef.current = false;
-                if (isMounted && scanMode === 'auto') {
-                    aiPollTimeout = setTimeout(checkPestTelemetry, 1000);
-                }
-            }
-        };
-
         checkCamera();
-        if (scanMode === 'auto') {
-            checkPestTelemetry();
-        }
-
         const camInterval = setInterval(checkCamera, 5000);
-
-        // Visibility & focus listener: Trigger immediate check when tab becomes visible if scanMode is auto
-        const handleVisibilityOrFocus = () => {
-            if (document.visibilityState === 'visible') {
-                console.log(`[PEST AI] Tab/Window visible | mode=${scanMode}`);
-                isFetchingAiRef.current = false;
-                if (isMounted && scanMode === 'auto') {
-                    if (aiPollTimeout) clearTimeout(aiPollTimeout);
-                    checkPestTelemetry();
-                }
-            }
-        };
-
-        document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-        window.addEventListener('focus', handleVisibilityOrFocus);
 
         return () => {
             isMounted = false;
-            if (aiPollTimeout) clearTimeout(aiPollTimeout);
             destroyCharts();
             clearInterval(camInterval);
-            document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-            window.removeEventListener('focus', handleVisibilityOrFocus);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [scanMode]);
+    }, []);
 
     const handleUpload = (e) => {
         const file = e.target.files?.[0];
@@ -299,43 +205,25 @@ const PD = () => {
         currentTimestamp = aiResult.detected_at
             ? `Manual scan at ${new Date(aiResult.detected_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
             : 'Manual scan complete';
-    } else if (continuousPiResults) {
-        const hasPest = continuousPiResults.has_pest || (continuousPiResults.yolo?.pest_count || 0) > 0;
-        const detections = continuousPiResults.yolo?.detections || [];
-        const countFromYolo = continuousPiResults.yolo?.pest_count;
+    } else if (continuousPiResults && scanMode !== 'stop') {
+        const hasPest = Boolean(continuousPiResults.has_pest || (continuousPiResults.yolo?.pest_count || 0) > 0 || (continuousPiResults.bounding_boxes?.length || 0) > 0);
+        const detections = continuousPiResults.yolo?.detections || continuousPiResults.detections || [];
+        const countFromYolo = continuousPiResults.yolo?.pest_count ?? continuousPiResults.pest_count;
 
-        currentPestCount = countFromYolo !== undefined ? countFromYolo : (hasPest ? Math.max(1, detections.length) : 0);
-
-        if (currentPestCount > 0) {
-            const labels = Array.from(new Set(detections.map(d => d.label).filter(Boolean)));
+        if (hasPest && (countFromYolo > 0 || detections.length > 0)) {
+            currentPestCount = countFromYolo || detections.length;
+            const labels = Array.from(new Set(detections.map(d => d.label || d.class_name).filter(Boolean)));
             currentPestDetected = labels.length > 0
                 ? labels.join(', ')
-                : (continuousPiResults.pest_ai?.label || continuousPiResults.yolo?.primary_pest || "Pest Detected");
-            currentSeverity = continuousPiResults.pest_ai?.severity || (currentPestCount >= 4 ? 'HIGH' : (currentPestCount >= 2 ? 'MEDIUM' : 'LOW'));
-            const rawConf = continuousPiResults.pest_ai?.confidence || continuousPiResults.yolo?.confidence;
-            currentConfidence = rawConf ? `${Math.round(rawConf)}%` : '0';
-        } else {
-            currentPestDetected = "No Pest Detected";
-            currentSeverity = "NONE";
-            currentConfidence = "0";
+                : (continuousPiResults.detected_pest || continuousPiResults.pest_ai?.label || continuousPiResults.yolo?.primary_pest || 'Pest Detected');
+            currentSeverity = continuousPiResults.severity_level || continuousPiResults.pest_ai?.severity || (currentPestCount >= 4 ? 'HIGH' : (currentPestCount >= 2 ? 'MEDIUM' : 'LOW'));
+            const rawConf = continuousPiResults.ai_confidence || continuousPiResults.pest_ai?.confidence || continuousPiResults.yolo?.confidence;
+            currentConfidence = rawConf ? `${Math.round(rawConf)}%` : 'NULL';
+            currentTimestamp = continuousPiResults.pipeline?.last_inference_time
+                ? `Live YOLO11 at ${continuousPiResults.pipeline.last_inference_time}`
+                : (continuousPiResults.timestamp ? `Live YOLO11 at ${new Date(continuousPiResults.timestamp).toLocaleTimeString()}` : 'NULL');
         }
-
-        currentTimestamp = continuousPiResults.pipeline?.last_inference_time
-            ? `Live Pi AI at ${continuousPiResults.pipeline.last_inference_time}`
-            : (continuousPiResults.timestamp
-                ? `Live Pi AI at ${new Date(continuousPiResults.timestamp).toLocaleTimeString()}`
-                : 'Awaiting Pi AI Telemetry');
     }
-
-    const finalDiagnosticImageUrl = livePestAiFrameUrl || `${getPestAiFrameUrl()}?frame=${aiFrameKey}`;
-
-    console.log('[Pest Diagnostic Render]', {
-        uploadedImage: Boolean(uploadedImage),
-        continuousPiResults: Boolean(continuousPiResults),
-        cycle_count: continuousPiResults?.cycle_count,
-        aiFrameKey,
-        finalDiagnosticImageUrl
-    });
 
     return (
         <div className="pest-detection-page">
@@ -358,10 +246,10 @@ const PD = () => {
                             <h2>{t('pestDash.livePestDetection')}</h2>
                             <span className={`status-pill ${cameraConnected ? 'pill-online' : 'pill-offline'}`}>
                                 <span className="status-dot"></span>
-                                {cameraConnected ? (language === 'hi' ? 'ऑनलाइन' : 'Online') : (language === 'hi' ? 'ऑफलाइन' : 'Offline')}
+                                {cameraConnected ? (language === 'hi' ? 'ऑनलाइन' : 'Connected') : (language === 'hi' ? 'ऑफलाइन' : 'Disconnected')}
                             </span>
                         </div>
-                        <div className="cam-frame" style={{ position: 'relative', width: '100%', height: '100%', minHeight: '220px' }}>
+                        <div className="cam-frame">
                             <img
                                 key={streamSourceIndex}
                                 src={STREAM_SOURCES[streamSourceIndex]}
@@ -369,7 +257,7 @@ const PD = () => {
                                 className="cam-live-feed"
                                 onError={handleStreamError}
                                 onLoad={handleStreamLoad}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraConnected ? 'block' : 'none' }}
+                                style={{ display: cameraConnected ? 'block' : 'none' }}
                             />
                             {!cameraConnected && (
                                 <div className="canopy-empty-state">
@@ -379,197 +267,35 @@ const PD = () => {
                                         <line x1="2" y1="2" x2="22" y2="22" />
                                     </svg>
                                     <p className="empty-state-title">Waiting for Pi Camera...</p>
-                                    <button
-                                        type="button"
-                                        style={{ marginTop: '10px', padding: '6px 14px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: '600', fontSize: '12px' }}
-                                        onClick={() => {
-                                            setStreamSourceIndex(0);
-                                            setCameraConnected(true);
-                                        }}
-                                    >
-                                        Retry Stream
-                                    </button>
                                 </div>
                             )}
                         </div>
-                    </div>
-
-                    {/* 2. AI DIAGNOSTIC FRAME — YOLO BOUNDING BOXES & HUD */}
-                    <div className="cam-panel output-section ai-diagnostic-panel-white" style={{
-                        background: '#ffffff',
-                        border: '2px solid #e2e8f0',
-                        borderRadius: '8px',
-                        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.06)',
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column'
-                    }}>
-                        <div className="cam-panel-header" style={{ background: '#ffffff', padding: '12px 16px', borderBottom: '1px solid #e2e8f0', margin: 0 }}>
-                            <h2 style={{ color: '#0f172a', fontWeight: '700', fontSize: '13px', margin: 0, letterSpacing: '0.4px' }}>AI DIAGNOSTIC</h2>
-                            <span className={`status-pill ${uploadedImage ? (isAnalyzing ? 'pill-analyzing' : 'pill-upload') : (continuousPiResults ? (scanMode === 'auto' ? 'pill-online' : 'pill-idle') : 'pill-idle')}`}>
-                                <span className="status-dot"></span>
-                                {uploadedImage ? (isAnalyzing ? 'Analyzing' : 'Manual Verification') : (continuousPiResults ? (scanMode === 'auto' ? 'Live Pi AI' : 'AI Paused') : 'Awaiting Telemetry')}
+                        <div className="ai-panel-footer ai-panel-footer-between">
+                            <span className="ai-footer-meta">
+                                {cameraConnected ? 'Live MJPEG Stream • Pest Feed' : 'Camera Offline'}
                             </span>
-                        </div>
-
-                        <div className="output-frame" style={{ background: '#f8fafc', position: 'relative', border: 'none' }}>
-                            {uploadedImage ? (
-                                <div className="ai-output-container">
-                                    <div className="ai-image-wrapper">
-                                        <img
-                                            src={uploadedImage}
-                                            alt="Uploaded Pest Diagnostic"
-                                            className="output-image"
-                                        />
-
-                                        {isAnalyzing && (
-                                            <div className="ai-scanning-overlay">
-                                                <div className="scanner-laser-bar"></div>
-                                                <div className="scanning-hud-tag">
-                                                    <span className="radar-ping"></span>
-                                                    <span>Running YOLO Inference...</span>
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {!isAnalyzing && aiResult && aiResult.bounding_boxes && aiResult.bounding_boxes.length > 0 && (
-                                            <div className="ai-boxes-overlay">
-                                                {aiResult.bounding_boxes.map((box, idx) => (
-                                                    <div
-                                                        key={idx}
-                                                        className={`ai-bbox-box sev-${currentSeverity.toLowerCase()}`}
-                                                        style={{
-                                                            left: `${box.x}%`,
-                                                            top: `${box.y}%`,
-                                                            width: `${box.width}%`,
-                                                            height: `${box.height}%`
-                                                        }}
-                                                    >
-                                                        <span className="ai-bbox-corner tl"></span>
-                                                        <span className="ai-bbox-corner tr"></span>
-                                                        <span className="ai-bbox-corner bl"></span>
-                                                        <span className="ai-bbox-corner br"></span>
-                                                        <span className="ai-bbox-label">
-                                                            {box.label || currentPestDetected} • {box.conf || currentConfidence}
-                                                        </span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {!isAnalyzing && (
-                                        <div className="ai-hud-floating-pill">
-                                            <span className="hud-dot"></span>
-                                            <span>{currentPestDetected} | {currentPestCount} Detected ({currentConfidence})</span>
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="ai-output-container">
-                                    <div className="ai-image-wrapper">
-                                        <img
-                                            key={aiFrameKey}
-                                            src={finalDiagnosticImageUrl}
-                                            alt="Raspberry Pi Pest AI Feed"
-                                            className="output-image"
-                                            onError={(e) => {
-                                                console.warn('[Pest Diagnostic Img Error] Failed to load image:', e.target.src);
-                                                if (!e.target.dataset.fallback) {
-                                                    e.target.dataset.fallback = 'true';
-                                                    e.target.src = `/api/ai/pest-frame?frame=${aiFrameKey}`;
-                                                }
-                                            }}
-                                        />
-                                    </div>
-
-                                    {continuousPiResults && (
-                                        <div className="ai-hud-floating-pill">
-                                            <span className="hud-dot"></span>
-                                            <span>{currentPestDetected} | {currentPestCount} Detected ({currentConfidence})</span>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* 3 CONTROL BUTTONS DIRECTLY BELOW AI DIAGNOSTIC FRAME — WHITE THEMED */}
-                        <div className="ai-diagnostic-controls-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '12px', background: '#ffffff', borderTop: '1px solid #e2e8f0' }}>
                             <button
                                 type="button"
-                                className={`scan-ctrl-btn ${scanMode === 'auto' ? 'active-auto' : ''}`}
-                                onClick={handleAutoScanClick}
-                                title="Start automatic 1-second Pi AI cycle checking"
-                                style={{
-                                    padding: '7px 16px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    borderRadius: '6px',
-                                    border: scanMode === 'auto' ? '1.5px solid #10b981' : '1px solid #cbd5e1',
-                                    background: scanMode === 'auto' ? '#ecfdf5' : '#ffffff',
-                                    color: scanMode === 'auto' ? '#047857' : '#475569',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    boxShadow: scanMode === 'auto' ? '0 2px 4px rgba(16, 185, 129, 0.15)' : 'none',
-                                    transition: 'all 0.2s ease'
+                                className="ai-ctrl-btn"
+                                onClick={() => {
+                                    setStreamSourceIndex(0);
+                                    setCameraConnected(true);
                                 }}
                             >
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: scanMode === 'auto' ? '#10b981' : '#94a3b8' }}></span>
-                                AUTO SCAN {scanMode === 'auto' ? '(ACTIVE)' : ''}
-                            </button>
-
-                            <button
-                                type="button"
-                                className="scan-ctrl-btn btn-manual"
-                                onClick={triggerManualScan}
-                                disabled={isManualScanning}
-                                title="Trigger an immediate one-shot Pi AI refresh"
-                                style={{
-                                    padding: '7px 16px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    borderRadius: '6px',
-                                    border: isManualScanning ? '1.5px solid #3b82f6' : '1px solid #93c5fd',
-                                    background: isManualScanning ? '#eff6ff' : '#ffffff',
-                                    color: isManualScanning ? '#1d4ed8' : '#2563eb',
-                                    cursor: isManualScanning ? 'wait' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    transition: 'all 0.2s ease'
-                                }}
-                            >
-                                {isManualScanning ? 'SCANNING...' : 'MANUAL SCAN'}
-                            </button>
-
-                            <button
-                                type="button"
-                                className={`scan-ctrl-btn ${scanMode === 'stop' ? 'active-stop' : ''}`}
-                                onClick={handleStopClick}
-                                title="Freeze AI Diagnostic display and stop automatic 1s telemetry checking"
-                                style={{
-                                    padding: '7px 16px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    borderRadius: '6px',
-                                    border: scanMode === 'stop' ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
-                                    background: scanMode === 'stop' ? '#fef2f2' : '#ffffff',
-                                    color: scanMode === 'stop' ? '#b91c1c' : '#475569',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    boxShadow: scanMode === 'stop' ? '0 2px 4px rgba(239, 68, 68, 0.15)' : 'none',
-                                    transition: 'all 0.2s ease'
-                                }}
-                            >
-                                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: scanMode === 'stop' ? '#ef4444' : '#94a3b8' }}></span>
-                                STOP {scanMode === 'stop' ? '(ACTIVE)' : ''}
+                                Reconnect
                             </button>
                         </div>
                     </div>
+
+                    {/* 2. DEDICATED PEST-ONLY LIVE YOLO11 DIAGNOSTIC PANEL (ZERO OVERLAPPED BOXES) */}
+                    <PestLiveDiagnostics
+                        scanMode={scanMode}
+                        setScanMode={setScanMode}
+                        uploadedImage={uploadedImage}
+                        isAnalyzingUpload={isAnalyzing}
+                        manualAiResult={aiResult}
+                        onLiveResult={handlePestLiveResult}
+                    />
 
                     {/* 3. MANUAL VERIFICATION */}
                     <div className="cam-panel manual-upload">
@@ -582,32 +308,19 @@ const PD = () => {
                         </div>
                         <div className="upload-container">
                             {uploadedImage ? (
-                                <>
-                                    <div className="upload-preview-wrapper">
-                                        <img
-                                            src={uploadedImage}
-                                            alt="Uploaded pest specimen"
-                                            className="upload-preview-image"
-                                        />
-                                        {isAnalyzing && (
-                                            <div className="upload-analyzing-badge">
-                                                <span className="upload-spinner"></span>
-                                                Scanning Pest Photo...
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="upload-actions">
-                                        <label htmlFor="pestUpload" className="upload-label upload-label-secondary">
-                                            Change Image
-                                        </label>
-                                        <button
-                                            className="clear-upload"
-                                            onClick={clearUpload}
-                                        >
-                                            Clear
-                                        </button>
-                                    </div>
-                                </>
+                                <div className="upload-preview-wrapper">
+                                    <img
+                                        src={uploadedImage}
+                                        alt="Uploaded pest specimen"
+                                        className="upload-preview-image"
+                                    />
+                                    {isAnalyzing && (
+                                        <div className="upload-analyzing-badge">
+                                            <span className="upload-spinner"></span>
+                                            Scanning Pest Photo...
+                                        </div>
+                                    )}
+                                </div>
                             ) : (
                                 <label htmlFor="pestUpload" className="upload-dropzone">
                                     <div className="upload-icon-circle">
@@ -629,6 +342,20 @@ const PD = () => {
                                 onChange={handleUpload}
                                 hidden
                             />
+                        </div>
+                        <div className="ai-panel-footer">
+                            <label htmlFor="pestUpload" className={`ai-ctrl-btn ${uploadedImage ? '' : 'is-primary'}`}>
+                                {uploadedImage ? 'Change Image' : 'Upload Pest Photo'}
+                            </label>
+                            {uploadedImage && (
+                                <button
+                                    type="button"
+                                    className="ai-ctrl-btn is-danger"
+                                    onClick={clearUpload}
+                                >
+                                    Clear
+                                </button>
+                            )}
                         </div>
                     </div>
 

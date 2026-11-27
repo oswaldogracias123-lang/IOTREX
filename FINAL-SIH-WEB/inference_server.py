@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 import cv2
+import numpy as np
 from fastapi import FastAPI, File, UploadFile, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -12,7 +13,7 @@ from PIL import Image
 from ultralytics import YOLO
 
 MODEL_PATH = Path(__file__).parent / "best.pt"
-CONF_THRESHOLD = 0.15
+CONF_THRESHOLD = 0.30
 IMG_SIZE = 896
 
 app = FastAPI(title="EnviroX YOLO11 Plant Pathology & Pest Detection Service")
@@ -31,7 +32,7 @@ print(f"Model loaded successfully. {len(CLASS_NAMES)} classes available.")
 
 class Base64PredictRequest(BaseModel):
     image: str
-    cropName: Optional[str] = "Tomato (Solanum lycopersicum)"
+    cropName: Optional[str] = None
     ai_type: Optional[str] = "pest"
 
 
@@ -77,7 +78,206 @@ def generate_agronomic_analysis(disease_name: str, confidence: float, count: int
     }
 
 
-def process_pil_image(image: Image.Image, crop_name: str = "Tomato", ai_type: str = "pest"):
+def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None):
+    """
+    Dedicated Plant-Only Computer Vision detector (strictly separated from the IP102 pest model).
+    Detects plant canopy foliage, chlorophyll health, chlorosis (yellowing), and necrotic lesions.
+    Returns NULL / empty detections when no real plant foliage is in view.
+    """
+    start = time.time()
+    rgb = np.array(image)
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    img_h, img_w = bgr.shape[:2]
+    total_px = float(max(1, img_h * img_w))
+
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+
+    # 1. Healthy green chlorophyll foliage mask (OpenCV H: 0-179)
+    green_mask = cv2.inRange(hsv, np.array([32, 38, 30]), np.array([92, 255, 255]))
+    # 2. Chlorotic / yellowing leaf mask (only valid near green foliage)
+    yellow_mask = cv2.inRange(hsv, np.array([18, 45, 55]), np.array([31, 255, 255]))
+    # 3. Necrotic / brown blight spots (only valid inside plant canopy region)
+    brown_mask = cv2.inRange(hsv, np.array([6, 45, 25]), np.array([17, 230, 155]))
+
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
+    green_clean = cv2.morphologyEx(green_clean, cv2.MORPH_CLOSE, kernel)
+
+    green_px = int(cv2.countNonZero(green_clean))
+    green_ratio = green_px / total_px
+
+    bounding_boxes = []
+    detections = []
+    lesions = []
+    annotated = bgr.copy()
+
+    # Strict plant-presence gate: require at least 4.5% real green plant foliage in frame
+    if green_ratio < 0.045:
+        annotated_b64 = None
+        ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        if ok:
+            annotated_b64 = f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
+        return {
+            "success": True,
+            "inference_ms": round((time.time() - start) * 1000, 1),
+            "crop_name": crop_name,
+            "disease": None,
+            "disease_name": None,
+            "confidence": None,
+            "confidence_score": None,
+            "health_index": None,
+            "health_score": None,
+            "disease_risk": None,
+            "severity_level": None,
+            "diagnosis": "No Plant Canopy Detected",
+            "analysis": "No green plant foliage detected in the current camera frame.",
+            "treatment_advice": "Position the camera directly over plant foliage to run live plant health diagnostics.",
+            "lesions": [],
+            "bounding_boxes": [],
+            "detections": [],
+            "annotated_image": annotated_b64,
+            "isMock": False,
+            "model_ready": True
+        }
+
+    # Dilate green foliage to define the canopy ROI so background wood/walls are never flagged as lesions
+    canopy_roi = cv2.dilate(green_clean, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)), iterations=1)
+    yellow_in_canopy = cv2.bitwise_and(yellow_mask, canopy_roi)
+    brown_in_canopy = cv2.bitwise_and(brown_mask, canopy_roi)
+
+    yellow_clean = cv2.morphologyEx(yellow_in_canopy, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    brown_clean = cv2.morphologyEx(brown_in_canopy, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+
+    yellow_px = int(cv2.countNonZero(yellow_clean))
+    brown_px = int(cv2.countNonZero(brown_clean))
+    canopy_px = float(max(1, green_px + yellow_px + brown_px))
+
+    yellow_pct = (yellow_px / canopy_px) * 100.0
+    brown_pct = (brown_px / canopy_px) * 100.0
+    stress_pct = yellow_pct + brown_pct
+
+    # Health score from healthy chlorophyll ratio
+    health_index = int(max(25, min(98, round(98 - (yellow_pct * 1.1) - (brown_pct * 1.8)))))
+
+    if brown_pct >= 8.0:
+        primary_disease = "Foliar Blight / Necrotic Spots"
+        disease_risk = "HIGH"
+        severity_level = "HIGH"
+        treatment_advice = "Prune heavily spotted leaves, improve canopy airflow, and apply organic copper or neem bio-fungicide."
+    elif yellow_pct >= 14.0:
+        primary_disease = "Leaf Chlorosis / Nutrient Stress"
+        disease_risk = "MEDIUM"
+        severity_level = "MEDIUM"
+        treatment_advice = "Check soil nitrogen, iron, and magnesium levels; apply Jeevamrut or diluted Epsom salt foliar spray."
+    elif stress_pct >= 7.0:
+        primary_disease = "Mild Canopy Stress"
+        disease_risk = "LOW"
+        severity_level = "LOW"
+        treatment_advice = "Monitor soil moisture and light exposure; maintain balanced organic nutrition."
+    else:
+        primary_disease = "Healthy Plant Canopy"
+        disease_risk = "LOW"
+        severity_level = "LOW"
+        treatment_advice = "Chlorophyll density is strong and uniform. Maintain regular irrigation and monitoring."
+
+    # Find top plant canopy contours (green foliage)
+    contours, _ = cv2.findContours(green_clean, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contours = sorted(contours, key=cv2.contourArea, reverse=True)
+    min_canopy_area = total_px * 0.02
+
+    for cnt in contours[:3]:
+        area = cv2.contourArea(cnt)
+        if area < min_canopy_area:
+            continue
+        x, y, w, h = cv2.boundingRect(cnt)
+        conf_pct = round(min(98.0, 72.0 + (area / total_px) * 80.0), 1)
+        label = primary_disease if primary_disease == "Healthy Plant Canopy" else "Plant Canopy"
+
+        cv2.rectangle(annotated, (x, y), (x + w, y + h), (34, 197, 94), 2)
+        cv2.putText(annotated, f"{label} {int(conf_pct)}%", (x + 4, max(20, y - 6)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (34, 197, 94), 2, cv2.LINE_AA)
+
+        norm_x = round((x / img_w) * 100.0, 2)
+        norm_y = round((y / img_h) * 100.0, 2)
+        norm_w = round((w / img_w) * 100.0, 2)
+        norm_h = round((h / img_h) * 100.0, 2)
+
+        bounding_boxes.append({
+            "x": norm_x, "y": norm_y, "width": norm_w, "height": norm_h,
+            "label": label, "conf": conf_pct
+        })
+        detections.append({
+            "class_id": 0, "class_name": label, "raw_name": "plant_canopy",
+            "confidence": round(conf_pct / 100.0, 3), "confidence_pct": conf_pct,
+            "bbox": [x, y, x + w, y + h]
+        })
+
+    # Find chlorosis / necrosis lesion boxes inside canopy
+    for mask_img, lbl, color_bgr in [
+        (brown_clean, "Necrotic Lesion", (48, 59, 239)),
+        (yellow_clean, "Chlorosis Patch", (11, 158, 245))
+    ]:
+        l_cnts, _ = cv2.findContours(mask_img, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        l_cnts = sorted(l_cnts, key=cv2.contourArea, reverse=True)
+        for cnt in l_cnts[:2]:
+            area = cv2.contourArea(cnt)
+            if area < total_px * 0.008:
+                continue
+            x, y, w, h = cv2.boundingRect(cnt)
+            conf_pct = round(min(94.0, 65.0 + (area / canopy_px) * 120.0), 1)
+            cv2.rectangle(annotated, (x, y), (x + w, y + h), color_bgr, 2)
+            cv2.putText(annotated, f"{lbl} {int(conf_pct)}%", (x + 4, max(20, y - 6)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, color_bgr, 2, cv2.LINE_AA)
+            norm_x = round((x / img_w) * 100.0, 2)
+            norm_y = round((y / img_h) * 100.0, 2)
+            norm_w = round((w / img_w) * 100.0, 2)
+            norm_h = round((h / img_h) * 100.0, 2)
+            bounding_boxes.append({
+                "x": norm_x, "y": norm_y, "width": norm_w, "height": norm_h,
+                "label": lbl, "conf": conf_pct
+            })
+            lesions.append({
+                "location": f"Region ({x}, {y}) - [{w}x{h}px]",
+                "confidence": conf_pct,
+                "disease": lbl,
+                "boundingBox": {"x": norm_x, "y": norm_y, "width": norm_w, "height": norm_h}
+            })
+
+    annotated_b64 = None
+    ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    if ok:
+        annotated_b64 = f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
+
+    top_conf = detections[0]["confidence_pct"] if detections else 88.0
+    return {
+        "success": True,
+        "inference_ms": round((time.time() - start) * 1000, 1),
+        "crop_name": crop_name,
+        "disease": primary_disease,
+        "disease_name": primary_disease,
+        "confidence": top_conf,
+        "confidence_score": top_conf,
+        "health_index": health_index,
+        "health_score": f"{health_index}/100",
+        "disease_risk": disease_risk,
+        "severity_level": severity_level,
+        "diagnosis": f"{primary_disease} (Canopy coverage {round(green_ratio * 100, 1)}%)",
+        "analysis": f"Foliar analysis measured {round(100 - stress_pct, 1)}% healthy chlorophyll, {round(yellow_pct, 1)}% chlorosis, and {round(brown_pct, 1)}% necrotic tissue.",
+        "treatment_advice": treatment_advice,
+        "lesions": lesions,
+        "bounding_boxes": bounding_boxes,
+        "detections": detections,
+        "annotated_image": annotated_b64,
+        "isMock": False,
+        "model_ready": True
+    }
+
+
+def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_type: str = "pest"):
+    # Strictly separate Plant Health detection from the IP102 Pest YOLO11 model
+    if ai_type != "pest":
+        return analyze_plant_canopy_cv(image, crop_name=crop_name)
+
     start = time.time()
     img_w, img_h = image.size
 
@@ -85,6 +285,8 @@ def process_pil_image(image: Image.Image, crop_name: str = "Tomato", ai_type: st
         source=image,
         imgsz=IMG_SIZE,
         conf=CONF_THRESHOLD,
+        iou=0.45,
+        agnostic_nms=True,
         verbose=False,
     )[0]
 
@@ -254,7 +456,7 @@ async def predict_base64(payload: Base64PredictRequest):
         b64_str = b64_str.split(",", 1)[1]
     image_bytes = base64.b64decode(b64_str)
     image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    return process_pil_image(image, crop_name=payload.cropName or "Tomato", ai_type=payload.ai_type or "pest")
+    return process_pil_image(image, crop_name=payload.cropName or None, ai_type=payload.ai_type or "pest")
 
 
 if __name__ == "__main__":

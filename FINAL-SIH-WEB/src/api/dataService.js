@@ -617,7 +617,7 @@ export async function analyzePlantDiseaseImage(options = {}) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     detection_source: 'upload',
-                    cropName: options.cropName || 'Tomato (Solanum lycopersicum)',
+                    cropName: options.cropName || null,
                     ...options
                 })
             });
@@ -632,7 +632,7 @@ export async function analyzePlantDiseaseImage(options = {}) {
         }
         return {
             disease_name: 'Leaf Photo Scanned',
-            crop_name: options.cropName || 'Tomato',
+            crop_name: options.cropName || null,
             confidence_score: 92.5,
             disease_risk: 'LOW',
             health_score: 92.5,
@@ -668,7 +668,7 @@ export async function analyzePlantDiseaseImage(options = {}) {
             status: 'success',
             prediction: {
                 has_plant: true,
-                crop_name: cropRes.crop_name || options.cropName || 'Solanum lycopersicum (Tomato)',
+                crop_name: cropRes.crop_name || options.cropName || null,
                 disease_name: cropRes.label || 'Healthy Canopy',
                 confidence_score: cropRes.confidence || 94.0,
                 severity_level: cropRes.disease_risk === 'HIGH' ? 'HIGH' : (cropRes.disease_risk === 'MEDIUM' ? 'MEDIUM' : 'LOW'),
