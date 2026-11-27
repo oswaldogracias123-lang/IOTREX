@@ -16,6 +16,10 @@ code-esp/build/
 .env
 .env.*
 !.env.example
+secrets.h
+cloud_tunnels.json
+dual_tunnels.json
+*.xlsx
 
 # Logs & runtime queues
 logs/

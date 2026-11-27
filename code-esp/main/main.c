@@ -73,9 +73,17 @@ static const char *TAG = "SMART_FARM";
 #define UART_CLI_NUM            UART_NUM_0
 #define UART_CLI_BAUD_RATE      115200
 
-// Wi-Fi Default Credentials (portable hotspot)
-#define DEFAULT_WIFI_SSID       "ossie"
-#define DEFAULT_WIFI_PASS       "ossie@123$"
+// Wi-Fi Default Credentials (override via menuconfig or local gitignored secrets.h)
+#ifndef CONFIG_WIFI_SSID
+#define DEFAULT_WIFI_SSID       "CHANGE_ME_WIFI_SSID"
+#else
+#define DEFAULT_WIFI_SSID       CONFIG_WIFI_SSID
+#endif
+#ifndef CONFIG_WIFI_PASSWORD
+#define DEFAULT_WIFI_PASS       "CHANGE_ME_WIFI_PASS"
+#else
+#define DEFAULT_WIFI_PASS       CONFIG_WIFI_PASSWORD
+#endif
 
 // ============================================================================
 // SYSTEM STATE DATA TYPES

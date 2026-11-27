@@ -33,9 +33,12 @@ export async function getTableData(table, { limit = 50, orderBy = 'recorded_at',
 
 export async function insertLog(table, record) {
     try {
+        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch(`${API_BASE}/data/${table}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify(record)
         });
 

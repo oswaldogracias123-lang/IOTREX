@@ -22,9 +22,80 @@ import {
 import { startMdnsResponder } from './mdnsService.js';
 import { startContinuousHardwareLinkDaemon } from './esp32SerialService.js';
 
-// Security Token Config
-const JWT_SECRET = process.env.JWT_SECRET || 'envirox_secure_jwt_secret_key_2026';
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://iotrex.local:5173').split(',').map(s => s.trim());
+// Security Token Config (never fall back to a public hardcoded string)
+const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+const MASTER_API_KEY = process.env.ENVIROX_API_KEY || crypto.randomBytes(32).toString('hex');
+if (!process.env.JWT_SECRET || !process.env.ENVIROX_API_KEY) {
+    console.warn('⚠️  [Security Notice] JWT_SECRET or ENVIROX_API_KEY not set in environment; using ephemeral per-boot random secret.');
+}
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://iotrex-web.vercel.app,http://localhost:5173,http://localhost:5174,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://iotrex.local:5173').split(',').map(s => s.trim()).filter(Boolean);
+
+function safeEqual(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string') return false;
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+    return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+    if (!password || !storedHash || typeof storedHash !== 'string') return { valid: false, needsUpgrade: false };
+    if (storedHash.startsWith('scrypt:')) {
+        const parts = storedHash.split(':');
+        if (parts.length !== 3) return { valid: false, needsUpgrade: false };
+        const [, salt, keyHex] = parts;
+        const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+        return { valid: safeEqual(derived, keyHex), needsUpgrade: false };
+    }
+    // Legacy plaintext migration support: verify with timing-safe comparison and flag for immediate scrypt upgrade
+    const match = safeEqual(String(password), storedHash);
+    return { valid: match, needsUpgrade: match };
+}
+
+function isSafeOutboundUrl(rawUrl) {
+    try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+        const host = parsed.hostname.toLowerCase();
+        // Always block cloud metadata & link-local SSRF targets
+        if (host === '169.254.169.254' || host.startsWith('169.254.') || host === 'metadata.google.internal' || host === 'metadata') {
+            return false;
+        }
+        return true;
+    } catch (_e) {
+        return false;
+    }
+}
+
+function readRequestBody(req, maxBytes = 262144) {
+    return new Promise((resolve, reject) => {
+        let body = '';
+        let received = 0;
+        let aborted = false;
+        req.on('data', chunk => {
+            if (aborted) return;
+            received += chunk.length;
+            if (received > maxBytes) {
+                aborted = true;
+                req.destroy();
+                return reject(new Error('PAYLOAD_TOO_LARGE'));
+            }
+            body += chunk;
+        });
+        req.on('end', () => {
+            if (!aborted) resolve(body);
+        });
+        req.on('error', err => {
+            if (!aborted) reject(err);
+        });
+    });
+}
 
 export function generateUserToken(user) {
     const payload = {
@@ -32,7 +103,7 @@ export function generateUserToken(user) {
         email: user.email,
         role: user.role || 'operator',
         iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + (86400 * 30) // 30-day expiration
+        exp: Math.floor(Date.now() / 1000) + (86400 * 7) // 7-day expiration
     };
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
     const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -48,7 +119,7 @@ export function verifyUserToken(tokenStr) {
         if (parts.length !== 3) return null;
         const [header, body, signature] = parts;
         const expectedSig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
-        if (signature !== expectedSig) return null;
+        if (!safeEqual(signature, expectedSig)) return null;
         const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
         if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
         return payload;
@@ -61,8 +132,7 @@ export function authenticateRequest(req, requiredRoles = null) {
     const authHeader = req.headers['authorization'] || '';
     const apiKeyHeader = req.headers['x-api-key'] || '';
 
-    const masterApiKey = process.env.ENVIROX_API_KEY || 'envirox_master_key_2026';
-    if (apiKeyHeader && apiKeyHeader === masterApiKey) {
+    if (apiKeyHeader && safeEqual(String(apiKeyHeader), MASTER_API_KEY)) {
         return { authenticated: true, user: { role: 'admin', email: 'system@envirox.local' } };
     }
 
@@ -148,8 +218,8 @@ export function createApiMiddleware() {
         }
 
         const reqOrigin = req.headers.origin;
-        const isAllowedOrigin = !reqOrigin || ALLOWED_ORIGINS.includes(reqOrigin) || reqOrigin.endsWith('.vercel.app') || process.env.NODE_ENV !== 'production';
-        const corsOrigin = isAllowedOrigin && reqOrigin ? reqOrigin : (ALLOWED_ORIGINS[0] || 'http://localhost:5173');
+        const isAllowedOrigin = !reqOrigin || ALLOWED_ORIGINS.includes(reqOrigin) || process.env.NODE_ENV !== 'production';
+        const corsOrigin = isAllowedOrigin && reqOrigin ? reqOrigin : (ALLOWED_ORIGINS[0] || 'https://iotrex-web.vercel.app');
 
         const sendJson = (status, payload) => {
             res.writeHead(status, {
@@ -158,10 +228,12 @@ export function createApiMiddleware() {
                 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
                 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
                 'Access-Control-Allow-Credentials': 'true',
+                'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
                 'X-Content-Type-Options': 'nosniff',
                 'X-Frame-Options': 'DENY',
                 'X-XSS-Protection': '1; mode=block',
-                'Referrer-Policy': 'strict-origin-when-cross-origin'
+                'Referrer-Policy': 'strict-origin-when-cross-origin',
+                'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
             });
             res.end(JSON.stringify(payload));
         };
@@ -177,169 +249,135 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/auth/register' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { email, password, fullName, phone } = JSON.parse(body || '{}');
-                        if (!email) {
-                            return sendJson(400, { status: 'error', message: 'Email is required' });
-                        }
-
-                        const userRecord = {
-                            full_name: fullName || email.split('@')[0],
-                            email: email.toLowerCase(),
-                            password_hash: password || 'default_hashed',
-                            phone: phone || '',
-                            role: 'operator',
-                            created_at: new Date().toISOString()
-                        };
-
-                        const insertResult = await insertAndSync('users', userRecord);
-                        const user = {
-                            id: insertResult.record?.user_id || insertResult.record?._id || 'usr_' + Date.now(),
-                            email: userRecord.email,
-                            full_name: userRecord.full_name,
-                            role: userRecord.role
-                        };
-
-                        const welcomePhone = userRecord.phone || process.env.DEFAULT_RECIPIENT_PHONE || '917900153894';
-                        console.log(`🌱 [Register Event] Sending WhatsApp Welcome to ${welcomePhone} for user ${userRecord.full_name}...`);
-                        sendMetaWelcomeAlert(welcomePhone, userRecord.full_name)
-                            .then(res => console.log(`✅ [Register WhatsApp Delivered] ID: ${res?.messageId || 'OK'}`))
-                            .catch(e => console.warn('[Meta WhatsApp Welcome Warning]:', e.message));
-
-                        import('./emailService.js').then(({ sendEmail }) => {
-                            sendEmail({
-                                to: 'oswaldogracias456@gmail.com',
-                                subject: `[IOTrex Security] New User Sign Up: ${userRecord.full_name}`,
-                                text: `New User Registration Alert\n\nName: ${userRecord.full_name}\nEmail: ${userRecord.email}\nPhone: ${userRecord.phone || 'N/A'}\nTime: ${new Date().toLocaleString()}\n\nA new user account has been registered on your IOTrex platform.`,
-                                html: `
-                                    <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f4f8f1; border: 2px solid #65b32e; border-radius: 8px;">
-                                        <h2 style="color: #1b5e20; margin-top: 0;">🌱 New User Registration Alert</h2>
-                                        <p><strong>Name:</strong> ${userRecord.full_name}</p>
-                                        <p><strong>Email:</strong> ${userRecord.email}</p>
-                                        <p><strong>Phone:</strong> ${userRecord.phone || 'N/A'}</p>
-                                        <p><strong>Time:</strong> ${new Date().toLocaleString()}</p>
-                                        <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 20px 0;" />
-                                        <p style="font-size: 12px; color: #64748b;">This is an automated security notification from your IOTrex Smart Greenhouse System.</p>
-                                    </div>
-                                `
-                            }).then(res => console.log('📧 [Register Email Delivered to Gmail]:', res.success ? 'Success' : res.error))
-                                .catch(e => console.warn('[Register Email Exception]:', e.message));
-                        }).catch(() => { });
-
-                        sendTelegramWelcomeAlert(userRecord.telegram_chat_id, userRecord.full_name)
-                            .then(res => res?.success && console.log(`✈️ [Register Telegram Delivered] Chat: ${res.chatId}`))
-                            .catch(e => console.warn('[Telegram Welcome Warning]:', e.message));
-
-                        const token = generateUserToken(user);
-                        return sendJson(201, {
-                            status: 'success',
-                            token,
-                            user,
-                            message: 'User registered successfully'
-                        });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
+                const clientIp = req.socket.remoteAddress || '127.0.0.1';
+                const rl = checkRateLimit(clientIp, 'auth_register', 10, 60000);
+                if (!rl.allowed) {
+                    return sendJson(429, { status: 'error', message: 'Too many registration attempts. Please wait.' });
+                }
+                try {
+                    const body = await readRequestBody(req, 32768);
+                    const { email, password, fullName, phone } = JSON.parse(body || '{}');
+                    if (!email || !password || String(password).length < 6) {
+                        return sendJson(400, { status: 'error', message: 'Valid email and password (min 6 characters) are required' });
                     }
-                });
-                return;
+
+                    const normalizedEmail = email.toLowerCase().trim();
+                    const usersCol = await getCollection('users');
+                    if (usersCol) {
+                        const existing = await usersCol.findOne({ email: normalizedEmail });
+                        if (existing) {
+                            return sendJson(409, { status: 'error', message: 'An account with this email already exists.' });
+                        }
+                    }
+
+                    const userRecord = {
+                        full_name: fullName || normalizedEmail.split('@')[0],
+                        email: normalizedEmail,
+                        password_hash: hashPassword(password),
+                        phone: phone || '',
+                        role: 'operator',
+                        created_at: new Date().toISOString()
+                    };
+
+                    let insertedId = 'usr_' + Date.now();
+                    if (usersCol) {
+                        const ins = await usersCol.insertOne(userRecord);
+                        insertedId = ins.insertedId?.toString() || insertedId;
+                    }
+                    const user = {
+                        id: insertedId,
+                        email: userRecord.email,
+                        full_name: userRecord.full_name,
+                        role: userRecord.role
+                    };
+
+                    const welcomePhone = userRecord.phone || process.env.DEFAULT_RECIPIENT_PHONE || '917900153894';
+                    console.log(`🌱 [Register Event] Sending WhatsApp Welcome to ${welcomePhone} for user ${userRecord.full_name}...`);
+                    sendMetaWelcomeAlert(welcomePhone, userRecord.full_name)
+                        .then(res => console.log(`✅ [Register WhatsApp Delivered] ID: ${res?.messageId || 'OK'}`))
+                        .catch(e => console.warn('[Meta WhatsApp Welcome Warning]:', e.message));
+
+                    sendTelegramWelcomeAlert(userRecord.telegram_chat_id, userRecord.full_name)
+                        .then(res => res?.success && console.log(`✈️ [Register Telegram Delivered] Chat: ${res.chatId}`))
+                        .catch(e => console.warn('[Telegram Welcome Warning]:', e.message));
+
+                    const token = generateUserToken(user);
+                    return sendJson(201, {
+                        status: 'success',
+                        token,
+                        user,
+                        message: 'User registered successfully'
+                    });
+                } catch (err) {
+                    const code = err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+                    return sendJson(code, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/auth/login' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { email, password } = JSON.parse(body || '{}');
-                        if (!email || !password) {
-                            return sendJson(400, { status: 'error', message: 'Email and password are required' });
-                        }
-
-                        const normalizedEmail = email.toLowerCase();
-                        let foundUser = null;
-
-                        try {
-                            const usersCol = await getCollection('users');
-                            foundUser = await usersCol.findOne({ email: normalizedEmail });
-                        } catch (mErr) {
-                            console.warn('[Auth Mongo Warning] MongoDB user lookup failed:', mErr.message);
-                        }
-
-                        if (!foundUser && password.length >= 6) {
-                            foundUser = {
-                                user_id: 'usr_' + Date.now(),
-                                email: normalizedEmail,
-                                full_name: normalizedEmail.split('@')[0],
-                                phone: process.env.DEFAULT_RECIPIENT_PHONE || '917900153894',
-                                role: 'operator'
-                            };
-                            insertAndSync('users', {
-                                email: normalizedEmail,
-                                full_name: foundUser.full_name,
-                                phone: foundUser.phone,
-                                password_hash: password,
-                                role: 'operator'
-                            }).catch(() => { });
-                        } else if (!foundUser) {
-                            return sendJson(401, { status: 'error', message: 'Invalid email or password credentials.' });
-                        }
-
-                        const loginPhone = foundUser.phone || process.env.DEFAULT_RECIPIENT_PHONE || '917900153894';
-                        const isFirstLogin = !foundUser.last_login_at;
-                        console.log(`🔐 [Login Event] User '${foundUser.email}' logged in. Sending WhatsApp alert to ${loginPhone}...`);
-
-                        sendMetaLoginAlert(loginPhone, foundUser.full_name || foundUser.email.split('@')[0], isFirstLogin)
-                            .then(res => console.log(`✅ [Login WhatsApp Delivered] ID: ${res?.messageId || 'OK'}`))
-                            .catch(e => console.warn('[Meta WhatsApp Login Alert Warning]:', e.message));
-
-                        import('./emailService.js').then(({ sendEmail }) => {
-                            sendEmail({
-                                to: 'oswaldogracias456@gmail.com',
-                                subject: `[IOTrex Security Alert] User Login: ${foundUser.full_name || foundUser.email}`,
-                                text: `Security Login Notification\n\nUser: ${foundUser.full_name || foundUser.email}\nEmail: ${foundUser.email}\nTime: ${new Date().toLocaleString()}\nStatus: Session Authenticated\n\nIf this was not you, please log in and change your password immediately.`,
-                                html: `
-                                    <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f0fdf4; border: 2px solid #3b82f6; border-radius: 8px;">
-                                        <h2 style="color: #1e40af; margin-top: 0;">🔒 Security Login Notification</h2>
-                                        <p><strong>User:</strong> ${foundUser.full_name || foundUser.email}</p>
-                                        <p><strong>Email:</strong> ${foundUser.email}</p>
-                                        <p><strong>Time:</strong> ${new Date().toLocaleString()}</p>
-                                        <p><strong>Status:</strong> <span style="color: #16a34a; font-weight: bold;">Authenticated</span></p>
-                                        <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 20px 0;" />
-                                        <p style="font-size: 12px; color: #64748b;">This is an automated login security notification from your IOTrex Smart Greenhouse System.</p>
-                                    </div>
-                                `
-                            }).then(res => console.log('📧 [Login Email Delivered to Gmail]:', res.success ? 'Success' : res.error))
-                                .catch(e => console.warn('[Login Email Exception]:', e.message));
-                        }).catch(() => { });
-
-                        sendTelegramLoginAlert(foundUser.telegram_chat_id, foundUser.full_name || foundUser.email.split('@')[0], isFirstLogin)
-                            .then(res => res?.success && console.log(`✈️ [Login Telegram Delivered] Chat: ${res.chatId}`))
-                            .catch(e => console.warn('[Telegram Login Alert Warning]:', e.message));
-
-                        getCollection('users').then(col => {
-                            col.updateOne({ email: normalizedEmail }, { $set: { last_login_at: new Date().toISOString() } });
-                        }).catch(() => { });
-
-                        const userPayload = {
-                            id: foundUser.user_id || foundUser._id || 'usr_' + Date.now(),
-                            email: foundUser.email,
-                            full_name: foundUser.full_name || foundUser.email?.split('@')[0],
-                            role: foundUser.role || 'operator'
-                        };
-                        const token = generateUserToken(userPayload);
-
-                        return sendJson(200, {
-                            status: 'success',
-                            token,
-                            user: userPayload
-                        });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
+                const clientIp = req.socket.remoteAddress || '127.0.0.1';
+                const rl = checkRateLimit(clientIp, 'auth_login', 20, 60000);
+                if (!rl.allowed) {
+                    return sendJson(429, { status: 'error', message: 'Too many login attempts. Please wait.' });
+                }
+                try {
+                    const body = await readRequestBody(req, 32768);
+                    const { email, password } = JSON.parse(body || '{}');
+                    if (!email || !password) {
+                        return sendJson(400, { status: 'error', message: 'Email and password are required' });
                     }
-                });
-                return;
+
+                    const normalizedEmail = email.toLowerCase().trim();
+                    const usersCol = await getCollection('users');
+                    const foundUser = usersCol ? await usersCol.findOne({ email: normalizedEmail }) : null;
+
+                    if (!foundUser) {
+                        return sendJson(401, { status: 'error', message: 'Invalid email or password credentials.' });
+                    }
+
+                    const pwCheck = verifyPassword(password, foundUser.password_hash);
+                    if (!pwCheck.valid) {
+                        return sendJson(401, { status: 'error', message: 'Invalid email or password credentials.' });
+                    }
+
+                    // Transparently upgrade any legacy plaintext password to scrypt hash
+                    if (pwCheck.needsUpgrade && usersCol && foundUser._id) {
+                        usersCol.updateOne({ _id: foundUser._id }, { $set: { password_hash: hashPassword(password) } }).catch(() => { });
+                    }
+
+                    const loginPhone = foundUser.phone || process.env.DEFAULT_RECIPIENT_PHONE || '917900153894';
+                    const isFirstLogin = !foundUser.last_login_at;
+                    console.log(`🔐 [Login Event] User '${foundUser.email}' logged in.`);
+
+                    sendMetaLoginAlert(loginPhone, foundUser.full_name || foundUser.email.split('@')[0], isFirstLogin)
+                        .then(res => console.log(`✅ [Login WhatsApp Delivered] ID: ${res?.messageId || 'OK'}`))
+                        .catch(e => console.warn('[Meta WhatsApp Login Alert Warning]:', e.message));
+
+                    sendTelegramLoginAlert(foundUser.telegram_chat_id, foundUser.full_name || foundUser.email.split('@')[0], isFirstLogin)
+                        .then(res => res?.success && console.log(`✈️ [Login Telegram Delivered] Chat: ${res.chatId}`))
+                        .catch(e => console.warn('[Telegram Login Alert Warning]:', e.message));
+
+                    if (usersCol && foundUser._id) {
+                        usersCol.updateOne({ _id: foundUser._id }, { $set: { last_login_at: new Date().toISOString() } }).catch(() => { });
+                    }
+
+                    const userPayload = {
+                        id: foundUser.user_id || foundUser._id?.toString() || 'usr_' + Date.now(),
+                        email: foundUser.email,
+                        full_name: foundUser.full_name || foundUser.email?.split('@')[0],
+                        role: foundUser.role || 'operator'
+                    };
+                    const token = generateUserToken(userPayload);
+
+                    return sendJson(200, {
+                        status: 'success',
+                        token,
+                        user: userPayload
+                    });
+                } catch (err) {
+                    const code = err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+                    return sendJson(code, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/overview' && req.method === 'GET') {
@@ -401,13 +439,15 @@ export function createApiMiddleware() {
             }
 
             if (dataMatch && req.method === 'POST') {
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
                 const table = dataMatch[1];
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const parsed = JSON.parse(body || '{}');
-                        const result = await insertAndSync(table, parsed);
+                try {
+                    const body = await readRequestBody(req, 262144);
+                    const parsed = JSON.parse(body || '{}');
+                    const result = await insertAndSync(table, parsed);
 
                         evaluateAndNotify(table, parsed).catch(err => {
                             console.warn('[Twilio Trigger Warning]:', err.message);
@@ -445,16 +485,15 @@ export function createApiMiddleware() {
                             }).catch(() => { });
                         }
 
-                        return sendJson(201, {
-                            status: 'success',
-                            table,
-                            ...result
-                        });
-                    } catch (parseErr) {
-                        return sendJson(400, { status: 'error', message: parseErr.message });
-                    }
-                });
-                return;
+                    return sendJson(201, {
+                        status: 'success',
+                        table,
+                        ...result
+                    });
+                } catch (parseErr) {
+                    const code = parseErr.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+                    return sendJson(code, { status: 'error', message: parseErr.message });
+                }
             }
 
             if (pathname === '/api/notifications/email/send' && req.method === 'POST') {
@@ -1225,19 +1264,19 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/hardware/control' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const parsed = JSON.parse(body || '{}');
-                        const { sendHardwareControl } = await import('./esp32SerialService.js');
-                        const updated = await sendHardwareControl(parsed);
-                        return sendJson(200, updated);
-                    } catch (e) {
-                        return sendJson(500, { status: 'error', message: e.message });
-                    }
-                });
-                return;
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 32768);
+                    const parsed = JSON.parse(body || '{}');
+                    const { sendHardwareControl } = await import('./esp32SerialService.js');
+                    const updated = await sendHardwareControl(parsed);
+                    return sendJson(200, updated);
+                } catch (e) {
+                    return sendJson(e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500, { status: 'error', message: e.message });
+                }
             }
 
             if (pathname === '/api/esp32/status' && req.method === 'GET') {
@@ -1252,76 +1291,83 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/esp32/connect' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { port } = JSON.parse(body || '{}');
-                        const { connectESP32 } = await import('./esp32SerialService.js');
-                        const resData = await connectESP32(port || 'COM7');
-                        return sendJson(200, { status: 'success', data: resData });
-                    } catch (e) {
-                        return sendJson(500, { status: 'error', message: e.message });
-                    }
-                });
-                return;
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 16384);
+                    const { port } = JSON.parse(body || '{}');
+                    const { connectESP32 } = await import('./esp32SerialService.js');
+                    const resData = await connectESP32(port || 'COM7');
+                    return sendJson(200, { status: 'success', data: resData });
+                } catch (e) {
+                    return sendJson(e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500, { status: 'error', message: e.message });
+                }
             }
 
             if (pathname === '/api/esp32/disconnect' && req.method === 'POST') {
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
                 const { disconnectESP32 } = await import('./esp32SerialService.js');
                 const resData = disconnectESP32();
                 return sendJson(200, { status: 'success', data: resData });
             }
 
             if (pathname === '/api/esp32/command' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { command } = JSON.parse(body || '{}');
-                        const { executeCliCommand } = await import('./esp32SerialService.js');
-                        const result = await executeCliCommand(command || 'SENSORS');
-                        return sendJson(200, { status: 'success', command, result });
-                    } catch (e) {
-                        return sendJson(500, { status: 'error', message: e.message });
-                    }
-                });
-                return;
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 16384);
+                    const { command } = JSON.parse(body || '{}');
+                    const { executeCliCommand } = await import('./esp32SerialService.js');
+                    const result = await executeCliCommand(command || 'SENSORS');
+                    return sendJson(200, { status: 'success', command, result });
+                } catch (e) {
+                    return sendJson(e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500, { status: 'error', message: e.message });
+                }
             }
 
             if ((pathname === '/api/esp32/stream-url' || pathname === '/api/camera/stream-url') && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { streamUrl, ip } = JSON.parse(body || '{}');
-                        let cleanIp = null;
-                        let effectiveUrl = '';
-                        if (ip) {
-                            cleanIp = ip.replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
-                        }
-                        if (streamUrl) {
-                            effectiveUrl = streamUrl.trim();
-                        } else if (cleanIp) {
-                            effectiveUrl = `http://${cleanIp}/stream`;
-                        }
-
-                        const { setESP32StreamUrl, getESP32Status } = await import('./esp32SerialService.js');
-                        const resData = setESP32StreamUrl(effectiveUrl, cleanIp);
-                        const st = getESP32Status();
-                        console.log(`📹 [ESP32-CAM Global Config Updated] IP: ${st.cameraIp} | Stream: ${st.streamUrl}`);
-                        return sendJson(200, {
-                            status: 'success',
-                            cameraIp: st.cameraIp,
-                            ip: st.cameraIp,
-                            streamUrl: st.streamUrl,
-                            data: resData
-                        });
-                    } catch (e) {
-                        return sendJson(500, { status: 'error', message: e.message });
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 16384);
+                    const { streamUrl, ip } = JSON.parse(body || '{}');
+                    let cleanIp = null;
+                    let effectiveUrl = '';
+                    if (ip) {
+                        cleanIp = ip.replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
                     }
-                });
-                return;
+                    if (streamUrl) {
+                        effectiveUrl = streamUrl.trim();
+                    } else if (cleanIp) {
+                        effectiveUrl = `http://${cleanIp}/stream`;
+                    }
+                    if (!effectiveUrl || !isSafeOutboundUrl(effectiveUrl)) {
+                        return sendJson(400, { status: 'error', message: 'Invalid or disallowed camera stream URL' });
+                    }
+
+                    const { setESP32StreamUrl, getESP32Status } = await import('./esp32SerialService.js');
+                    const resData = setESP32StreamUrl(effectiveUrl, cleanIp);
+                    const st = getESP32Status();
+                    console.log(`📹 [ESP32-CAM Global Config Updated] IP: ${st.cameraIp} | Stream: ${st.streamUrl}`);
+                    return sendJson(200, {
+                        status: 'success',
+                        cameraIp: st.cameraIp,
+                        ip: st.cameraIp,
+                        streamUrl: st.streamUrl,
+                        data: resData
+                    });
+                } catch (e) {
+                    return sendJson(e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500, { status: 'error', message: e.message });
+                }
             }
 
             if (pathname === '/api/camera/pi-frame' && req.method === 'POST') {
@@ -1518,13 +1564,16 @@ export function createApiMiddleware() {
                 const { getESP32Status, markCameraOnline } = await import('./esp32SerialService.js');
                 const st = getESP32Status();
 
-                const customIp = url.searchParams.get('ip') || url.searchParams.get('streamUrl');
-                let targetUrl = customIp || st.streamUrl || 'http://ossie.local:8080/?action=stream';
+                // Always use server-configured camera target (blocks untrusted ?ip= / ?streamUrl= SSRF)
+                let targetUrl = st.streamUrl || 'http://ossie.local:8080/?action=stream';
                 if (!targetUrl.startsWith('http')) {
                     targetUrl = `http://${targetUrl}`;
                 }
                 if (targetUrl.includes('/api/camera')) {
-                    targetUrl = st.streamUrl || 'http://ossie.local:8080/?action=stream';
+                    targetUrl = 'http://ossie.local:8080/?action=stream';
+                }
+                if (!isSafeOutboundUrl(targetUrl)) {
+                    return sendJson(400, { status: 'error', message: 'Disallowed camera stream target' });
                 }
 
                 console.log(`📡 [Camera Stream Proxy] Connecting to ${targetUrl} [Stored IP: ${st.cameraIp}]`);
@@ -1630,8 +1679,8 @@ export function createApiMiddleware() {
                     return;
                 }
 
-                const customIp = url.searchParams.get('ip');
-                let captureUrl = customIp || st.streamUrl || 'http://ossie.local:8080/?action=stream';
+                // Always use server-configured camera target (blocks untrusted ?ip= SSRF)
+                let captureUrl = st.streamUrl || 'http://ossie.local:8080/?action=stream';
                 if (!captureUrl.startsWith('http')) {
                     captureUrl = `http://${captureUrl}`;
                 }
@@ -1708,23 +1757,23 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/ai/server-url' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', () => {
-                    try {
-                        const { url: newUrl, aiServerUrl } = JSON.parse(body || '{}');
-                        const target = (newUrl || aiServerUrl || '').trim().replace(/\/+$/, '');
-                        if (!target || !/^https?:\/\//i.test(target)) {
-                            return sendJson(400, { status: 'error', message: 'Valid http(s) URL required' });
-                        }
-                        runtimeAiServerUrl = target;
-                        console.log(`🤖 [AI Server URL Updated] Now routing YOLO11 inference to: ${runtimeAiServerUrl}`);
-                        return sendJson(200, { status: 'success', aiServerUrl: runtimeAiServerUrl });
-                    } catch (e) {
-                        return sendJson(400, { status: 'error', message: e.message });
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const { url: newUrl, aiServerUrl } = JSON.parse(body || '{}');
+                    const target = (newUrl || aiServerUrl || '').trim().replace(/\/+$/, '');
+                    if (!target || !isSafeOutboundUrl(target)) {
+                        return sendJson(400, { status: 'error', message: 'Valid and allowed http(s) URL required' });
                     }
-                });
-                return;
+                    runtimeAiServerUrl = target;
+                    console.log(`🤖 [AI Server URL Updated] Now routing YOLO11 inference to: ${runtimeAiServerUrl}`);
+                    return sendJson(200, { status: 'success', aiServerUrl: runtimeAiServerUrl });
+                } catch (e) {
+                    return sendJson(e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { status: 'error', message: e.message });
+                }
             }
 
             if (pathname === '/api/ai/live-frame-diagnose' && req.method === 'GET') {
@@ -1767,7 +1816,10 @@ export function createApiMiddleware() {
                     const base64Frame = `data:image/jpeg;base64,${frameBuf.toString('base64')}`;
                     const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(process.env.AI_SERVER_KEY ? { 'X-AI-Key': process.env.AI_SERVER_KEY } : {})
+                        },
                         body: JSON.stringify({
                             image: base64Frame,
                             cropName,
@@ -1865,7 +1917,10 @@ export function createApiMiddleware() {
                         try {
                             const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: {
+                            'Content-Type': 'application/json',
+                            ...(process.env.AI_SERVER_KEY ? { 'X-AI-Key': process.env.AI_SERVER_KEY } : {})
+                        },
                                 body: JSON.stringify({
                                     image: payload.image,
                                     cropName: payload.cropName || null,
@@ -1942,7 +1997,10 @@ export function createApiMiddleware() {
                         try {
                             const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: {
+                            'Content-Type': 'application/json',
+                            ...(process.env.AI_SERVER_KEY ? { 'X-AI-Key': process.env.AI_SERVER_KEY } : {})
+                        },
                                 body: JSON.stringify({
                                     image: payload.image,
                                     cropName: payload.cropName || null,

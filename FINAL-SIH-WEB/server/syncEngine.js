@@ -2,7 +2,6 @@ import { getCollection, checkMongoHealth } from './mongoDb.js';
 import { setCache, getCache, invalidateCachePattern, checkRedisHealth } from './redisClient.js';
 
 export const ALLOWED_TABLES = new Set([
-    'users',
     'devices',
     'sensors',
     'device_controls',

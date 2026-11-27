@@ -1,12 +1,14 @@
 import base64
+import hmac
 import io
+import os
 import time
 from pathlib import Path
 from typing import Optional
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, UploadFile, Body
+from fastapi import FastAPI, File, UploadFile, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from PIL import Image
@@ -15,14 +17,27 @@ from ultralytics import YOLO
 MODEL_PATH = Path(__file__).parent / "best.pt"
 CONF_THRESHOLD = 0.30
 IMG_SIZE = 896
+AI_SERVER_KEY = os.getenv("AI_SERVER_KEY", "").strip()
+ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,https://iotrex-web.vercel.app,https://iotrex.onrender.com"
+    ).split(",") if o.strip()
+]
 
 app = FastAPI(title="EnviroX YOLO11 Plant Pathology & Pest Detection Service")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-AI-Key"],
 )
+
+
+def verify_ai_key(x_ai_key: Optional[str]):
+    if AI_SERVER_KEY:
+        if not x_ai_key or not hmac.compare_digest(x_ai_key, AI_SERVER_KEY):
+            raise HTTPException(status_code=401, detail="Invalid or missing X-AI-Key")
 
 print(f"Loading YOLO11 plant model from {MODEL_PATH}...")
 model = YOLO(str(MODEL_PATH))
@@ -443,14 +458,16 @@ def health():
 
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
+async def predict(file: UploadFile = File(...), x_ai_key: Optional[str] = Header(default=None)):
+    verify_ai_key(x_ai_key)
     image_bytes = await file.read()
     image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     return process_pil_image(image, ai_type="pest")
 
 
 @app.post("/predict/base64")
-async def predict_base64(payload: Base64PredictRequest):
+async def predict_base64(payload: Base64PredictRequest, x_ai_key: Optional[str] = Header(default=None)):
+    verify_ai_key(x_ai_key)
     b64_str = payload.image
     if "," in b64_str:
         b64_str = b64_str.split(",", 1)[1]

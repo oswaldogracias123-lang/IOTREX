@@ -6,7 +6,7 @@ import './Login.css';
 
 const Login = () => {
     const navigate = useNavigate();
-    const { login, setUser } = useAuth();
+    const { login } = useAuth();
     const { language, toggleLanguage, t } = useLanguage();
 
     const [email, setEmail] = useState('');
@@ -23,24 +23,12 @@ const Login = () => {
             await login(email, password);
             navigate('/dashboard/air');
         } catch (err) {
-            console.warn('Login notice:', err?.message || err);
-            if (email && password.length >= 6) {
-                const demoUser = {
-                    id: 'usr_' + Date.now(),
-                    email: email,
-                    user_metadata: { full_name: email.split('@')[0] }
-                };
-                setUser(demoUser);
-                localStorage.setItem('iotrex_user', JSON.stringify(demoUser));
-                navigate('/dashboard/air');
-            } else {
-                setErrorMessage(
-                    err?.message ||
-                    (language === 'hi'
-                        ? 'अमान्य ईमेल या पासवर्ड। पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।'
-                        : 'Invalid email or password. Password must be at least 6 characters.')
-                );
-            }
+            setErrorMessage(
+                err?.message ||
+                (language === 'hi'
+                    ? 'अमान्य ईमेल या पासवर्ड। कृपया पुनः प्रयास करें।'
+                    : 'Invalid email or password. Please check your credentials.')
+            );
         } finally {
             setLoading(false);
         }

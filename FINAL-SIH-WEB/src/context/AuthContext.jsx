@@ -5,11 +5,11 @@ const AuthContext = createContext({});
 
 const sanitizeUserRole = (u) => {
     if (!u) return null;
-    const emailLower = (u.email || '').toLowerCase().trim();
-    const isAdmin = emailLower === 'oswaldogracias456@gmail.com';
+    const allowedRoles = ['admin', 'operator', 'superuser', 'user'];
+    const safeRole = allowedRoles.includes(u.role) ? u.role : 'operator';
     return {
         ...u,
-        role: isAdmin ? 'admin' : 'user'
+        role: safeRole
     };
 };
 
@@ -26,44 +26,25 @@ export const AuthProvider = ({ children }) => {
     const [loading] = useState(false);
 
     const login = async (email, password) => {
-        try {
-            const res = await fetch('/api/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
-            });
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
 
-            if (res.ok) {
-                const json = await res.json();
-                if (json.user) {
-                    const sanitized = sanitizeUserRole(json.user);
-                    setUser(sanitized);
-                    if (json.token) localStorage.setItem('iotrex_token', json.token);
-                    localStorage.setItem('iotrex_user', JSON.stringify(sanitized));
-                    return { success: true, user: sanitized };
-                }
+        if (res.ok) {
+            const json = await res.json();
+            if (json.user) {
+                const sanitized = sanitizeUserRole(json.user);
+                setUser(sanitized);
+                if (json.token) localStorage.setItem('iotrex_token', json.token);
+                localStorage.setItem('iotrex_user', JSON.stringify(sanitized));
+                return { success: true, user: sanitized };
             }
-            
-            const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.message || 'Login failed. Please check credentials.');
-        } catch (err) {
-            if (email && password && password.length >= 6) {
-                const isPhone = !email.includes('@');
-                const rawUser = {
-                    id: 'usr_' + Date.now(),
-                    email: isPhone ? `${email}@envirox.local` : email,
-                    phone: isPhone ? email : null,
-                    phoneVerified: isPhone,
-                    notificationPreferences: { smsEnabled: true, emailEnabled: true },
-                    full_name: email.split('@')[0]
-                };
-                const fallbackUser = sanitizeUserRole(rawUser);
-                setUser(fallbackUser);
-                localStorage.setItem('iotrex_user', JSON.stringify(fallbackUser));
-                return { success: true, user: fallbackUser };
-            }
-            throw err;
         }
+
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Login failed. Please check credentials.');
     };
 
     const register = async (email, password, fullName, phone) => {

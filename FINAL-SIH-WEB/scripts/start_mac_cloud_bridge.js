@@ -41,19 +41,22 @@ const tunnels = {
 
 async function registerOnRender(key, tunnelUrl) {
     if (!renderApiUrl) return;
+    const apiKey = process.env.ENVIROX_API_KEY || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (apiKey) headers['X-API-Key'] = apiKey;
     try {
         if (key === 'camera') {
             const streamUrl = `${tunnelUrl}/?action=stream`;
             const res = await fetch(`${renderApiUrl}/api/camera/stream-url`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ streamUrl })
             });
             console.log(`☁️  [Render Sync] Camera stream registered (${res.status}): ${streamUrl}`);
         } else if (key === 'ai') {
             const res = await fetch(`${renderApiUrl}/api/ai/server-url`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ url: tunnelUrl })
             });
             console.log(`☁️  [Render Sync] YOLO11 AI server registered (${res.status}): ${tunnelUrl}`);
