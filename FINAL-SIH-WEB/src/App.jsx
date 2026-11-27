@@ -17,6 +17,9 @@ import PestDetectionDashboard from './dashboard/pest_detection/pd';
 
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
+import KisanHub from './pages/KisanHub';
+import AskIotrexVoice from './components/AskIotrexVoice';
+import OfflineLiteBanner from './components/OfflineLiteBanner';
 
 function App() {
     return (
@@ -24,6 +27,7 @@ function App() {
             <AuthProvider>
                 <AiScanProvider>
                     <BrowserRouter>
+                        <OfflineLiteBanner />
                         <Routes>
                             <Route path="/" element={<Home />} />
                             <Route path="/about" element={<About />} />
@@ -94,8 +98,18 @@ function App() {
                                 }
                             />
 
+                            <Route
+                                path="/dashboard/kisan-hub"
+                                element={
+                                    <ProtectedRoute>
+                                        <KisanHub />
+                                    </ProtectedRoute>
+                                }
+                            />
+
                             <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
+                        <AskIotrexVoice />
                     </BrowserRouter>
                 </AiScanProvider>
             </AuthProvider>

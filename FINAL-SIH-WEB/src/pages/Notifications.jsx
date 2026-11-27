@@ -5,6 +5,8 @@ import Footer from '../components/Footer';
 import AudioVoiceButton from '../components/AudioVoiceButton';
 import { useLanguage } from '../context/LanguageContext';
 import { translateTextToHindi } from '../utils/hindiTranslator';
+import { translateTextToMarathi } from '../utils/marathiTranslator';
+import { getAlertActionHint } from '../utils/agronomicAdvisor';
 import { fetchAlerts } from '../api/dataService';
 import './Notifications.css';
 
@@ -17,8 +19,17 @@ const SEVERITY_HI_MAP = {
     INFO: 'सूचना'
 };
 
+const SEVERITY_MR_MAP = {
+    CRITICAL: 'गंभीर',
+    HIGH: 'जास्त',
+    WARNING: 'इशारा',
+    MEDIUM: 'मध्यम',
+    LOW: 'कमी',
+    INFO: 'माहिती'
+};
+
 const Notifications = () => {
-    const { t } = useLanguage();
+    const { language, t } = useLanguage();
     const [alertsList, setAlertsList] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [filter, setFilter] = useState('ALL'); // ALL, CRITICAL, UNREAD
@@ -73,7 +84,9 @@ const Notifications = () => {
     };
 
     const filteredAlerts = alertsList.filter(item => {
-        if (filter === 'CRITICAL') return (item.severity || '').toUpperCase() === 'CRITICAL' || (item.severity || '').toUpperCase() === 'HIGH';
+        const sev = (item.severity || '').toUpperCase();
+        if (filter === 'CRITICAL') return sev === 'CRITICAL' || sev === 'HIGH';
+        if (filter === 'WARNING') return sev === 'WARNING' || sev === 'MEDIUM';
         if (filter === 'UNREAD') return !item.is_read;
         return true;
     });
@@ -83,13 +96,18 @@ const Notifications = () => {
         const s = (a.severity || '').toUpperCase();
         return s === 'CRITICAL' || s === 'HIGH';
     }).length;
+    const warningCount = alertsList.filter(a => {
+        const s = (a.severity || '').toUpperCase();
+        return s === 'WARNING' || s === 'MEDIUM';
+    }).length;
 
     const buildAlertSpeechEn = (item) => {
         const sev = (item.severity || 'INFO').toUpperCase();
         const title = item.title || item.alert_title || 'System Event';
         const message = item.message || item.alert_message || 'Telemetry threshold observation recorded.';
         const moduleName = item.module_name || item.device || 'System';
-        return `${sev} alert from ${moduleName}. ${title}. ${message}`;
+        const hint = getAlertActionHint(item, 'en');
+        return `${sev} alert from ${moduleName}. ${title}. ${message} Recommended action: ${hint}`;
     };
 
     const buildAlertSpeechHi = (item) => {
@@ -98,7 +116,18 @@ const Notifications = () => {
         const titleHi = translateTextToHindi(item.title || item.alert_title || 'System Event', false);
         const messageHi = translateTextToHindi(item.message || item.alert_message || 'Telemetry threshold observation recorded.', false);
         const moduleHi = translateTextToHindi(item.module_name || item.device || 'System', false);
-        return `${moduleHi} मॉड्यूल से ${sevHi} अलर्ट। ${titleHi}। ${messageHi}।`;
+        const hintHi = getAlertActionHint(item, 'hi');
+        return `${moduleHi} मॉड्यूल से ${sevHi} अलर्ट। ${titleHi}। ${messageHi}। सुझाव: ${hintHi}`;
+    };
+
+    const buildAlertSpeechMr = (item) => {
+        const sevKey = (item.severity || 'INFO').toUpperCase();
+        const sevMr = SEVERITY_MR_MAP[sevKey] || 'माहिती';
+        const titleMr = translateTextToMarathi(item.title || item.alert_title || 'System Event', false);
+        const messageMr = translateTextToMarathi(item.message || item.alert_message || 'Telemetry threshold observation recorded.', false);
+        const moduleMr = translateTextToMarathi(item.module_name || item.device || 'System', false);
+        const hintMr = getAlertActionHint(item, 'mr');
+        return `${moduleMr} मॉड्यूलकडून ${sevMr} इशारा. ${titleMr}. ${messageMr}. शिफारस केलेली कृती: ${hintMr}`;
     };
 
     const summaryAlertsToRead = filteredAlerts.slice(0, 5);
@@ -106,10 +135,15 @@ const Notifications = () => {
         ? `Notifications and Alerts. Total ${alertsList.length} notifications, ${unreadCount} unread, and ${criticalCount} critical. There are currently no alerts matching the ${filter.toLowerCase()} filter.`
         : `Notifications and Alerts summary. Total ${alertsList.length} notifications, ${unreadCount} unread, and ${criticalCount} critical. Showing ${filteredAlerts.length} alerts. ${summaryAlertsToRead.map((item, i) => `Alert ${i + 1}: ${buildAlertSpeechEn(item)}`).join(' ')}`;
 
-    const filterHiLabel = filter === 'CRITICAL' ? 'गंभीर' : filter === 'UNREAD' ? 'अपठित' : 'सभी';
+    const filterHiLabel = filter === 'CRITICAL' ? 'गंभीर' : filter === 'WARNING' ? 'चेतावनी' : filter === 'UNREAD' ? 'अपठित' : 'सभी';
     const alertsSummaryHi = filteredAlerts.length === 0
         ? `सूचनाएं और अलर्ट। कुल ${alertsList.length} सूचनाएं, ${unreadCount} अपठित, और ${criticalCount} गंभीर अलर्ट हैं। ${filterHiLabel} श्रेणी में अभी कोई अलर्ट नहीं है।`
         : `सूचनाएं और अलर्ट का सारांश। कुल ${alertsList.length} सूचनाएं, ${unreadCount} अपठित, और ${criticalCount} गंभीर अलर्ट हैं। ${filterHiLabel} श्रेणी में ${filteredAlerts.length} अलर्ट दिख रहे हैं। ${summaryAlertsToRead.map((item, i) => `अलर्ट ${i + 1}: ${buildAlertSpeechHi(item)}`).join(' ')}`;
+
+    const filterMrLabel = filter === 'CRITICAL' ? 'गंभीर' : filter === 'WARNING' ? 'इशारा' : filter === 'UNREAD' ? 'न वाचलेले' : 'सर्व';
+    const alertsSummaryMr = filteredAlerts.length === 0
+        ? `सूचना आणि इशारे. एकूण ${alertsList.length} सूचना, ${unreadCount} न वाचलेले, आणि ${criticalCount} गंभीर इशारे आहेत. ${filterMrLabel} गटात सध्या कोणताही इशारा नाही.`
+        : `सूचना आणि इशाऱ्यांचा सारांश. एकूण ${alertsList.length} सूचना, ${unreadCount} न वाचलेले, आणि ${criticalCount} गंभीर इशारे आहेत. ${filterMrLabel} गटात ${filteredAlerts.length} इशारे दिसत आहेत. ${summaryAlertsToRead.map((item, i) => `इशारा ${i + 1}: ${buildAlertSpeechMr(item)}`).join(' ')}`;
 
     return (
         <div className="notifications-page">
@@ -126,10 +160,11 @@ const Notifications = () => {
                         <AudioVoiceButton
                             text={alertsSummaryEn}
                             hindiText={alertsSummaryHi}
+                            marathiText={alertsSummaryMr}
                             label="Alerts Audio"
                         />
-                        <button className="btn-secondary" onClick={loadAlerts}>Refresh</button>
-                        <button className="btn-primary" onClick={markAllAsRead}>Mark All as Read</button>
+                        <button className="btn-secondary" onClick={loadAlerts}>{t('dashCommon.refresh') || 'Refresh'}</button>
+                        <button className="btn-primary" onClick={markAllAsRead}>{t('notificationsPage.markAllRead') || 'Mark All as Read'}</button>
                     </div>
                 </div>
 
@@ -138,19 +173,25 @@ const Notifications = () => {
                         className={`filter-tab ${filter === 'ALL' ? 'active' : ''}`}
                         onClick={() => setFilter('ALL')}
                     >
-                        ALL ({alertsList.length})
+                        {t('notificationsPage.filterAll') || 'ALL'} ({alertsList.length})
                     </button>
                     <button
                         className={`filter-tab ${filter === 'UNREAD' ? 'active' : ''}`}
                         onClick={() => setFilter('UNREAD')}
                     >
-                        UNREAD ({alertsList.filter(a => !a.is_read).length})
+                        {t('notificationsPage.filterUnread') || 'UNREAD'} ({unreadCount})
                     </button>
                     <button
                         className={`filter-tab ${filter === 'CRITICAL' ? 'active' : ''}`}
                         onClick={() => setFilter('CRITICAL')}
                     >
-                        CRITICAL ({alertsList.filter(a => (a.severity || '').toUpperCase() === 'CRITICAL' || (a.severity || '').toUpperCase() === 'HIGH').length})
+                        {t('notificationsPage.filterCritical') || 'CRITICAL'} ({criticalCount})
+                    </button>
+                    <button
+                        className={`filter-tab ${filter === 'WARNING' ? 'active' : ''}`}
+                        onClick={() => setFilter('WARNING')}
+                    >
+                        {t('notificationsPage.filterWarning') || 'WARNING'} ({warningCount})
                     </button>
                 </div>
 
@@ -184,6 +225,10 @@ const Notifications = () => {
                                             <div className="card-message">
                                                 {item.message || item.alert_message || 'Telemetry threshold observation recorded.'}
                                             </div>
+                                            <div className="notification-action-hint">
+                                                <strong>{language === 'hi' ? 'सुझाव:' : language === 'mr' ? 'शिफारस केलेली कृती:' : 'Recommended Action:'}</strong>{' '}
+                                                {getAlertActionHint(item, language)}
+                                            </div>
                                             <div className="card-meta">
                                                 <span>Module: {item.module_name || item.device || 'System'}</span>
                                                 <span className="bullet">•</span>
@@ -196,6 +241,7 @@ const Notifications = () => {
                                         <AudioVoiceButton
                                             text={buildAlertSpeechEn(item)}
                                             hindiText={buildAlertSpeechHi(item)}
+                                            marathiText={buildAlertSpeechMr(item)}
                                             label="Listen"
                                         />
                                         {!item.is_read && (

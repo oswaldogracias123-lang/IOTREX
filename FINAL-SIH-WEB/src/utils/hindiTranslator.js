@@ -1,3 +1,5 @@
+import { translateTextToMarathi } from './marathiTranslator';
+
 // Comprehensive English -> Hindi translation engine for EnviroX / IOTrex
 // Covers all dashboard headings, Overview cards, statuses, units, recommendations, events, and Devanagari numerals.
 
@@ -314,13 +316,18 @@ export function registerHindiChartPlugin(Chart) {
     Chart.register({
         id: 'enviroxHindiCharts',
         beforeUpdate(chart) {
-            const isHi = (localStorage.getItem('envirox_language') || 'en') === 'hi';
+            const lang = localStorage.getItem('envirox_language') || 'en';
+            const translateChartText = (txt) => {
+                if (lang === 'hi') return translateTextToHindi(txt, true);
+                if (lang === 'mr') return translateTextToMarathi(txt, true);
+                return txt;
+            };
 
             // 1. Chart Title
             const titleCfg = chart.options?.plugins?.title;
             if (titleCfg && typeof titleCfg.text === 'string') {
                 if (chart._origTitle === undefined) chart._origTitle = titleCfg.text;
-                titleCfg.text = isHi ? translateTextToHindi(chart._origTitle, true) : chart._origTitle;
+                titleCfg.text = translateChartText(chart._origTitle);
             }
 
             // 2. Dataset Labels
@@ -328,7 +335,7 @@ export function registerHindiChartPlugin(Chart) {
                 chart.data.datasets.forEach((ds) => {
                     if (typeof ds.label === 'string') {
                         if (ds._origLabel === undefined) ds._origLabel = ds.label;
-                        ds.label = isHi ? translateTextToHindi(ds._origLabel, true) : ds._origLabel;
+                        ds.label = translateChartText(ds._origLabel);
                     }
                 });
             }
@@ -340,13 +347,13 @@ export function registerHindiChartPlugin(Chart) {
                     if (!scale) return;
                     if (scale.title && typeof scale.title.text === 'string') {
                         if (scale._origTitleText === undefined) scale._origTitleText = scale.title.text;
-                        scale.title.text = isHi ? translateTextToHindi(scale._origTitleText, true) : scale._origTitleText;
+                        scale.title.text = translateChartText(scale._origTitleText);
                     }
                     if (!scale.ticks) scale.ticks = {};
                     scale.ticks.callback = function (value) {
                         const rawLabel = typeof this?.getLabelForValue === 'function' ? this.getLabelForValue(value) : String(value);
                         const str = rawLabel !== undefined && rawLabel !== null ? String(rawLabel) : String(value);
-                        return isHi ? translateTextToHindi(str, true) : str;
+                        return translateChartText(str);
                     };
                 });
             }

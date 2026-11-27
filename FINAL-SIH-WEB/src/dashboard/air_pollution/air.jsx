@@ -6,6 +6,13 @@ import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
 import { useLanguage } from '../../context/LanguageContext';
 import { fetchLatestSensorData, fetchAirQualityLogs } from '../../api/dataService';
+import {
+    PRIORITY_META,
+    pickLang,
+    buildAirIntelligence,
+    formatRecommendationSpeech,
+    formatEventsSpeech
+} from '../../utils/agronomicAdvisor';
 
 import {
     initCharts,
@@ -217,10 +224,10 @@ const AirPollutionDashboard = () => {
 
     const getEnvironmentRating = (score) => {
         if (score === null) return { rating: 'NO DATA', color: '#64748b' };
-        if (score >= 85) return { rating: language === 'hi' ? 'इष्टतम' : 'OPTIMAL', color: '#16a34a' };
-        if (score >= 70) return { rating: language === 'hi' ? 'अनुकूल' : 'FAVORABLE', color: '#0284c7' };
-        if (score >= 50) return { rating: language === 'hi' ? 'मध्यम' : 'MODERATE', color: '#d97706' };
-        return { rating: language === 'hi' ? 'गंभीर' : 'CRITICAL', color: '#dc2626' };
+        if (score >= 85) return { rating: language === 'hi' ? 'इष्टतम' : language === 'mr' ? 'उत्तम' : 'OPTIMAL', color: '#16a34a' };
+        if (score >= 70) return { rating: language === 'hi' ? 'अनुकूल' : language === 'mr' ? 'अनुकूल' : 'FAVORABLE', color: '#0284c7' };
+        if (score >= 50) return { rating: language === 'hi' ? 'मध्यम' : language === 'mr' ? 'मध्यम' : 'MODERATE', color: '#d97706' };
+        return { rating: language === 'hi' ? 'गंभीर' : language === 'mr' ? 'गंभीर' : 'CRITICAL', color: '#dc2626' };
     };
     const envStatus = getEnvironmentRating(envScore);
 
@@ -233,80 +240,10 @@ const AirPollutionDashboard = () => {
         : `पर्यावरण का स्कोर सेंसर डेटा की प्रतीक्षा कर रहा है।`;
 
     const alertSpeechMr = envScore !== null
-        ? `पर्यावरण एकूण स्कोर 100 पैकी ${envScore} आहे, दर्जा: ${envStatus.rating}.`
-        : `पर्यावरण डेटाची वाट पाहत आहे.`;
+        ? `पर्यावरण एकूण गुणांक 100 पैकी ${envScore} आहे, स्थिती: ${envStatus.rating}. तापमान ${telemetry.temperature || 'उपलब्ध नाही'} डिग्री सेल्सिअस, आर्द्रता ${telemetry.humidity || 'उपलब्ध नाही'} टक्के.`
+        : `पर्यावरण सेन्सर डेटाची वाट पाहत आहे.`;
 
-    const dynamicEvents = !telemetry.node1Online && !telemetry.isPreviousData
-        ? [
-            {
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '',
-                title: 'NODE 1 SENSOR CONNECTION LOST',
-                level: 'high',
-                details: ['Node 1 (Atmospheric) is offline or unreachable.', 'Check hardware power and Wi-Fi connection.']
-            }
-        ]
-        : [
-            ...(telemetry.isPreviousData ? [{
-                time: telemetry.lastSeenTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '💾',
-                title: 'DISPLAYING PREVIOUS DATABASE TELEMETRY',
-                level: 'medium',
-                details: ['Hardware offline. Showing last verified database log.', `Timestamp: ${telemetry.lastSeenTime || 'Latest Sync'}`]
-            }] : []),
-            ...(telemetry.gasDetected ? [{
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '',
-                title: 'GAS / SMOKE LEVEL ABOVE THRESHOLD',
-                level: 'high',
-                details: ['MQ gas sensor threshold exceeded.', 'Inspect growing area immediately.']
-            }] : []),
-            ...(telemetry.rainDetected ? [{
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '',
-                title: 'RAIN DETECTED',
-                level: 'medium',
-                details: ['Rain sensor triggered.', 'Review greenhouse louvers and irrigation.']
-            }] : []),
-            ...(telemetry.lux !== null && Number(telemetry.lux) < 1.0 ? [{
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '',
-                title: 'GROW LIGHT ACTIVATED AUTOMATICALLY',
-                level: 'positive',
-                details: [`Ambient light level is below 1.0 lux (${telemetry.lux} lux).`, 'Grow light activated automatically.']
-            }] : []),
-            {
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '',
-                title: telemetry.isPreviousData ? 'DATABASE HISTORICAL SYNC ACTIVE' : 'NODE 1 TELEMETRY STREAMING',
-                level: 'positive',
-                details: [
-                    `Temperature: ${telemetry.temperature !== null ? telemetry.temperature + ' °C' : 'N/A'}`,
-                    `Humidity: ${telemetry.humidity !== null ? telemetry.humidity + ' %' : 'N/A'}`,
-                    `Light: ${telemetry.lux !== null ? telemetry.lux + ' lux' : 'N/A'}`
-                ]
-            }
-        ];
-
-    const dynamicRecommendations = !telemetry.node1Online && !telemetry.isPreviousData
-        ? ['Check Node 1 network/power connection.']
-        : [
-            ...(telemetry.lux !== null && Number(telemetry.lux) < 1.0
-                ? ['Consider maintaining the grow light in AUTO mode while ambient light remains below 1.0 lux.']
-                : ['Ambient light is sufficient. Maintain grow light in AUTO mode for night operation.']),
-            ...(telemetry.temperature !== null && Number(telemetry.temperature) > 35
-                ? ['Increase ventilation if the temperature continues to rise.']
-                : ['Canopy temperature is currently within safe agronomic boundaries.']),
-            ...(telemetry.humidity !== null && (Number(telemetry.humidity) < 30 || Number(telemetry.humidity) > 85)
-                ? ['Humidity condition requires attention. Adjust ventilation and foggers.']
-                : []),
-            ...(telemetry.gasDetected
-                ? ['Inspect the growing area for smoke or gas sources.']
-                : []),
-            ...(telemetry.rainDetected
-                ? ['Review irrigation requirements while rain is detected.']
-                : [])
-        ];
+    const { events: dynamicEvents, recommendations: dynamicRecommendations } = buildAirIntelligence(telemetry, heatIndex, etData);
 
     return (
         <div className="air-pollution-page">
@@ -324,6 +261,7 @@ const AirPollutionDashboard = () => {
                         <AudioVoiceButton
                             text={`Air and Pollution Overview. Environment Status: ${envScore !== null ? `${envScore} out of 100, ${envStatus.rating}` : 'not available'}. Gas and Smoke: ${telemetry.gasDetected ? 'Gas Detected' : 'Normal'}. Grow Light: ${telemetry.growLights || 'OFF'}. Heat Index: ${heatIndex !== null ? `${heatIndex} degrees Celsius` : 'not available'}. Rain Sensor: ${telemetry.rainDetected ? 'Rain Detected' : 'No Rain'}. Drought and ET0 Loss: ${etData ? `${etData.et0} millimeters per day` : 'not available'}. Light Intensity: ${telemetry.lux !== null ? `${telemetry.lux} lux` : 'not available'}. Current Temperature: ${telemetry.temperature !== null ? `${telemetry.temperature} degrees Celsius` : 'not available'}, Average ${stats.avgTemp}, Minimum ${stats.minTemp}, Maximum ${stats.maxTemp}. Current Humidity: ${telemetry.humidity !== null ? `${telemetry.humidity} percent` : 'not available'}, Average ${stats.avgHum}, Minimum ${stats.minHum}, Maximum ${stats.maxHum}.`}
                             hindiText={`वायु एवं प्रदूषण अवलोकन। पर्यावरण स्थिति: ${envScore !== null ? `100 में से ${envScore}, ${envStatus.rating}` : 'उपलब्ध नहीं'}। गैस और धुआँ: ${telemetry.gasDetected ? 'गैस का पता चला' : 'सामान्य'}। ग्रो लाइट: ${telemetry.growLights === 'ON' ? 'चालू' : 'बंद'}। हीट इंडेक्स: ${heatIndex !== null ? `${heatIndex} डिग्री सेल्सियस` : 'उपलब्ध नहीं'}। वर्षा सेंसर: ${telemetry.rainDetected ? 'वर्षा का पता चला' : 'कोई वर्षा नहीं'}। सूखा और वाष्पोत्सर्जन हानि: ${etData ? `${etData.et0} मिलीमीटर प्रति दिन` : 'उपलब्ध नहीं'}। प्रकाश तीव्रता: ${telemetry.lux !== null ? `${telemetry.lux} लक्स` : 'उपलब्ध नहीं'}। वर्तमान तापमान: ${telemetry.temperature !== null ? `${telemetry.temperature} डिग्री सेल्सियस` : 'उपलब्ध नहीं'}, औसत ${stats.avgTemp}, न्यूनतम ${stats.minTemp}, अधिकतम ${stats.maxTemp}। वर्तमान आर्द्रता: ${telemetry.humidity !== null ? `${telemetry.humidity} प्रतिशत` : 'उपलब्ध नहीं'}, औसत ${stats.avgHum}, न्यूनतम ${stats.minHum}, अधिकतम ${stats.maxHum}।`}
+                            marathiText={`हवा आणि प्रदूषण आढावा. पर्यावरण स्थिती: ${envScore !== null ? `100 पैकी ${envScore}, ${envStatus.rating}` : 'उपलब्ध नाही'}. गॅस आणि धूर: ${telemetry.gasDetected ? 'गॅस आढळला' : 'सामान्य'}. ग्रो लाईट: ${telemetry.growLights === 'ON' ? 'सुरू' : 'बंद'}. उष्णता निर्देशांक: ${heatIndex !== null ? `${heatIndex} डिग्री सेल्सिअस` : 'उपलब्ध नाही'}. पाऊस सेन्सर: ${telemetry.rainDetected ? 'पाऊस सुरू' : 'पाऊस नाही'}. बाष्पोत्सर्जन हानी: ${etData ? `${etData.et0} मिलीमीटर प्रति दिन` : 'उपलब्ध नाही'}. प्रकाश तीव्रता: ${telemetry.lux !== null ? `${telemetry.lux} लक्स` : 'उपलब्ध नाही'}. सध्याचे तापमान: ${telemetry.temperature !== null ? `${telemetry.temperature} डिग्री सेल्सिअस` : 'उपलब्ध नाही'}. सध्याची आर्द्रता: ${telemetry.humidity !== null ? `${telemetry.humidity} टक्के` : 'उपलब्ध नाही'}.`}
                             label={t('dashCommon.speakOverview')}
                         />
                     </div>
@@ -887,28 +825,39 @@ const AirPollutionDashboard = () => {
                                 <p className="subtext">Atmospheric telemetry logs and threshold observations</p>
                             </div>
                             <AudioVoiceButton
-                                text={`Air Quality Alerts and System Events. ${dynamicEvents.map(ev => `${ev.title}. ${ev.details.join('. ')}`).join(' ')}`}
+                                text={formatEventsSpeech(dynamicEvents, { en: 'Air Quality Alerts and System Events' }, 'en')}
+                                hindiText={formatEventsSpeech(dynamicEvents, { hi: 'वायु गुणवत्ता अलर्ट एवं सिस्टम घटनाएं' }, 'hi')}
+                                marathiText={formatEventsSpeech(dynamicEvents, { mr: 'हवा गुणवत्ता इशारे आणि सिस्टम नोंदी' }, 'mr')}
                                 label="Speak Events"
                             />
                         </div>
 
                         <div className="events-list">
-                            {dynamicEvents.map((event, idx) => (
-                                <div className={`event-item level-${event.level}`} key={idx}>
-                                    <div className="event-item-top">
-                                        <span className="event-icon">{event.icon}</span>
-                                        <div className="event-item-text">
-                                            <div className="event-title">{event.title}</div>
-                                            <div className="event-time">{event.time}</div>
+                            {dynamicEvents.map((event, idx) => {
+                                const lines = Array.isArray(event.details) ? event.details : (event.details?.[language] || event.details?.en || []);
+                                return (
+                                    <div className={`event-item level-${event.level}`} key={idx}>
+                                        <div className="event-item-top">
+                                            <span className="event-icon">{event.icon}</span>
+                                            <div className="event-item-text">
+                                                <div className="event-title">{pickLang(event.title, language)}</div>
+                                                <div className="event-time">{event.time}</div>
+                                            </div>
                                         </div>
+                                        <ul className="event-details">
+                                            {lines.map((line, i) => (
+                                                <li key={i}>{line}</li>
+                                            ))}
+                                        </ul>
+                                        {event.actionHint && (
+                                            <div className="event-action-hint">
+                                                <strong>{language === 'hi' ? 'सुझाव:' : language === 'mr' ? 'शिफारस केलेली कृती:' : 'Recommended Action:'}</strong>{' '}
+                                                {pickLang(event.actionHint, language)}
+                                            </div>
+                                        )}
                                     </div>
-                                    <ul className="event-details">
-                                        {event.details.map((line, i) => (
-                                            <li key={i}>{line}</li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 
@@ -919,22 +868,44 @@ const AirPollutionDashboard = () => {
                                 <p className="subtext">Automated climate control observations & actions</p>
                             </div>
                             <AudioVoiceButton
-                                text={dynamicRecommendations.join(' ')}
+                                text={formatRecommendationSpeech(dynamicRecommendations, 'en')}
+                                hindiText={formatRecommendationSpeech(dynamicRecommendations, 'hi')}
+                                marathiText={formatRecommendationSpeech(dynamicRecommendations, 'mr')}
                                 label="Read All"
                             />
                         </div>
 
                         <ul className="intelligence-list">
-                            {dynamicRecommendations.map((tip, idx) => (
-                                <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span>{tip}</span>
-                                    <AudioVoiceButton
-                                        text={tip}
-                                        label="Listen"
-                                        className="btn-micro"
-                                    />
-                                </li>
-                            ))}
+                            {dynamicRecommendations.map((rec, idx) => {
+                                const meta = PRIORITY_META[rec.priority] || PRIORITY_META.ADVISORY;
+                                return (
+                                    <li
+                                        key={idx}
+                                        className="smart-rec-item"
+                                        style={{ borderLeftColor: meta.color, background: meta.bg }}
+                                    >
+                                        <div className="smart-rec-body">
+                                            <div className="smart-rec-top">
+                                                <span
+                                                    className="smart-rec-badge"
+                                                    style={{ background: meta.color, color: '#ffffff' }}
+                                                >
+                                                    {pickLang(meta.label, language)}
+                                                </span>
+                                                <span className="smart-rec-title">{pickLang(rec.title, language)}</span>
+                                            </div>
+                                            <p className="smart-rec-action">{pickLang(rec.action, language)}</p>
+                                        </div>
+                                        <AudioVoiceButton
+                                            text={`${pickLang(rec.title, 'en')}. ${pickLang(rec.action, 'en')}`}
+                                            hindiText={`${pickLang(rec.title, 'hi')}। ${pickLang(rec.action, 'hi')}`}
+                                            marathiText={`${pickLang(rec.title, 'mr')}. ${pickLang(rec.action, 'mr')}`}
+                                            label="Listen"
+                                            className="btn-micro"
+                                        />
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
 

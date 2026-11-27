@@ -3,13 +3,16 @@ import { useLanguage } from '../context/LanguageContext';
 
 const DashboardSubNav = () => {
     const { pathname } = useLocation();
-    const { t } = useLanguage();
+    const { language, t } = useLanguage();
+
+    const kisanHubLabel = language === 'hi' ? 'किसान स्मार्ट हब' : language === 'mr' ? 'किसान स्मार्ट केंद्र' : 'KISAN HUB';
 
     const links = [
         { to: '/dashboard/air', label: t('dashboardSubNav.air') },
         { to: '/dashboard/water', label: t('dashboardSubNav.water') },
         { to: '/dashboard/plant', label: t('dashboardSubNav.plant') },
         { to: '/dashboard/pest', label: t('dashboardSubNav.pest') },
+        { to: '/dashboard/kisan-hub', label: kisanHubLabel },
     ];
 
     return (

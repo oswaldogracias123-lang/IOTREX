@@ -23,6 +23,13 @@ import {
 
 import { analyzePlantDiseaseImage, fetchLatestSensorData, fetchPiCameraStatus } from '../../api/dataService';
 import { useAiScan } from '../../context/AiScanContext';
+import {
+    PRIORITY_META,
+    pickLang,
+    buildPlantIntelligence,
+    formatRecommendationSpeech,
+    formatEventsSpeech
+} from '../../utils/agronomicAdvisor';
 import './plant.css';
 
 const PlantHealthDashboard = () => {
@@ -240,7 +247,9 @@ const PlantHealthDashboard = () => {
                             <h2>{t('plantDash.liveCanopy')}</h2>
                             <span className={`status-pill ${cameraConnected ? 'pill-online' : 'pill-offline'}`}>
                                 <span className="status-dot"></span>
-                                {cameraConnected ? (language === 'hi' ? 'ऑनलाइन' : 'Connected') : (language === 'hi' ? 'ऑफलाइन' : 'Disconnected')}
+                                {cameraConnected
+                                    ? (language === 'hi' ? 'ऑनलाइन' : language === 'mr' ? 'ऑनलाईन' : 'Connected')
+                                    : (language === 'hi' ? 'ऑफलाइन' : language === 'mr' ? 'ऑफलाईन' : 'Disconnected')}
                             </span>
                         </div>
 
@@ -613,60 +622,105 @@ const PlantHealthDashboard = () => {
                 )}
 
                 <div className="insights">
-
-                    <div className="events-panel">
-                        <div className="head">
-                            <h1>PLANT HEALTH ALERTS & SYSTEM EVENTS</h1>
-                            <p className="subtext">Canopy diagnostics and physiological anomaly observations</p>
-                        </div>
-
-                        <div className="events-list">
-                            {eventsList.map((event, idx) => (
-                                <div className={`event-item level-${event.level}`} key={idx}>
-                                    <div className="event-item-top">
-                                        <span className="event-icon">{event.icon}</span>
-                                        <div className="event-item-text">
-                                            <div className="event-title">{event.title}</div>
-                                            <div className="event-time">{event.time}</div>
+                    {(() => {
+                        const { events: smartPlantEvents, recommendations: smartPlantRecs } = buildPlantIntelligence(sensorData, aiResult, waterloggingData);
+                        return (
+                            <>
+                                <div className="events-panel">
+                                    <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                        <div>
+                                            <h1>PLANT HEALTH ALERTS & SYSTEM EVENTS</h1>
+                                            <p className="subtext">Canopy diagnostics and physiological anomaly observations</p>
                                         </div>
+                                        <AudioVoiceButton
+                                            text={formatEventsSpeech(smartPlantEvents, { en: 'Plant Health Alerts and System Events' }, 'en')}
+                                            hindiText={formatEventsSpeech(smartPlantEvents, { hi: 'पौधा स्वास्थ्य अलर्ट एवं सिस्टम घटनाएं' }, 'hi')}
+                                            marathiText={formatEventsSpeech(smartPlantEvents, { mr: 'पीक आरोग्य इशारे आणि सिस्टम नोंदी' }, 'mr')}
+                                            label="Speak Events"
+                                        />
                                     </div>
-                                    <ul className="event-details">
-                                        {event.details.map((line, i) => (
-                                            <li key={i}>{line}</li>
-                                        ))}
+
+                                    <div className="events-list">
+                                        {smartPlantEvents.map((event, idx) => {
+                                            const lines = Array.isArray(event.details) ? event.details : (event.details?.[language] || event.details?.en || []);
+                                            return (
+                                                <div className={`event-item level-${event.level}`} key={idx}>
+                                                    <div className="event-item-top">
+                                                        <span className="event-icon">{event.icon}</span>
+                                                        <div className="event-item-text">
+                                                            <div className="event-title">{pickLang(event.title, language)}</div>
+                                                            <div className="event-time">{event.time}</div>
+                                                        </div>
+                                                    </div>
+                                                    <ul className="event-details">
+                                                        {lines.map((line, i) => (
+                                                            <li key={i}>{line}</li>
+                                                        ))}
+                                                    </ul>
+                                                    {event.actionHint && (
+                                                        <div className="event-action-hint">
+                                                            <strong>{language === 'hi' ? 'सुझाव:' : language === 'mr' ? 'शिफारस केलेली कृती:' : 'Recommended Action:'}</strong>{' '}
+                                                            {pickLang(event.actionHint, language)}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="intelligence-panel">
+                                    <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+                                        <div>
+                                            <h1>D. PLANT INTELLIGENCE & RECOMMENDATIONS</h1>
+                                            <p className="subtext">
+                                                Automated agronomic observations and recommendations
+                                            </p>
+                                        </div>
+                                        <AudioVoiceButton
+                                            text={formatRecommendationSpeech(smartPlantRecs, 'en')}
+                                            hindiText={formatRecommendationSpeech(smartPlantRecs, 'hi')}
+                                            marathiText={formatRecommendationSpeech(smartPlantRecs, 'mr')}
+                                            label="Read All"
+                                        />
+                                    </div>
+
+                                    <ul className="intelligence-list">
+                                        {smartPlantRecs.map((rec, idx) => {
+                                            const meta = PRIORITY_META[rec.priority] || PRIORITY_META.ADVISORY;
+                                            return (
+                                                <li
+                                                    key={idx}
+                                                    className="smart-rec-item"
+                                                    style={{ borderLeftColor: meta.color, background: meta.bg }}
+                                                >
+                                                    <div className="smart-rec-body">
+                                                        <div className="smart-rec-top">
+                                                            <span
+                                                                className="smart-rec-badge"
+                                                                style={{ background: meta.color, color: '#ffffff' }}
+                                                            >
+                                                                {pickLang(meta.label, language)}
+                                                            </span>
+                                                            <span className="smart-rec-title">{pickLang(rec.title, language)}</span>
+                                                        </div>
+                                                        <p className="smart-rec-action">{pickLang(rec.action, language)}</p>
+                                                    </div>
+                                                    <AudioVoiceButton
+                                                        text={`${pickLang(rec.title, 'en')}. ${pickLang(rec.action, 'en')}`}
+                                                        hindiText={`${pickLang(rec.title, 'hi')}। ${pickLang(rec.action, 'hi')}`}
+                                                        marathiText={`${pickLang(rec.title, 'mr')}. ${pickLang(rec.action, 'mr')}`}
+                                                        label="Listen"
+                                                        className="btn-micro"
+                                                    />
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
                                 </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="intelligence-panel">
-                        <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                            <div>
-                                <h1>D. PLANT INTELLIGENCE & RECOMMENDATIONS</h1>
-                                <p className="subtext">
-                                    Automated agronomic observations and recommendations
-                                </p>
-                            </div>
-                            <AudioVoiceButton
-                                text={recommendationsList.join('. ')}
-                                label="Read All"
-                            />
-                        </div>
-
-                        <ul className="intelligence-list">
-                            {recommendationsList.map((tip, idx) => (
-                                <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                                    <span>{tip}</span>
-                                    <AudioVoiceButton
-                                        text={tip}
-                                        label="Voice"
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-
+                            </>
+                        );
+                    })()}
                 </div>
 
                 <div className="nutrient-matrix-section">

@@ -111,9 +111,17 @@
     font-weight: 700;
     padding: 3px 8px;
     border-radius: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
     color: #64748b;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     letter-spacing: 0.3px;
+}
+
+.lang-pill-opt:hover {
+    color: #1e293b;
 }
 
 .lang-pill-opt.active {

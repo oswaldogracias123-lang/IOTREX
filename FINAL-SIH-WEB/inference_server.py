@@ -15,8 +15,13 @@ from PIL import Image
 from ultralytics import YOLO
 
 MODEL_PATH = Path(__file__).parent / "best.pt"
+PLANT_MODEL_PATH = Path(__file__).parent / "plant.pt"
+ENDANGERED_MODEL_PATH = Path(__file__).parent / "endangered.pt"
 CONF_THRESHOLD = 0.30
+PLANT_CONF_THRESHOLD = 0.30
+ENDANGERED_SPECIES_MIN_CONF = 0.55
 IMG_SIZE = 896
+PLANT_IMG_SIZE = 640
 AI_SERVER_KEY = os.getenv("AI_SERVER_KEY", "").strip()
 ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv(
@@ -39,10 +44,47 @@ def verify_ai_key(x_ai_key: Optional[str]):
         if not x_ai_key or not hmac.compare_digest(x_ai_key, AI_SERVER_KEY):
             raise HTTPException(status_code=401, detail="Invalid or missing X-AI-Key")
 
-print(f"Loading YOLO11 plant model from {MODEL_PATH}...")
+print(f"Loading YOLO11 pest model from {MODEL_PATH}...")
 model = YOLO(str(MODEL_PATH))
 CLASS_NAMES = model.names   # dict: {0: "...", ...}
-print(f"Model loaded successfully. {len(CLASS_NAMES)} classes available.")
+print(f"Pest model loaded successfully. {len(CLASS_NAMES)} classes available.")
+
+plant_model = None
+PLANT_CLASS_NAMES = {}
+if PLANT_MODEL_PATH.exists():
+    print(f"Loading YOLO11 PlantDoc model from {PLANT_MODEL_PATH}...")
+    plant_model = YOLO(str(PLANT_MODEL_PATH))
+    PLANT_CLASS_NAMES = plant_model.names
+    print(f"PlantDoc model loaded successfully. {len(PLANT_CLASS_NAMES)} classes available.")
+
+endangered_model = None
+ENDANGERED_CLASS_NAMES = {}
+if ENDANGERED_MODEL_PATH.exists():
+    print(f"Loading YOLO11 Endangered Flora model from {ENDANGERED_MODEL_PATH}...")
+    endangered_model = YOLO(str(ENDANGERED_MODEL_PATH))
+    ENDANGERED_CLASS_NAMES = endangered_model.names
+    print(f"Endangered Flora model loaded successfully. {len(ENDANGERED_CLASS_NAMES)} classes available.")
+
+ENDANGERED_IUCN_META = {
+    "Santalum_album": ("Indian Sandalwood", "Santalum album", "Vulnerable (VU)"),
+    "Pterocarpus_santalinus": ("Red Sanders", "Pterocarpus santalinus", "Endangered (EN)"),
+    "Rauvolfia_serpentina": ("Sarpagandha", "Rauvolfia serpentina", "Endangered (EN)"),
+    "Aquilaria_malaccensis": ("Agarwood", "Aquilaria malaccensis", "Critically Endangered (CR)"),
+    "Nepenthes_khasiana": ("Indian Pitcher Plant", "Nepenthes khasiana", "Endangered (EN)"),
+    "Saussurea_costus": ("Kuth / Costus", "Saussurea costus", "Critically Endangered (CR)"),
+    "Gloriosa_superba": ("Flame Lily", "Gloriosa superba", "Endangered (Regional)"),
+    "Nardostachys_jatamansi": ("Jatamansi", "Nardostachys jatamansi", "Critically Endangered (CR)"),
+    "Chlorophytum_borivilianum": ("Safed Musli", "Chlorophytum borivilianum", "Critically Endangered (CR)"),
+    "Cycas_beddomei": ("Beddome's Cycad", "Cycas beddomei", "Endangered (EN)"),
+    "Vanda_coerulea": ("Blue Vanda Orchid", "Vanda coerulea", "Endangered (EN)"),
+    "Taxus_wallichiana": ("Himalayan Yew", "Taxus wallichiana", "Endangered (EN)"),
+}
+
+HEALTHY_PLANTDOC_CLASSES = {
+    "apple leaf", "bell_pepper leaf", "blueberry leaf", "cherry leaf",
+    "peach leaf", "potato leaf", "raspberry leaf", "soyabean leaf",
+    "strawberry leaf", "tomato leaf", "grape leaf"
+}
 
 
 class Base64PredictRequest(BaseModel):
@@ -288,10 +330,236 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     }
 
 
-def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_type: str = "pest"):
-    # Strictly separate Plant Health detection from the IP102 Pest YOLO11 model
-    if ai_type != "pest":
+def _extract_yolo_boxes(results, class_names, img_w, img_h):
+    detections = []
+    bounding_boxes = []
+    lesions = []
+    if results.boxes is not None:
+        for box in results.boxes:
+            cls_id = int(box.cls.item())
+            conf_val = float(box.conf.item())
+            xyxy = [round(v, 1) for v in box.xyxy[0].tolist()]
+            raw_name = class_names.get(cls_id, f"Class_{cls_id}")
+            formatted_name = format_disease_name(raw_name)
+            conf_pct = round(conf_val * 100, 1)
+
+            x1, y1, x2, y2 = xyxy
+            norm_x = round(max(0, min(100, (x1 / img_w) * 100)), 2)
+            norm_y = round(max(0, min(100, (y1 / img_h) * 100)), 2)
+            norm_w = round(max(0, min(100, ((x2 - x1) / img_w) * 100)), 2)
+            norm_h = round(max(0, min(100, ((y2 - y1) / img_h) * 100)), 2)
+
+            detections.append({
+                "class_id": cls_id,
+                "class_name": formatted_name,
+                "raw_name": raw_name,
+                "confidence": conf_val,
+                "confidence_pct": conf_pct,
+                "bbox": xyxy,
+            })
+            bounding_boxes.append({
+                "x": norm_x, "y": norm_y, "width": norm_w, "height": norm_h,
+                "label": formatted_name, "conf": conf_pct
+            })
+            lesions.append({
+                "location": f"Region ({int(x1)}, {int(y1)}) - [{int(x2 - x1)}x{int(y2 - y1)}px]",
+                "confidence": conf_pct,
+                "disease": formatted_name,
+                "boundingBox": {"x": norm_x, "y": norm_y, "width": norm_w, "height": norm_h}
+            })
+    detections.sort(key=lambda d: d["confidence"], reverse=True)
+    return detections, bounding_boxes, lesions
+
+
+def _encode_annotated_results(results):
+    try:
+        annotated_bgr = results.plot()
+        ok, buf = cv2.imencode(".jpg", annotated_bgr, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        if ok:
+            return f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
+    except Exception:
+        pass
+    return None
+
+
+def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = None):
+    """
+    Option B: Smart Confidence-Ranked Unified Engine combining plant.pt (29 PlantDoc classes)
+    + endangered.pt (12 IUCN Endangered Indian flora + 6 universal disease symptoms).
+    Falls back to OpenCV canopy health analysis if neither YOLO model detects a known class.
+    """
+    if plant_model is None and endangered_model is None:
         return analyze_plant_canopy_cv(image, crop_name=crop_name)
+
+    start = time.time()
+    img_w, img_h = image.size
+
+    plant_res, plant_dets, plant_boxes, plant_lesions = None, [], [], []
+    if plant_model is not None:
+        plant_res = plant_model.predict(
+            source=image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
+        )[0]
+        plant_dets, plant_boxes, plant_lesions = _extract_yolo_boxes(plant_res, PLANT_CLASS_NAMES, img_w, img_h)
+
+    end_res, end_dets, end_boxes, end_lesions = None, [], [], []
+    if endangered_model is not None:
+        end_res = endangered_model.predict(
+            source=image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
+        )[0]
+        end_dets, end_boxes, end_lesions = _extract_yolo_boxes(end_res, ENDANGERED_CLASS_NAMES, img_w, img_h)
+
+    end_species_dets = [d for d in end_dets if not d["raw_name"].startswith("Disease_")]
+    end_disease_dets = [d for d in end_dets if d["raw_name"].startswith("Disease_")]
+
+    top_plant = plant_dets[0] if plant_dets else None
+    top_end_species = end_species_dets[0] if end_species_dets else None
+    top_end_disease = end_disease_dets[0] if end_disease_dets else None
+
+    # Smart Confidence-Ranked Selection:
+    # Choose Endangered Flora if strong endangered species match (>=0.55) beats or nearly ties plant.pt
+    use_endangered = (
+        top_end_species is not None
+        and top_end_species["confidence"] >= ENDANGERED_SPECIES_MIN_CONF
+        and (top_plant is None or top_end_species["confidence"] >= top_plant["confidence"] - 0.05)
+    )
+
+    if use_endangered:
+        raw_sp = top_end_species["raw_name"]
+        common, sci, iucn = ENDANGERED_IUCN_META.get(raw_sp, (top_end_species["class_name"], raw_sp.replace("_", " "), "Protected Species"))
+        detected_crop = f"{common} ({sci}) [IUCN: {iucn}]"
+        conf_pct = top_end_species["confidence_pct"]
+
+        if top_end_disease and top_end_disease["confidence"] >= 0.40:
+            disease_label = top_end_disease["class_name"]
+            health_index = max(35, min(80, round(85 - top_end_disease["confidence"] * 40)))
+            disease_risk = "HIGH" if top_end_disease["confidence"] >= 0.65 else "MEDIUM"
+            treatment_advice = (
+                f"Conservation Alert ({iucn}): {disease_label} detected on {common}. "
+                "Use gentle organic bio-control (Neem extract 1–2% or Trichoderma) and avoid harsh synthetic chemicals."
+            )
+        else:
+            disease_label = f"Healthy {common} [{iucn}]"
+            health_index = 94
+            disease_risk = "LOW"
+            treatment_advice = (
+                f"IUCN Conservation Specimen ({iucn}) detected with {conf_pct}% confidence. "
+                "Foliage appears healthy. Maintain native shade/humidity and protect from over-harvesting."
+            )
+
+        return {
+            "success": True,
+            "inference_ms": round((time.time() - start) * 1000, 1),
+            "model_source": "endangered.pt",
+            "is_endangered": True,
+            "iucn_status": iucn,
+            "crop_name": detected_crop,
+            "disease": disease_label,
+            "disease_name": disease_label,
+            "confidence": conf_pct,
+            "confidence_score": conf_pct,
+            "health_index": health_index,
+            "health_score": f"{health_index}/100",
+            "disease_risk": disease_risk,
+            "severity_level": disease_risk,
+            "diagnosis": f"Endangered Flora Identified: {detected_crop}",
+            "analysis": f"Unified AI matched IUCN protected species {common} ({sci}) at {conf_pct}% confidence.",
+            "treatment_advice": treatment_advice,
+            "lesions": end_lesions,
+            "bounding_boxes": end_boxes,
+            "detections": end_dets,
+            "annotated_image": _encode_annotated_results(end_res),
+            "isMock": False,
+            "model_ready": True
+        }
+
+    if top_plant is not None:
+        raw_lbl = top_plant["raw_name"].strip()
+        raw_lower = raw_lbl.lower()
+        is_healthy = raw_lower in HEALTHY_PLANTDOC_CLASSES
+        crop_prefix = format_disease_name(raw_lbl.split()[0].replace("_", " "))
+        conf_pct = top_plant["confidence_pct"]
+
+        # Extra safety net: if plant.pt says healthy leaf, check if endangered.pt spotted a strong universal disease
+        if is_healthy and top_end_disease and top_end_disease["confidence"] >= 0.55:
+            primary_disease = f"{crop_prefix} — {top_end_disease['class_name']}"
+            health_index = max(40, min(80, round(85 - top_end_disease["confidence"] * 38)))
+            disease_risk = "MEDIUM"
+            treatment_advice = "Isolate symptomatic leaves, improve canopy ventilation, and apply 2% Neem oil or Trichoderma bio-fungicide."
+        elif is_healthy:
+            primary_disease = f"Healthy {crop_prefix} Leaf"
+            health_index = max(85, min(98, round(86 + top_plant["confidence"] * 12)))
+            disease_risk = "LOW"
+            treatment_advice = f"{crop_prefix} foliage looks healthy ({conf_pct}% confidence). Maintain regular drip irrigation and bi-weekly Jeevamrut."
+        else:
+            primary_disease = top_plant["class_name"]
+            health_index = max(25, min(75, round(82 - top_plant["confidence"] * 45)))
+            disease_risk = "HIGH" if conf_pct >= 65 or len(plant_dets) >= 2 else "MEDIUM"
+            agronomy = generate_agronomic_analysis(primary_disease, conf_pct, len(plant_dets), health_index)
+            treatment_advice = agronomy["treatment"]
+
+        return {
+            "success": True,
+            "inference_ms": round((time.time() - start) * 1000, 1),
+            "model_source": "plant.pt",
+            "is_endangered": False,
+            "crop_name": crop_name or crop_prefix,
+            "disease": primary_disease,
+            "disease_name": primary_disease,
+            "confidence": conf_pct,
+            "confidence_score": conf_pct,
+            "health_index": health_index,
+            "health_score": f"{health_index}/100",
+            "disease_risk": disease_risk,
+            "severity_level": disease_risk,
+            "diagnosis": f"{primary_disease} ({conf_pct}% match)",
+            "analysis": f"PlantDoc YOLO11n identified {crop_prefix} canopy across {len(plant_dets)} region(s) at {conf_pct}% confidence.",
+            "treatment_advice": treatment_advice,
+            "lesions": plant_lesions,
+            "bounding_boxes": plant_boxes,
+            "detections": plant_dets,
+            "annotated_image": _encode_annotated_results(plant_res),
+            "isMock": False,
+            "model_ready": True
+        }
+
+    if top_end_disease is not None and top_end_disease["confidence"] >= 0.35:
+        conf_pct = top_end_disease["confidence_pct"]
+        primary_disease = top_end_disease["class_name"]
+        health_index = max(35, min(78, round(82 - top_end_disease["confidence"] * 40)))
+        disease_risk = "HIGH" if conf_pct >= 65 else "MEDIUM"
+        return {
+            "success": True,
+            "inference_ms": round((time.time() - start) * 1000, 1),
+            "model_source": "endangered.pt",
+            "is_endangered": False,
+            "crop_name": crop_name,
+            "disease": primary_disease,
+            "disease_name": primary_disease,
+            "confidence": conf_pct,
+            "confidence_score": conf_pct,
+            "health_index": health_index,
+            "health_score": f"{health_index}/100",
+            "disease_risk": disease_risk,
+            "severity_level": disease_risk,
+            "diagnosis": f"{primary_disease} ({conf_pct}% match)",
+            "analysis": f"Universal pathology model detected {primary_disease} at {conf_pct}% confidence.",
+            "treatment_advice": "Prune affected leaves, avoid evening overhead watering, and apply organic Neem oil (2%) or Copper bio-fungicide.",
+            "lesions": end_lesions,
+            "bounding_boxes": end_boxes,
+            "detections": end_dets,
+            "annotated_image": _encode_annotated_results(end_res),
+            "isMock": False,
+            "model_ready": True
+        }
+
+    # Neither YOLO model detected a known class -> fall back cleanly to OpenCV Canopy Health analyzer
+    return analyze_plant_canopy_cv(image, crop_name=crop_name)
+
+
+def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_type: str = "pest"):
+    # Strictly separate Plant Health Unified Engine (plant.pt + endangered.pt) from IP102 Pest YOLO11 (best.pt)
+    if ai_type != "pest":
+        return analyze_unified_plant_yolo(image, crop_name=crop_name)
 
     start = time.time()
     img_w, img_h = image.size
@@ -451,9 +719,15 @@ def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_ty
 def health():
     return {
         "status": "online",
-        "model": "YOLO11-102Class-PlantPathology",
-        "classes_count": len(CLASS_NAMES),
-        "weights": str(MODEL_PATH.name)
+        "model": "YOLO11-Unified-Pest+PlantDoc+Endangered",
+        "pest_classes": len(CLASS_NAMES),
+        "plant_classes": len(PLANT_CLASS_NAMES),
+        "endangered_classes": len(ENDANGERED_CLASS_NAMES),
+        "weights": {
+            "pest": str(MODEL_PATH.name),
+            "plant": str(PLANT_MODEL_PATH.name) if plant_model else None,
+            "endangered": str(ENDANGERED_MODEL_PATH.name) if endangered_model else None,
+        }
     }
 
 

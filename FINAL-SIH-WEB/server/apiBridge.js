@@ -21,6 +21,20 @@ import {
 } from './telegramService.js';
 import { startMdnsResponder } from './mdnsService.js';
 import { startContinuousHardwareLinkDaemon } from './esp32SerialService.js';
+import { generateNeuralSpeech } from './ttsService.js';
+import { startChartHistoryRecorder, getServerChartHistory } from './chartHistoryService.js';
+import {
+    startKrishiBriefScheduler,
+    getKrishiBriefConfig,
+    updateKrishiBriefConfig,
+    buildKrishiBriefMessage,
+    sendKrishiBriefNow
+} from './krishiBriefService.js';
+import { getGovtMarketData } from './govtMarketService.js';
+
+// Start server-side chart history recorder & 7 AM Krishi Brief scheduler immediately on boot
+startChartHistoryRecorder();
+startKrishiBriefScheduler();
 
 // Security Token Config (never fall back to a public hardcoded string)
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
@@ -246,6 +260,64 @@ export function createApiMiddleware() {
             if (pathname === '/api/health' && req.method === 'GET') {
                 const health = await getSystemHealth();
                 return sendJson(200, health);
+            }
+
+            if (pathname === '/api/charts/history' && req.method === 'GET') {
+                const history = await getServerChartHistory();
+                return sendJson(200, history);
+            }
+
+            if (pathname === '/api/govt/market-rates' && req.method === 'GET') {
+                try {
+                    const marketData = await getGovtMarketData();
+                    return sendJson(200, marketData);
+                } catch (gmErr) {
+                    return sendJson(500, { status: 'error', message: gmErr.message });
+                }
+            }
+
+            if (pathname === '/api/whatsapp/krishi-brief' && req.method === 'GET') {
+                const lang = urlObj.searchParams.get('lang') || getKrishiBriefConfig().language;
+                const preview = await buildKrishiBriefMessage(lang);
+                return sendJson(200, { status: 'ok', config: getKrishiBriefConfig(), preview });
+            }
+
+            if (pathname === '/api/whatsapp/krishi-brief' && req.method === 'POST') {
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const payload = JSON.parse(body || '{}');
+                    if (payload.action === 'config') {
+                        const updated = updateKrishiBriefConfig(payload);
+                        const preview = await buildKrishiBriefMessage(updated.language);
+                        return sendJson(200, { status: 'ok', config: updated, preview });
+                    }
+                    const result = await sendKrishiBriefNow({ lang: payload.lang, phone: payload.phone });
+                    return sendJson(200, result);
+                } catch (kbErr) {
+                    return sendJson(500, { status: 'error', message: kbErr.message });
+                }
+            }
+
+            if (pathname === '/api/tts' && req.method === 'POST') {
+                try {
+                    const body = await readRequestBody(req, 16384);
+                    const { text, lang } = JSON.parse(body || '{}');
+                    if (!text || !String(text).trim()) {
+                        return sendJson(400, { status: 'error', message: 'Missing text for TTS' });
+                    }
+                    const audioBuffer = await generateNeuralSpeech(text, lang || 'en-IN');
+                    res.writeHead(200, {
+                        'Content-Type': 'audio/mpeg',
+                        'Content-Length': audioBuffer.length,
+                        'Cache-Control': 'public, max-age=3600',
+                        'Access-Control-Allow-Origin': '*'
+                    });
+                    res.end(audioBuffer);
+                    return;
+                } catch (ttsErr) {
+                    console.warn('⚠️ [Neural TTS Error]:', ttsErr.message);
+                    return sendJson(502, { status: 'error', message: 'Neural TTS unavailable' });
+                }
             }
 
             if (pathname === '/api/auth/register' && req.method === 'POST') {

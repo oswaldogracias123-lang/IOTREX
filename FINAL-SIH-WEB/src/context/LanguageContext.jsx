@@ -3,19 +3,22 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { Chart } from 'chart.js';
 import { translations } from '../locales/translations';
 import { translateTextToHindi, toDevanagariDigits, registerHindiChartPlugin } from '../utils/hindiTranslator';
+import { translateTextToMarathi } from '../utils/marathiTranslator';
 
 registerHindiChartPlugin(Chart);
 
 const LanguageContext = createContext();
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'CODE', 'PRE', 'OPTION']);
+const SUPPORTED_LANGUAGES = ['en', 'hi', 'mr'];
 
 export const LanguageProvider = ({ children }) => {
     const [language, setLanguageState] = useState(() => {
-        return localStorage.getItem('envirox_language') || 'en';
+        const saved = localStorage.getItem('envirox_language') || 'en';
+        return SUPPORTED_LANGUAGES.includes(saved) ? saved : 'en';
     });
 
-    // Preserve exact original English text per DOM TextNode so switching HI -> EN restores cleanly
+    // Preserve exact original English text per DOM TextNode so switching EN <-> HI <-> MR restores cleanly
     const originalTextMapRef = useRef(new WeakMap());
 
     useEffect(() => {
@@ -36,6 +39,12 @@ export const LanguageProvider = ({ children }) => {
 
         const origMap = originalTextMapRef.current;
 
+        const translateForLang = (text, targetLang) => {
+            if (targetLang === 'hi') return translateTextToHindi(text, true);
+            if (targetLang === 'mr') return translateTextToMarathi(text, true);
+            return text;
+        };
+
         const processTextNode = (node) => {
             if (!node || node.nodeType !== Node.TEXT_NODE) return;
             const parent = node.parentElement;
@@ -45,18 +54,20 @@ export const LanguageProvider = ({ children }) => {
             const currentVal = node.nodeValue;
             if (!currentVal || !currentVal.trim()) return;
 
-            if (language === 'hi') {
-                // If React just updated this node with new English/numeric text, capture it as the latest original
-                if (!origMap.has(node) || origMap.get(node).translated !== currentVal) {
-                    const translated = translateTextToHindi(currentVal, true);
-                    origMap.set(node, { original: currentVal, translated });
+            const entry = origMap.get(node);
+
+            if (language === 'hi' || language === 'mr') {
+                // Determine clean source text: if node currently holds a previous translation, start from its original English text
+                const sourceText = (entry && currentVal === entry.translated) ? entry.original : currentVal;
+                if (!entry || entry.lang !== language || currentVal !== entry.translated) {
+                    const translated = translateForLang(sourceText, language);
+                    origMap.set(node, { original: sourceText, translated, lang: language });
                     if (translated !== currentVal) {
                         node.nodeValue = translated;
                     }
                 }
             } else {
                 // Restore original English text when switching back to 'en'
-                const entry = origMap.get(node);
                 if (entry && currentVal === entry.translated && entry.original !== currentVal) {
                     node.nodeValue = entry.original;
                 }
@@ -73,7 +84,7 @@ export const LanguageProvider = ({ children }) => {
 
         walkAndTranslate(root);
 
-        if (language !== 'hi') return;
+        if (language === 'en') return;
 
         // Keep dynamically updating live sensor readings & numbers translated in real time
         let rafScheduled = false;
@@ -96,13 +107,16 @@ export const LanguageProvider = ({ children }) => {
     }, [language]);
 
     const setLanguage = (lang) => {
-        if (lang === 'en' || lang === 'hi') {
+        if (SUPPORTED_LANGUAGES.includes(lang)) {
             setLanguageState(lang);
         }
     };
 
     const toggleLanguage = () => {
-        setLanguageState((prev) => (prev === 'en' ? 'hi' : 'en'));
+        setLanguageState((prev) => {
+            const idx = SUPPORTED_LANGUAGES.indexOf(prev);
+            return SUPPORTED_LANGUAGES[(idx + 1) % SUPPORTED_LANGUAGES.length];
+        });
     };
 
     const t = (path, fallback = '') => {
@@ -120,7 +134,7 @@ export const LanguageProvider = ({ children }) => {
         }
 
         if (current !== undefined && typeof current === 'string') {
-            return language === 'hi' ? toDevanagariDigits(current) : current;
+            return (language === 'hi' || language === 'mr') ? toDevanagariDigits(current) : current;
         }
 
         let fallbackCurrent = translations['en'];
@@ -137,7 +151,9 @@ export const LanguageProvider = ({ children }) => {
             ? fallbackCurrent
             : fallback || path;
 
-        return language === 'hi' ? translateTextToHindi(resolved, true) : resolved;
+        if (language === 'hi') return translateTextToHindi(resolved, true);
+        if (language === 'mr') return translateTextToMarathi(resolved, true);
+        return resolved;
     };
 
     return (

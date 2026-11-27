@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'envirox-farm-v1';
+const CACHE_NAME = 'envirox-farm-v2';
 const STATIC_ASSETS = [
     '/',
     '/index.html',

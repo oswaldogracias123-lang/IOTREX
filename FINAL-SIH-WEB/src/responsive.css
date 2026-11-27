@@ -498,3 +498,240 @@ label {
         padding: 16px !important;
     }
 }
+
+
+/* ==========================================================================
+   Smart Recommendations & Alerts Upgrade (Prioritized Cards + Action Hints)
+   ========================================================================== */
+.smart-rec-item {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px !important;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    border-left-width: 4px;
+    margin-bottom: 10px;
+    background: #ffffff;
+    list-style: none;
+}
+
+.smart-rec-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.smart-rec-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.smart-rec-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+}
+
+.smart-rec-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.smart-rec-action {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.48;
+    color: #334155;
+}
+
+.event-action-hint {
+    margin-top: 6px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border-left: 3px solid #16a34a;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #1e293b;
+}
+
+.notification-action-hint {
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: #f0fdf4;
+    border-left: 3px solid #15803d;
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: #14532d;
+}
+
+
+/* ==========================================================================
+   Global Button Alignment & Devanagari (Hindi / Marathi) Optical Centering
+   ========================================================================== */
+button,
+.audio-voice-btn,
+.lang-pill-opt,
+.filter-tab,
+.btn-primary,
+.btn-secondary,
+.btn-mark-read,
+.downc button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.2;
+}
+
+/* Devanagari scripts (Hindi & Marathi) have taller descender metrics in system fonts;
+   normalize font stack & apply optical vertical centering so labels sit dead-center inside buttons. */
+html[lang="hi"] body,
+html[lang="mr"] body {
+    font-family: 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html[lang="hi"] button,
+html[lang="mr"] button,
+html[lang="hi"] .audio-voice-btn,
+html[lang="mr"] .audio-voice-btn,
+html[lang="hi"] .nav-links .Dashboard a,
+html[lang="mr"] .nav-links .Dashboard a {
+    line-height: 1.15;
+    vertical-align: middle;
+}
+
+html[lang="hi"] .audio-voice-btn > span:last-child,
+html[lang="mr"] .audio-voice-btn > span:last-child {
+    display: inline-block;
+    transform: translateY(1.5px);
+}
+
+html[lang="hi"] button:not(.lang-pill-opt):not(.nav-hamburger-btn):not(.audio-voice-btn),
+html[lang="mr"] button:not(.lang-pill-opt):not(.nav-hamburger-btn):not(.audio-voice-btn) {
+    padding-top: calc(0.55em + 1.5px);
+    padding-bottom: calc(0.55em - 1px);
+}
+
+.lang-pill-opt {
+    line-height: 1.15;
+    min-height: 24px;
+}
+
+
+/* ==========================================================================
+   Enhanced Phone & Tablet Responsive Polish (All Pages + Kisan Hub + Voice)
+   ========================================================================== */
+html, body, #root {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+@media (max-width: 1024px) {
+    .kisan-hub-page .kisan-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+    .kisan-hub-page .kisan-kpi-strip > .status {
+        grid-column: 1 / -1;
+    }
+    .kisan-hub-page .easy-stepper-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .kisan-hub-page .govt-rate-row {
+        grid-template-columns: 1fr auto 120px auto !important;
+        gap: 10px !important;
+    }
+    .notifications-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 12px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Compact 3-way EN | हिन्दी | मराठी pill next to mobile hamburger */
+    .nav-mobile-controls .lang-pill-opt {
+        padding: 3px 6px !important;
+        font-size: 10.5px !important;
+    }
+
+    /* Smart recommendation & notification cards stack button cleanly below text */
+    .smart-rec-item,
+    .notification-card {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+    .smart-rec-item .audio-voice-btn,
+    .notification-card .card-right {
+        align-self: flex-start !important;
+    }
+
+    /* Kisan Hub tablet/phone polish */
+    .kisan-hub-page .kisan-kpi-strip {
+        grid-template-columns: 1fr !important;
+    }
+    .kisan-hub-page .crop-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    .kisan-hub-page .govt-rate-row {
+        grid-template-columns: 1fr auto !important;
+        gap: 8px !important;
+    }
+    .kisan-hub-page .govt-own-price-input,
+    .kisan-hub-page .govt-rate-row .kisan-primary-btn {
+        width: 100% !important;
+    }
+    .kisan-hub-page .khata-table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        white-space: nowrap;
+    }
+    .kisan-hub-page .head h1 {
+        font-size: 18px !important;
+    }
+
+    /* Floating Ask IOTREX Voice Assistant fits cleanly on phones */
+    .ask-iotrex-root {
+        right: 12px !important;
+        bottom: 12px !important;
+    }
+    .ask-iotrex-fab {
+        padding: 10px 14px !important;
+        font-size: 12.5px !important;
+    }
+    .ask-iotrex-panel {
+        width: calc(100vw - 24px) !important;
+        max-height: 72dvh !important;
+        bottom: 50px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .kisan-hub-page .crop-cards-grid,
+    .kisan-hub-page .easy-stepper-grid,
+    .kisan-hub-page .khata-summary-grid {
+        grid-template-columns: 1fr !important;
+    }
+    .kisan-hub-page .govt-rate-row {
+        grid-template-columns: 1fr !important;
+    }
+    .nav-mobile-controls {
+        gap: 6px !important;
+    }
+    .nav-mobile-controls .lang-pill-opt {
+        padding: 2px 5px !important;
+        font-size: 10px !important;
+    }
+}

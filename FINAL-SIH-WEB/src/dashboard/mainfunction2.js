@@ -7,6 +7,7 @@ import {
     fetchRecommendations
 } from '../api/dataService';
 import { generateExecutiveReport } from '../utils/reportGenerator';
+import { loadLocalChartSeries, saveLocalChartSeries, fetchServerChartHistory } from '../utils/chartHistoryStore';
 
 const emptyStatePlugin = {
     id: 'emptyState',
@@ -20,8 +21,8 @@ const emptyStatePlugin = {
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#64748b';
             ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-            const isHi = (localStorage.getItem('envirox_language') || 'en') === 'hi';
-            ctx.fillText(isHi ? 'कोई डेटा उपलब्ध नहीं है' : 'NO DATA AVAILABLE', width / 2, height / 2);
+            const lang = localStorage.getItem('envirox_language') || 'en';
+            ctx.fillText(lang === 'hi' ? 'कोई डेटा उपलब्ध नहीं है' : lang === 'mr' ? 'डेटा उपलब्ध नाही' : 'NO DATA AVAILABLE', width / 2, height / 2);
             ctx.restore();
         }
     }
@@ -307,7 +308,26 @@ const pushWaterChartPoint = (chart, label, value, maxPoints = 20) => {
 };
 
 export const initCharts = async () => {
-    await syncWaterDataFromSupabase();
+    const cached = loadLocalChartSeries('water');
+    if (cached && cached.labels?.length > 0) {
+        if (cached.datasets?.ph?.length) phData.daily = { labels: [...cached.labels], values: [...cached.datasets.ph] };
+        if (cached.datasets?.tds?.length) tdsData.daily = { labels: [...cached.labels], values: [...cached.datasets.tds] };
+        if (cached.datasets?.turb?.length) turbidityData.daily = { labels: [...cached.labels], values: [...cached.datasets.turb] };
+    }
+
+    const serverPts = await fetchServerChartHistory();
+    if (serverPts && serverPts.length > 0) {
+        const labels = serverPts.map(p => p.label);
+        const phs = serverPts.map(p => p.ph ?? null);
+        const tdss = serverPts.map(p => p.tds_ppm ?? null);
+        const turbs = serverPts.map(p => p.turbidity_ntu ?? null);
+        if (phs.some(v => v !== null)) phData.daily = { labels: [...labels], values: phs.map(v => v ?? 7.0) };
+        if (tdss.some(v => v !== null)) tdsData.daily = { labels: [...labels], values: tdss.map(v => v ?? 0) };
+        if (turbs.some(v => v !== null)) turbidityData.daily = { labels: [...labels], values: turbs.map(v => v ?? 0) };
+    } else {
+        await syncWaterDataFromSupabase();
+    }
+
     renderCharts(currentFilter);
 
     if (waterLiveChartInterval) clearInterval(waterLiveChartInterval);
@@ -320,13 +340,20 @@ export const initCharts = async () => {
             const ph = d.ph ?? d.telemetry?.ph ?? null;
             const tds = d.tds_ppm ?? d.telemetry?.tds_ppm ?? null;
             const turb = d.turbidity_ntu ?? d.telemetry?.turbidity_ntu ?? null;
-            const wTemp = d.water_temperature ?? d.telemetry?.water_temperature ?? d.temperature ?? null;
 
             if (ph !== null) pushWaterChartPoint(phChart, label, ph);
             if (tds !== null) pushWaterChartPoint(tdsChart, label, tds);
             if (turb !== null) pushWaterChartPoint(turbidityChart, label, turb);
+
+            if (phChart?.data?.labels?.length) {
+                saveLocalChartSeries('water', phChart.data.labels, {
+                    ph: phChart.data.datasets[0]?.data || [],
+                    tds: tdsChart?.data?.datasets[0]?.data || [],
+                    turb: turbidityChart?.data?.datasets[0]?.data || []
+                });
+            }
         } catch (_e) { }
-    }, 1000);
+    }, 2000);
 };
 
 const renderCharts = (timeframe = 'daily') => {

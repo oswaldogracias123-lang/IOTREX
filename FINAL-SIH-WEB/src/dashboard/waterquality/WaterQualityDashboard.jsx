@@ -6,6 +6,13 @@ import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
 import { useLanguage } from '../../context/LanguageContext';
 import { fetchLatestSensorData, fetchWaterQualityLogs } from '../../api/dataService';
+import {
+    PRIORITY_META,
+    pickLang,
+    buildWaterIntelligence,
+    formatRecommendationSpeech,
+    formatEventsSpeech
+} from '../../utils/agronomicAdvisor';
 
 import {
     initCharts,
@@ -220,76 +227,10 @@ const WaterQualityDashboard = () => {
         : `जल प्रणाली का स्कोर सेंसर डेटा की प्रतीक्षा कर रहा है।`;
 
     const alertSpeechMr = waterQualityScore !== null
-        ? `पाणी प्रणाली एकूण स्कोर 100 पैकी ${waterQualityScore} आहे, दर्जा: ${waterStatus.rating}.`
-        : `पाणी प्रणाली डेटाची वाट पाहत आहे.`;
+        ? `पाणी प्रणाली एकूण गुणांक 100 पैकी ${waterQualityScore} आहे, स्थिती: ${waterStatus.rating}. पीएच ${telemetry.ph || 'उपलब्ध नाही'}, टीडीएस ${telemetry.tds || 'उपलब्ध नाही'} पीपीएम.`
+        : `पाणी प्रणाली सेन्सर डेटाची वाट पाहत आहे.`;
 
-    const dynamicEvents = !telemetry.node2Online && !telemetry.isPreviousData
-        ? [
-            {
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '⚠️',
-                title: 'NODE 2 SENSOR CONNECTION LOST',
-                level: 'high',
-                details: ['Node 2 (Hydroponics & Substrate) is offline or unreachable.', 'Check hardware power and Wi-Fi connection.']
-            }
-        ]
-        : [
-            ...(telemetry.isPreviousData ? [{
-                time: telemetry.lastSeenTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '💾',
-                title: 'DISPLAYING PREVIOUS DATABASE TELEMETRY',
-                level: 'medium',
-                details: ['Hardware offline. Showing last verified database log.', `Timestamp: ${telemetry.lastSeenTime || 'Latest Sync'}`]
-            }] : []),
-            ...(telemetry.ph !== null && (Number(telemetry.ph) < 6.0 || Number(telemetry.ph) > 8.0) ? [{
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '🧪',
-                title: 'WATER PH OUTSIDE SAFE RANGE',
-                level: 'high',
-                details: [`Current pH: ${telemetry.ph}`, 'Target range: 6.0 - 7.5 pH']
-            }] : []),
-            ...(telemetry.tds !== null && Number(telemetry.tds) > 1000 ? [{
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '💧',
-                title: 'HIGH TDS CONCENTRATION DETECTED',
-                level: 'medium',
-                details: [`Current TDS: ${telemetry.tds} ppm`, 'Exceeds recommended nutrient threshold']
-            }] : []),
-            ...(telemetry.pumpState === 'ON' ? [{
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '🚰',
-                title: 'WATER PUMP IS CURRENTLY RUNNING',
-                level: 'positive',
-                details: ['DC Pump relay active.', 'Monitoring flow rate and soil saturation']
-            }] : []),
-            {
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                icon: '📡',
-                title: telemetry.isPreviousData ? 'DATABASE HISTORICAL SYNC ACTIVE' : 'NODE 2 TELEMETRY STREAMING',
-                level: 'positive',
-                details: [
-                    `pH: ${telemetry.ph !== null ? telemetry.ph : 'N/A'}`,
-                    `TDS: ${telemetry.tds !== null ? telemetry.tds + ' ppm' : 'N/A'}`
-                ]
-            }
-        ];
-
-    const dynamicRecommendations = !telemetry.node2Online && !telemetry.isPreviousData
-        ? ['Check Node 2 network/power connection.']
-        : [
-            ...(telemetry.ph !== null && (Number(telemetry.ph) < 6.0 || Number(telemetry.ph) > 7.5)
-                ? ['Check and correct the water solution pH to maintain nutrient availability.']
-                : ['Water pH is currently within the configured safe operating range for crops.']),
-            ...(telemetry.tds !== null && Number(telemetry.tds) > 800
-                ? ['Review nutrient concentration and reservoir dilution condition.']
-                : ['TDS mineral concentration is suitable for healthy vegetative growth.']),
-            ...(telemetry.turbidity !== null && Number(telemetry.turbidity) > 5.0
-                ? ['Inspect the water intake and filtration system for suspended particles.']
-                : ['Water clarity is optimal with minimal suspended sediment.']),
-            ...(telemetry.pumpState === 'ON'
-                ? ['DC Pump active. Ensure proper drip emitter flow during irrigation cycle.']
-                : [])
-        ];
+    const { events: dynamicEvents, recommendations: dynamicRecommendations } = buildWaterIntelligence(telemetry);
 
     return (
         <div className="water-quality-page">
@@ -305,11 +246,18 @@ const WaterQualityDashboard = () => {
                     <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
                         <div>
                             <h1>{t('dashCommon.overview')}</h1>
-                            <p className="subtext">{language === 'hi' ? 'वास्तविक समय जल गुणवत्ता, पोषक तत्व सांद्रता एवं टेलीमेट्री' : 'Real-time water quality, nutrient concentration & telemetry'}</p>
+                            <p className="subtext">
+                                {language === 'hi'
+                                    ? 'वास्तविक समय जल गुणवत्ता, पोषक तत्व सांद्रता एवं टेलीमेट्री'
+                                    : language === 'mr'
+                                        ? 'थेट पाणी गुणवत्ता, अन्नद्रव्य प्रमाण आणि सेन्सर माहिती'
+                                        : 'Real-time water quality, nutrient concentration & telemetry'}
+                            </p>
                         </div>
                         <AudioVoiceButton
                             text={`Water Quality Overview. Water System Status: ${waterQualityScore !== null ? `${waterQualityScore} out of 100, ${waterStatus.rating}` : 'not available'}. Water pH Level: ${telemetry.ph !== null ? telemetry.ph : 'not available'}, Average ${stats.avgPh}, Minimum ${stats.minPh}, Maximum ${stats.maxPh}. Total Dissolved Solids TDS: ${telemetry.tds !== null ? `${telemetry.tds} ppm` : 'not available'}. Turbidity: ${telemetry.turbidity !== null ? `${telemetry.turbidity} NTU` : 'not available'}. Pump Status: ${telemetry.pumpState}. Water Quality Score: ${waterQualityScore !== null ? `${waterQualityScore} out of 100` : 'not available'}.`}
                             hindiText={`जल गुणवत्ता अवलोकन। जल प्रणाली स्थिति: ${waterQualityScore !== null ? `100 में से ${waterQualityScore}, ${waterStatus.rating}` : 'उपलब्ध नहीं'}। पानी का पीएच स्तर: ${telemetry.ph !== null ? telemetry.ph : 'उपलब्ध नहीं'}, औसत ${stats.avgPh}, न्यूनतम ${stats.minPh}, अधिकतम ${stats.maxPh}। कुल घुलित ठोस टीडीएस: ${telemetry.tds !== null ? `${telemetry.tds} पीपीएम` : 'उपलब्ध नहीं'}। गंदलापन: ${telemetry.turbidity !== null ? `${telemetry.turbidity} एनटीयू` : 'उपलब्ध नहीं'}। पंप स्थिति: ${telemetry.pumpState === 'ON' ? 'चालू' : 'बंद'}। जल गुणवत्ता स्कोर: ${waterQualityScore !== null ? `100 में से ${waterQualityScore}` : 'उपलब्ध नहीं'}।`}
+                            marathiText={`पाणी गुणवत्ता आढावा. पाणी प्रणाली स्थिती: ${waterQualityScore !== null ? `100 पैकी ${waterQualityScore}, ${waterStatus.rating}` : 'उपलब्ध नाही'}. पाण्याचा पीएच स्तर: ${telemetry.ph !== null ? telemetry.ph : 'उपलब्ध नाही'}, सरासरी ${stats.avgPh}, किमान ${stats.minPh}, कमाल ${stats.maxPh}. टीडीएस: ${telemetry.tds !== null ? `${telemetry.tds} पीपीएम` : 'उपलब्ध नाही'}. गढूळपणा: ${telemetry.turbidity !== null ? `${telemetry.turbidity} एनटीयू` : 'उपलब्ध नाही'}. पंप स्थिती: ${telemetry.pumpState === 'ON' ? 'सुरू' : 'बंद'}.`}
                             label={t('dashCommon.speakOverview')}
                         />
                     </div>
@@ -595,28 +543,39 @@ const WaterQualityDashboard = () => {
                                 <p className="subtext">Telemetry logs and threshold observations</p>
                             </div>
                             <AudioVoiceButton
-                                text={`Water Quality Alerts and System Events. ${dynamicEvents.map(ev => `${ev.title}. ${ev.details.join('. ')}`).join(' ')}`}
+                                text={formatEventsSpeech(dynamicEvents, { en: 'Water Quality Alerts and System Events' }, 'en')}
+                                hindiText={formatEventsSpeech(dynamicEvents, { hi: 'जल गुणवत्ता अलर्ट एवं सिस्टम घटनाएं' }, 'hi')}
+                                marathiText={formatEventsSpeech(dynamicEvents, { mr: 'पाणी गुणवत्ता इशारे आणि सिस्टम नोंदी' }, 'mr')}
                                 label="Speak Events"
                             />
                         </div>
 
                         <div className="events-list">
-                            {dynamicEvents.map((event, idx) => (
-                                <div className={`event-item level-${event.level}`} key={idx}>
-                                    <div className="event-item-top">
-                                        <span className="event-icon">{event.icon}</span>
-                                        <div className="event-item-text">
-                                            <div className="event-title">{event.title}</div>
-                                            <div className="event-time">{event.time}</div>
+                            {dynamicEvents.map((event, idx) => {
+                                const lines = Array.isArray(event.details) ? event.details : (event.details?.[language] || event.details?.en || []);
+                                return (
+                                    <div className={`event-item level-${event.level}`} key={idx}>
+                                        <div className="event-item-top">
+                                            <span className="event-icon">{event.icon}</span>
+                                            <div className="event-item-text">
+                                                <div className="event-title">{pickLang(event.title, language)}</div>
+                                                <div className="event-time">{event.time}</div>
+                                            </div>
                                         </div>
+                                        <ul className="event-details">
+                                            {lines.map((line, i) => (
+                                                <li key={i}>{line}</li>
+                                            ))}
+                                        </ul>
+                                        {event.actionHint && (
+                                            <div className="event-action-hint">
+                                                <strong>{language === 'hi' ? 'सुझाव:' : language === 'mr' ? 'शिफारस केलेली कृती:' : 'Recommended Action:'}</strong>{' '}
+                                                {pickLang(event.actionHint, language)}
+                                            </div>
+                                        )}
                                     </div>
-                                    <ul className="event-details">
-                                        {event.details.map((line, i) => (
-                                            <li key={i}>{line}</li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 
@@ -627,22 +586,44 @@ const WaterQualityDashboard = () => {
                                 <p className="subtext">Automated agronomic observations & actions</p>
                             </div>
                             <AudioVoiceButton
-                                text={dynamicRecommendations.join(' ')}
+                                text={formatRecommendationSpeech(dynamicRecommendations, 'en')}
+                                hindiText={formatRecommendationSpeech(dynamicRecommendations, 'hi')}
+                                marathiText={formatRecommendationSpeech(dynamicRecommendations, 'mr')}
                                 label="Read All"
                             />
                         </div>
 
                         <ul className="intelligence-list">
-                            {dynamicRecommendations.map((tip, idx) => (
-                                <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span>{tip}</span>
-                                    <AudioVoiceButton
-                                        text={tip}
-                                        label="Listen"
-                                        className="btn-micro"
-                                    />
-                                </li>
-                            ))}
+                            {dynamicRecommendations.map((rec, idx) => {
+                                const meta = PRIORITY_META[rec.priority] || PRIORITY_META.ADVISORY;
+                                return (
+                                    <li
+                                        key={idx}
+                                        className="smart-rec-item"
+                                        style={{ borderLeftColor: meta.color, background: meta.bg }}
+                                    >
+                                        <div className="smart-rec-body">
+                                            <div className="smart-rec-top">
+                                                <span
+                                                    className="smart-rec-badge"
+                                                    style={{ background: meta.color, color: '#ffffff' }}
+                                                >
+                                                    {pickLang(meta.label, language)}
+                                                </span>
+                                                <span className="smart-rec-title">{pickLang(rec.title, language)}</span>
+                                            </div>
+                                            <p className="smart-rec-action">{pickLang(rec.action, language)}</p>
+                                        </div>
+                                        <AudioVoiceButton
+                                            text={`${pickLang(rec.title, 'en')}. ${pickLang(rec.action, 'en')}`}
+                                            hindiText={`${pickLang(rec.title, 'hi')}। ${pickLang(rec.action, 'hi')}`}
+                                            marathiText={`${pickLang(rec.title, 'mr')}. ${pickLang(rec.action, 'mr')}`}
+                                            label="Listen"
+                                            className="btn-micro"
+                                        />
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
 

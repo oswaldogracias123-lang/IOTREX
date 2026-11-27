@@ -45,7 +45,7 @@ const LiveCanopy = ({
         }
     }, [currentStreamUrl]);
 
-    const defaultTitle = language === 'hi' ? 'लाइव फसल दृश्य' : 'LIVE CANOPY';
+    const defaultTitle = language === 'hi' ? 'लाइव फसल दृश्य' : language === 'mr' ? 'थेट पीक कॅमेरा' : 'LIVE CANOPY';
 
     return (
         <div className="live-canopy-panel">
@@ -71,14 +71,14 @@ const LiveCanopy = ({
                                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
                             </svg>
                         </div>
-                        <div className="offline-title">{language === 'hi' ? 'कैमरा उपलब्ध नहीं है' : 'Camera unavailable'}</div>
+                        <div className="offline-title">{language === 'hi' ? 'कैमरा उपलब्ध नहीं है' : language === 'mr' ? 'कॅमेरा उपलब्ध नाही' : 'Camera unavailable'}</div>
                         <div className="offline-actions">
                             <button
                                 type="button"
                                 className="btn-canopy-retry"
                                 onClick={handleRefreshStream}
                             >
-                                {language === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
+                                {language === 'hi' ? 'पुनः प्रयास करें' : language === 'mr' ? 'पुन्हा प्रयत्न करा' : 'Retry'}
                             </button>
                         </div>
                     </div>

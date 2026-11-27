@@ -19,8 +19,8 @@ const emptyStatePlugin = {
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#64748b';
             ctx.font = '500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-            const isHi = (localStorage.getItem('envirox_language') || 'en') === 'hi';
-            ctx.fillText(isHi ? 'कोई डेटा उपलब्ध नहीं है' : 'No data available', width / 2, height / 2);
+            const lang = localStorage.getItem('envirox_language') || 'en';
+            ctx.fillText(lang === 'hi' ? 'कोई डेटा उपलब्ध नहीं है' : lang === 'mr' ? 'डेटा उपलब्ध नाही' : 'No data available', width / 2, height / 2);
             ctx.restore();
         }
     }

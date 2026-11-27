@@ -1,6 +1,7 @@
 import { Chart, registerables } from 'chart.js';
 import { fetchAirQualityLogs, fetchLightIntensityLogs, fetchSystemEvents, fetchRecommendations } from '../api/dataService';
 import { generateExecutiveReport } from '../utils/reportGenerator';
+import { loadLocalChartSeries, saveLocalChartSeries, fetchServerChartHistory } from '../utils/chartHistoryStore';
 
 const emptyStatePlugin = {
     id: 'emptyState',
@@ -14,8 +15,8 @@ const emptyStatePlugin = {
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#64748b';
             ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-            const isHi = (localStorage.getItem('envirox_language') || 'en') === 'hi';
-            ctx.fillText(isHi ? 'कोई डेटा उपलब्ध नहीं है' : 'NO DATA AVAILABLE', width / 2, height / 2);
+            const lang = localStorage.getItem('envirox_language') || 'en';
+            ctx.fillText(lang === 'hi' ? 'कोई डेटा उपलब्ध नहीं है' : lang === 'mr' ? 'डेटा उपलब्ध नाही' : 'NO DATA AVAILABLE', width / 2, height / 2);
             ctx.restore();
         }
     }
@@ -369,7 +370,28 @@ const pushChartPoint = (chart, label, value, datasetIndex = 0, maxPoints = 20) =
 };
 
 export const initCharts = async () => {
-    await syncAirDataFromSupabase();
+    // 1. Hydrate immediately from localStorage cache so there is zero blank flash on refresh
+    const cached = loadLocalChartSeries('air');
+    if (cached && cached.labels?.length > 0) {
+        if (cached.datasets?.temp?.length) temperatureData.daily = { labels: [...cached.labels], values: [...cached.datasets.temp] };
+        if (cached.datasets?.hum?.length) humidityData.daily = { labels: [...cached.labels], values: [...cached.datasets.hum] };
+        if (cached.datasets?.lux?.length) lightData.daily = { labels: [...cached.labels], values: [...cached.datasets.lux] };
+    }
+
+    // 2. Hydrate from server-side auto-recording ring buffer (starts on server boot even with no browser open)
+    const serverPts = await fetchServerChartHistory();
+    if (serverPts && serverPts.length > 0) {
+        const labels = serverPts.map(p => p.label);
+        const temps = serverPts.map(p => p.temperature ?? null);
+        const hums = serverPts.map(p => p.humidity ?? null);
+        const luxes = serverPts.map(p => p.lux ?? null);
+        if (temps.some(v => v !== null)) temperatureData.daily = { labels: [...labels], values: temps.map(v => v ?? 0) };
+        if (hums.some(v => v !== null)) humidityData.daily = { labels: [...labels], values: hums.map(v => v ?? 0) };
+        if (luxes.some(v => v !== null)) lightData.daily = { labels: [...labels], values: luxes.map(v => v ?? 0) };
+    } else {
+        await syncAirDataFromSupabase();
+    }
+
     renderCharts(currentFilter);
 
     if (airLiveChartInterval) clearInterval(airLiveChartInterval);
@@ -399,8 +421,17 @@ export const initCharts = async () => {
                     pushChartPoint(climateDynamicsChart, label, hum, 1);
                 }
             }
+
+            // Persist rolling live points so page refresh never resets the charts
+            if (temperatureChart?.data?.labels?.length) {
+                saveLocalChartSeries('air', temperatureChart.data.labels, {
+                    temp: temperatureChart.data.datasets[0]?.data || [],
+                    hum: humidityChart?.data?.datasets[0]?.data || [],
+                    lux: lightChart?.data?.datasets[0]?.data || []
+                });
+            }
         } catch (_e) { }
-    }, 1000);
+    }, 2000);
 };
 
 const renderCharts = (timeframe = 'daily') => {

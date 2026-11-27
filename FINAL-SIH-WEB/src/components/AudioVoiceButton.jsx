@@ -1,7 +1,8 @@
 import { useState, useEffect, useId } from 'react';
-import { speakAdvisory, stopSpeech, subscribeSpeechState } from '../utils/speechService';
+import { speakAdvisory, stopSpeech, subscribeSpeechState, prewarmAdvisory } from '../utils/speechService';
 import { useLanguage } from '../context/LanguageContext';
 import { translateTextToHindi, prepareHindiSpeechText } from '../utils/hindiTranslator';
+import { translateTextToMarathi, prepareMarathiSpeechText } from '../utils/marathiTranslator';
 
 const AudioVoiceButton = ({ text, hindiText, marathiText, label = 'Voice Advisory', className = '' }) => {
     const { language } = useLanguage();
@@ -15,6 +16,22 @@ const AudioVoiceButton = ({ text, hindiText, marathiText, label = 'Voice Advisor
         return () => unsubscribe();
     }, [buttonId]);
 
+    const resolveTargetSpeech = () => {
+        if (language === 'hi') {
+            return { targetText: prepareHindiSpeechText(hindiText || text || ''), targetLang: 'hi-IN' };
+        }
+        if (language === 'mr') {
+            return { targetText: prepareMarathiSpeechText(marathiText || text || ''), targetLang: 'mr-IN' };
+        }
+        return { targetText: text || '', targetLang: 'en-IN' };
+    };
+
+    const handlePrewarm = () => {
+        if (speaking) return;
+        const { targetText, targetLang } = resolveTargetSpeech();
+        if (targetText) prewarmAdvisory(targetText, targetLang);
+    };
+
     const handleToggleSpeak = () => {
         if (speaking) {
             stopSpeech();
@@ -22,17 +39,7 @@ const AudioVoiceButton = ({ text, hindiText, marathiText, label = 'Voice Advisor
             return;
         }
 
-        let targetText = text;
-        let targetLang = 'en-IN';
-
-        if (language === 'hi') {
-            targetText = prepareHindiSpeechText(hindiText || text || '');
-            targetLang = 'hi-IN';
-        } else if (language === 'mr') {
-            targetText = prepareHindiSpeechText(marathiText || hindiText || text || '');
-            targetLang = 'mr-IN';
-        }
-
+        const { targetText, targetLang } = resolveTargetSpeech();
         speakAdvisory(targetText, targetLang, null, buttonId);
     };
 
@@ -43,7 +50,7 @@ const AudioVoiceButton = ({ text, hindiText, marathiText, label = 'Voice Advisor
             return 'Stop Audio';
         }
         if (language === 'hi') return translateTextToHindi(label, false);
-        if (language === 'mr') return 'ऐका (आवाज)';
+        if (language === 'mr') return translateTextToMarathi(label, false);
         return label;
     };
 
@@ -52,12 +59,17 @@ const AudioVoiceButton = ({ text, hindiText, marathiText, label = 'Voice Advisor
             type="button"
             className={`audio-voice-btn ${speaking ? 'is-speaking' : ''} ${className}`}
             onClick={handleToggleSpeak}
+            onMouseEnter={handlePrewarm}
+            onTouchStart={handlePrewarm}
             title={speaking ? 'Click to stop audio' : 'Listen to this section'}
             style={{
                 display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '6px',
-                padding: '6px 14px',
+                padding: '7px 14px',
+                lineHeight: 1.15,
+                textAlign: 'center',
                 background: speaking ? '#dc2626' : '#1b5e20',
                 color: '#ffffff',
                 border: 'none',

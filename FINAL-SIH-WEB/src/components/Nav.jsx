@@ -5,10 +5,46 @@ import './Nav.css';
 
 const Nav = () => {
     const location = useLocation();
-    const { language, toggleLanguage, t } = useLanguage();
+    const { language, setLanguage, t } = useLanguage();
     const [menuOpen, setMenuOpen] = useState(false);
 
     const closeMenu = () => setMenuOpen(false);
+
+    const renderLangSwitcher = () => (
+        <div
+            className={`lang-switch-btn lang-${language}`}
+            role="group"
+            aria-label="Select Language"
+            data-no-translate="true"
+        >
+            <span className="lang-pill-track">
+                <button
+                    type="button"
+                    className={`lang-pill-opt ${language === 'en' ? 'active' : ''}`}
+                    onClick={() => setLanguage('en')}
+                    title="English"
+                >
+                    EN
+                </button>
+                <button
+                    type="button"
+                    className={`lang-pill-opt ${language === 'hi' ? 'active' : ''}`}
+                    onClick={() => setLanguage('hi')}
+                    title="हिन्दी (Hindi)"
+                >
+                    हिन्दी
+                </button>
+                <button
+                    type="button"
+                    className={`lang-pill-opt ${language === 'mr' ? 'active' : ''}`}
+                    onClick={() => setLanguage('mr')}
+                    title="मराठी (Marathi)"
+                >
+                    मराठी
+                </button>
+            </span>
+        </div>
+    );
 
     return (
         <div className="main-nav">
@@ -19,18 +55,7 @@ const Nav = () => {
                 </div>
 
                 <div className="nav-mobile-controls">
-                    <button
-                        type="button"
-                        className={`lang-switch-btn ${language === 'hi' ? 'lang-hi' : 'lang-en'}`}
-                        onClick={toggleLanguage}
-                        title={language === 'en' ? 'Switch to Hindi (हिन्दी)' : 'Switch to English'}
-                        aria-label="Switch Language"
-                    >
-                        <span className="lang-pill-track">
-                            <span className={`lang-pill-opt ${language === 'en' ? 'active' : ''}`}>EN</span>
-                            <span className={`lang-pill-opt ${language === 'hi' ? 'active' : ''}`}>हिन्दी</span>
-                        </span>
-                    </button>
+                    {renderLangSwitcher()}
 
                     <button
                         type="button"
@@ -72,18 +97,7 @@ const Nav = () => {
                         </Link>
                     </li>
                     <li className="nav-lang-item nav-lang-desktop">
-                        <button
-                            type="button"
-                            className={`lang-switch-btn ${language === 'hi' ? 'lang-hi' : 'lang-en'}`}
-                            onClick={toggleLanguage}
-                            title={language === 'en' ? 'Switch to Hindi (हिन्दी)' : 'Switch to English'}
-                            aria-label="Switch Language"
-                        >
-                            <span className="lang-pill-track">
-                                <span className={`lang-pill-opt ${language === 'en' ? 'active' : ''}`}>EN</span>
-                                <span className={`lang-pill-opt ${language === 'hi' ? 'active' : ''}`}>हिन्दी</span>
-                            </span>
-                        </button>
+                        {renderLangSwitcher()}
                     </li>
                 </ul>
             </div>

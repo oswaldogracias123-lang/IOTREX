@@ -1,0 +1,853 @@
+/* Kisan Hub — Pixel-aligned to IOTREX Dashboard Design System (air.css / water.css / plant.css) */
+
+.kisan-hub-page {
+    min-height: 100vh;
+    background-color: #f5f8f3;
+}
+
+.kisan-hub-page .sub-nav {
+    width: 100%;
+    background-color: #65b32e;
+}
+
+.kisan-hub-page .nav-links2 {
+    width: 90%;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+    flex-wrap: nowrap;
+}
+
+.kisan-hub-page .nav-links2 a {
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+    padding: 14px 0;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    display: inline-block;
+    transition: 0.3s;
+}
+
+.kisan-hub-page .nav-links2 a:hover {
+    transform: scale(1.12);
+}
+
+.kisan-hub-page .nav-links2 a.active {
+    color: #1b5e20;
+}
+
+.kisan-hub-page .dashboard {
+    width: 100%;
+    padding: 20px;
+    background-color: #f5f8f3;
+}
+
+.kisan-hub-page .overview {
+    width: 100%;
+    padding: 20px;
+    background-color: #ffffff;
+    border: 1px solid #dddddd;
+    border-radius: 0;
+    margin-bottom: 20px;
+}
+
+.kisan-hub-page .head {
+    width: 100%;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+    border-bottom: 2px solid #65b32e;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.kisan-hub-page .head h1 {
+    font-size: 24px;
+    color: #124500;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.kisan-hub-page .subtext {
+    color: #666666;
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+/* KPI Strip matching Air/Water Overview Boxes */
+.kisan-hub-page .kisan-kpi-strip {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.kisan-hub-page .status {
+    width: 100%;
+    padding: 20px;
+    background-color: #e5f3df;
+    border: 2px solid #65b32e;
+    border-left: 6px solid #65b32e;
+    border-radius: 0;
+}
+
+.kisan-hub-page .status h2,
+.kisan-hub-page .kisan-box h2 {
+    font-size: 13px;
+    color: #40533b;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.kisan-hub-page .status .unit {
+    margin-top: 10px;
+    font-size: 28px;
+    color: #3f8c20;
+    font-weight: 700;
+}
+
+.kisan-hub-page .kisan-box {
+    padding: 18px;
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-radius: 0;
+}
+
+.kisan-hub-page .kisan-box .unit {
+    margin-top: 10px;
+    font-size: 26px;
+    color: #65b32e;
+    font-weight: 700;
+}
+
+.kisan-hub-page .t1 {
+    margin-top: 5px;
+    color: #666666;
+    font-size: 12.5px;
+}
+
+/* Sharp IOTREX Module Selector Tabs */
+.kisan-hub-page .kisan-tab-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.kisan-hub-page .kisan-tab-btn {
+    padding: 11px 18px;
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-radius: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: #124500;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.kisan-hub-page .kisan-tab-btn:hover {
+    border-color: #65b32e;
+    background-color: #e5f3df;
+}
+
+.kisan-hub-page .kisan-tab-btn.active {
+    background-color: #65b32e;
+    color: #ffffff;
+    border-color: #4d9221;
+}
+
+/* Calibration Probe Grid */
+.kisan-hub-page .probe-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+}
+
+.kisan-hub-page .probe-card {
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-left: 5px solid #65b32e;
+    border-radius: 0;
+    padding: 18px;
+    transition: border-color 0.2s;
+}
+
+.kisan-hub-page .probe-card:hover {
+    border-color: #65b32e;
+}
+
+.kisan-hub-page .probe-card.status-warn {
+    background-color: #fffbeb;
+    border-color: #f5d08a;
+    border-left: 5px solid #d97706;
+}
+
+.kisan-hub-page .probe-card.status-error {
+    background-color: #fdf2f2;
+    border-color: #f5b7b1;
+    border-left: 5px solid #c0392b;
+}
+
+.kisan-hub-page .probe-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.kisan-hub-page .probe-head strong {
+    font-size: 14px;
+    color: #124500;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.kisan-hub-page .probe-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    background-color: #e5f3df;
+    color: #2f6d16;
+    border: 1px solid #b6d8a8;
+}
+
+.kisan-hub-page .probe-card.status-warn .probe-status-pill {
+    background-color: #fef3c7;
+    color: #92400e;
+    border-color: #fcd34d;
+}
+
+.kisan-hub-page .probe-card.status-error .probe-status-pill {
+    background-color: #fbe6e6;
+    color: #a11f1f;
+    border-color: #f5b7b1;
+}
+
+.kisan-hub-page .probe-val {
+    font-size: 26px;
+    font-weight: 700;
+    color: #3f8c20;
+    margin: 4px 0 10px;
+}
+
+.kisan-hub-page .probe-card.status-error .probe-val {
+    color: #c0392b;
+}
+
+.kisan-hub-page .probe-card.status-warn .probe-val {
+    color: #b45309;
+}
+
+.kisan-hub-page .probe-steps {
+    margin: 8px 0 14px;
+    padding-left: 18px;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.55;
+}
+
+/* Kisan Khata Controls & Table */
+.kisan-hub-page .khata-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.kisan-hub-page .khata-stat {
+    padding: 18px;
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-radius: 0;
+}
+
+.kisan-hub-page .khata-stat span {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #40533b;
+    text-transform: uppercase;
+}
+
+.kisan-hub-page .khata-stat strong {
+    display: block;
+    font-size: 24px;
+    margin-top: 8px;
+    color: #124500;
+}
+
+.kisan-hub-page .khata-stat.profit-pos {
+    background-color: #e5f3df;
+    border: 2px solid #65b32e;
+    border-left: 6px solid #65b32e;
+}
+
+.kisan-hub-page .khata-stat.profit-pos strong {
+    color: #2f6d16;
+}
+
+.kisan-hub-page .khata-stat.profit-neg {
+    background-color: #fdf2f2;
+    border: 2px solid #c0392b;
+    border-left: 6px solid #c0392b;
+}
+
+.kisan-hub-page .khata-stat.profit-neg strong {
+    color: #a11f1f;
+}
+
+.kisan-hub-page .khata-form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.kisan-hub-page .khata-field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #40533b;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+}
+
+.kisan-hub-page .khata-form-row input,
+.kisan-hub-page .khata-form-row select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbdcc3;
+    border-radius: 0;
+    font-size: 13px;
+    background-color: #ffffff;
+    color: #222222;
+}
+
+.kisan-hub-page .khata-form-row input:focus,
+.kisan-hub-page .khata-form-row select:focus {
+    outline: none;
+    border-color: #65b32e;
+}
+
+.kisan-hub-page .kisan-primary-btn {
+    padding: 10px 18px;
+    background-color: #65b32e;
+    color: #ffffff;
+    border: 1px solid #4d9221;
+    border-radius: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.kisan-hub-page .kisan-primary-btn:hover {
+    background-color: #4d9221;
+}
+
+.kisan-hub-page .kisan-secondary-btn {
+    padding: 10px 16px;
+    background-color: #f4f8f1;
+    color: #124500;
+    border: 1px solid #cbdcc3;
+    border-radius: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.kisan-hub-page .kisan-secondary-btn:hover {
+    border-color: #65b32e;
+    background-color: #e5f3df;
+}
+
+.kisan-hub-page .khata-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    border: 1px solid #cbdcc3;
+}
+
+.kisan-hub-page .khata-table th,
+.kisan-hub-page .khata-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #e2ece0;
+    text-align: left;
+}
+
+.kisan-hub-page .khata-table th {
+    background-color: #e5f3df;
+    font-size: 12px;
+    text-transform: uppercase;
+    color: #124500;
+    letter-spacing: 0.3px;
+}
+
+/* WhatsApp Brief Preview */
+.kisan-hub-page .brief-preview-box {
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-left: 5px solid #65b32e;
+    border-radius: 0;
+    padding: 18px;
+    white-space: pre-wrap;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #1e293b;
+    margin-top: 16px;
+}
+
+/* Offline Remedy Grid */
+.kisan-hub-page .remedy-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 14px;
+}
+
+.kisan-hub-page .remedy-card {
+    padding: 18px;
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-top: 3px solid #65b32e;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.kisan-hub-page .remedy-card h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: #124500;
+    text-transform: uppercase;
+}
+
+.kisan-hub-page .remedy-card p {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.55;
+}
+
+/* Rural Lite Mode global data-saver */
+body.rural-lite-mode * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+}
+
+/* Responsive Breakpoints matching IOTREX responsive.css */
+@media (max-width: 1024px) {
+    .kisan-hub-page .kisan-kpi-strip,
+    .kisan-hub-page .khata-summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .kisan-hub-page .remedy-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .kisan-hub-page .nav-links2 {
+        width: 100%;
+        padding: 0 12px;
+        gap: 18px;
+        justify-content: flex-start;
+        overflow-x: auto;
+    }
+    .kisan-hub-page .dashboard {
+        padding: 12px;
+    }
+    .kisan-hub-page .overview {
+        padding: 14px;
+    }
+    .kisan-hub-page .probe-grid,
+    .kisan-hub-page .remedy-grid {
+        grid-template-columns: 1fr;
+    }
+    .kisan-hub-page .kisan-kpi-strip,
+    .kisan-hub-page .khata-summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+}
+
+
+/* Kisan Khata Breakdown & Sensitivity Analytics */
+.kisan-hub-page .khata-analytics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.kisan-hub-page .khata-analytics-box {
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    padding: 16px;
+}
+
+.kisan-hub-page .khata-analytics-box h3 {
+    font-size: 13px;
+    color: #124500;
+    margin-bottom: 12px;
+    letter-spacing: 0.3px;
+}
+
+.kisan-hub-page .khata-bar-row {
+    margin-bottom: 10px;
+}
+
+.kisan-hub-page .khata-bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: #334155;
+    margin-bottom: 4px;
+}
+
+.kisan-hub-page .khata-bar-track {
+    width: 100%;
+    height: 8px;
+    background-color: #e2ece0;
+}
+
+.kisan-hub-page .khata-bar-fill {
+    height: 100%;
+}
+
+.kisan-hub-page .sensitivity-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.kisan-hub-page .sens-card {
+    background-color: #ffffff;
+    border: 1px solid #cbdcc3;
+    padding: 12px;
+    text-align: center;
+}
+
+.kisan-hub-page .sens-card.sens-current {
+    background-color: #e5f3df;
+    border: 2px solid #65b32e;
+}
+
+.kisan-hub-page .sens-card span {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #40533b;
+}
+
+.kisan-hub-page .sens-rate {
+    font-size: 14px;
+    font-weight: 700;
+    color: #124500;
+    margin: 6px 0 4px;
+}
+
+.kisan-hub-page .sens-card strong {
+    font-size: 16px;
+}
+
+@media (max-width: 768px) {
+    .kisan-hub-page .khata-analytics-grid,
+    .kisan-hub-page .sensitivity-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* Multi-Crop Selector Cards & Simple Farmer UX Helpers */
+.kisan-hub-page .step-label-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #e2ece0;
+}
+
+.kisan-hub-page .step-label-bar span {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #124500;
+    letter-spacing: 0.4px;
+}
+
+.kisan-hub-page .crop-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.kisan-hub-page .crop-select-card {
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    border-left: 4px solid #cbdcc3;
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.kisan-hub-page .crop-select-card:hover {
+    border-color: #65b32e;
+}
+
+.kisan-hub-page .crop-select-card.is-active {
+    background-color: #e5f3df;
+    border: 2px solid #65b32e;
+    border-left: 6px solid #65b32e;
+}
+
+.kisan-hub-page .crop-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.kisan-hub-page .crop-card-top strong {
+    display: block;
+    font-size: 15px;
+    color: #124500;
+}
+
+.kisan-hub-page .crop-card-meta {
+    display: block;
+    font-size: 11.5px;
+    color: #556b4d;
+    margin-top: 2px;
+}
+
+.kisan-hub-page .crop-del-btn {
+    background: transparent;
+    border: 1px solid #cbdcc3;
+    color: #64748b;
+    padding: 2px 6px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.kisan-hub-page .crop-del-btn:hover {
+    background: #fbe6e6;
+    color: #a11f1f;
+    border-color: #f5b7b1;
+}
+
+.kisan-hub-page .crop-card-profit {
+    font-size: 20px;
+    font-weight: 800;
+    margin: 8px 0 4px;
+}
+
+.kisan-hub-page .crop-card-sub {
+    font-size: 11.5px;
+    color: #475569;
+}
+
+.kisan-hub-page .quick-preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.kisan-hub-page .quick-preset-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #40533b;
+    text-transform: uppercase;
+}
+
+.kisan-hub-page .pay-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.kisan-hub-page .pay-cash {
+    background: #e5f3df;
+    color: #2f6d16;
+}
+
+.kisan-hub-page .pay-upi {
+    background: #e6f0fb;
+    color: #1c568f;
+}
+
+.kisan-hub-page .pay-credit {
+    background: #fbe6e6;
+    color: #a11f1f;
+}
+
+
+/* 1-Tap Govt Rate List (Name — Price — Add to Khata) & Easy Big Steppers */
+.kisan-hub-page .khata-toast {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    z-index: 9995;
+    background-color: #14532d;
+    color: #ffffff;
+    border-left: 5px solid #65b32e;
+    padding: 12px 18px;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.kisan-hub-page .govt-rate-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.kisan-hub-page .govt-rate-row {
+    display: grid;
+    grid-template-columns: 1fr auto 135px auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+}
+
+.kisan-hub-page .govt-own-price-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #cbdcc3;
+    border-radius: 0;
+    font-size: 12.5px;
+    background-color: #ffffff;
+    color: #124500;
+}
+
+.kisan-hub-page .govt-own-price-input:focus {
+    outline: none;
+    border-color: #65b32e;
+}
+
+.kisan-hub-page .govt-rate-row:hover {
+    border-color: #65b32e;
+    background-color: #ebf5e6;
+}
+
+.kisan-hub-page .govt-rate-info strong {
+    display: block;
+    font-size: 14px;
+    color: #124500;
+}
+
+.kisan-hub-page .govt-rate-info span {
+    display: block;
+    font-size: 11.5px;
+    color: #556b4d;
+    margin-top: 2px;
+}
+
+.kisan-hub-page .govt-rate-price {
+    font-size: 16px;
+    font-weight: 800;
+    color: #2f6d16;
+    white-space: nowrap;
+}
+
+.kisan-hub-page .easy-stepper-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.kisan-hub-page .stepper-box {
+    background-color: #f4f8f1;
+    border: 1px solid #cbdcc3;
+    padding: 12px;
+}
+
+.kisan-hub-page .stepper-box label {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    color: #40533b;
+    margin-bottom: 8px;
+    letter-spacing: 0.3px;
+}
+
+.kisan-hub-page .stepper-controls {
+    display: grid;
+    grid-template-columns: 38px 1fr 38px;
+    gap: 4px;
+}
+
+.kisan-hub-page .stepper-controls button {
+    height: 38px;
+    background-color: #65b32e;
+    color: #ffffff;
+    border: 1px solid #4d9221;
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.kisan-hub-page .stepper-controls button:hover {
+    background-color: #4d9221;
+}
+
+.kisan-hub-page .stepper-controls input {
+    width: 100%;
+    height: 38px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    border: 1px solid #cbdcc3;
+    background: #ffffff;
+    color: #124500;
+}
+
+@media (max-width: 900px) {
+    .kisan-hub-page .easy-stepper-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .kisan-hub-page .govt-rate-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    .kisan-hub-page .easy-stepper-grid {
+        grid-template-columns: 1fr;
+    }
+}

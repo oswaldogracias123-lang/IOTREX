@@ -21,6 +21,13 @@ import {
 import { useRef } from 'react';
 import { analyzePestImage, fetchPiCameraStatus, insertLog } from '../../api/dataService';
 import { useAiScan } from '../../context/AiScanContext';
+import {
+    PRIORITY_META,
+    pickLang,
+    buildPestIntelligence,
+    formatRecommendationSpeech,
+    formatEventsSpeech
+} from '../../utils/agronomicAdvisor';
 import './pd.css';
 
 const PD = () => {
@@ -246,7 +253,9 @@ const PD = () => {
                             <h2>{t('pestDash.livePestDetection')}</h2>
                             <span className={`status-pill ${cameraConnected ? 'pill-online' : 'pill-offline'}`}>
                                 <span className="status-dot"></span>
-                                {cameraConnected ? (language === 'hi' ? 'ऑनलाइन' : 'Connected') : (language === 'hi' ? 'ऑफलाइन' : 'Disconnected')}
+                                {cameraConnected
+                                    ? (language === 'hi' ? 'ऑनलाइन' : language === 'mr' ? 'ऑनलाईन' : 'Connected')
+                                    : (language === 'hi' ? 'ऑफलाइन' : language === 'mr' ? 'ऑफलाईन' : 'Disconnected')}
                             </span>
                         </div>
                         <div className="cam-frame">
@@ -593,6 +602,8 @@ const PD = () => {
                         <div className="alert-banner-actions">
                             <AudioVoiceButton
                                 text={currentPestCount > 0 ? `Pest detected: ${currentPestDetected} at ${currentSeverity} severity.` : 'Pest bio-security is stable. Optical scanning reports zero active threat.'}
+                                hindiText={currentPestCount > 0 ? `कीट पहचान: ${currentPestDetected}, गंभीरता: ${currentSeverity}।` : 'कीट जैव-सुरक्षा स्थिर है। कोई सक्रिय कीट खतरा नहीं मिला।'}
+                                marathiText={currentPestCount > 0 ? `कीड आढळली: ${currentPestDetected}, तीव्रता: ${currentSeverity}.` : 'पीक जैव-सुरक्षा स्थिर आहे. कोणतीही सक्रिय कीड आढळली नाही.'}
                                 label="Speak Alert"
                             />
                             <span className="alert-status-pill">
@@ -610,60 +621,110 @@ const PD = () => {
                 )}
 
                 <div className="insights">
-
-                    <div className="events-panel">
-                        <div className="head">
-                            <h1>PEST DETECTION ALERTS & SYSTEM EVENTS</h1>
-                            <p className="subtext">Entomological telemetry logs and optical detection observations</p>
-                        </div>
-
-                        <div className="events-list">
-                            {eventsList.map((event, idx) => (
-                                <div className={`event-item level-${event.level}`} key={idx}>
-                                    <div className="event-item-top">
-                                        <span className="event-icon">{event.icon}</span>
-                                        <div className="event-item-text">
-                                            <div className="event-title">{event.title}</div>
-                                            <div className="event-time">{event.time}</div>
+                    {(() => {
+                        const { events: smartPestEvents, recommendations: smartPestRecs } = buildPestIntelligence(
+                            currentPestDetected,
+                            currentPestCount,
+                            currentSeverity,
+                            currentConfidence
+                        );
+                        return (
+                            <>
+                                <div className="events-panel">
+                                    <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                        <div>
+                                            <h1>PEST DETECTION ALERTS & SYSTEM EVENTS</h1>
+                                            <p className="subtext">Entomological telemetry logs and optical detection observations</p>
                                         </div>
+                                        <AudioVoiceButton
+                                            text={formatEventsSpeech(smartPestEvents, { en: 'Pest Detection Alerts and System Events' }, 'en')}
+                                            hindiText={formatEventsSpeech(smartPestEvents, { hi: 'कीट पहचान अलर्ट एवं सिस्टम घटनाएं' }, 'hi')}
+                                            marathiText={formatEventsSpeech(smartPestEvents, { mr: 'कीड शोध इशारे आणि सिस्टम नोंदी' }, 'mr')}
+                                            label="Speak Events"
+                                        />
                                     </div>
-                                    <ul className="event-details">
-                                        {event.details.map((line, i) => (
-                                            <li key={i}>{line}</li>
-                                        ))}
+
+                                    <div className="events-list">
+                                        {smartPestEvents.map((event, idx) => {
+                                            const lines = Array.isArray(event.details) ? event.details : (event.details?.[language] || event.details?.en || []);
+                                            return (
+                                                <div className={`event-item level-${event.level}`} key={idx}>
+                                                    <div className="event-item-top">
+                                                        <span className="event-icon">{event.icon}</span>
+                                                        <div className="event-item-text">
+                                                            <div className="event-title">{pickLang(event.title, language)}</div>
+                                                            <div className="event-time">{event.time}</div>
+                                                        </div>
+                                                    </div>
+                                                    <ul className="event-details">
+                                                        {lines.map((line, i) => (
+                                                            <li key={i}>{line}</li>
+                                                        ))}
+                                                    </ul>
+                                                    {event.actionHint && (
+                                                        <div className="event-action-hint">
+                                                            <strong>{language === 'hi' ? 'सुझाव:' : language === 'mr' ? 'शिफारस केलेली कृती:' : 'Recommended Action:'}</strong>{' '}
+                                                            {pickLang(event.actionHint, language)}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="intelligence-panel">
+                                    <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+                                        <div>
+                                            <h1>D. PEST INTELLIGENCE & RECOMMENDATIONS</h1>
+                                            <p className="subtext">
+                                                Automated pest mitigation observations and recommendations
+                                            </p>
+                                        </div>
+                                        <AudioVoiceButton
+                                            text={formatRecommendationSpeech(smartPestRecs, 'en')}
+                                            hindiText={formatRecommendationSpeech(smartPestRecs, 'hi')}
+                                            marathiText={formatRecommendationSpeech(smartPestRecs, 'mr')}
+                                            label="Read All"
+                                        />
+                                    </div>
+
+                                    <ul className="intelligence-list">
+                                        {smartPestRecs.map((rec, idx) => {
+                                            const meta = PRIORITY_META[rec.priority] || PRIORITY_META.ADVISORY;
+                                            return (
+                                                <li
+                                                    key={idx}
+                                                    className="smart-rec-item"
+                                                    style={{ borderLeftColor: meta.color, background: meta.bg }}
+                                                >
+                                                    <div className="smart-rec-body">
+                                                        <div className="smart-rec-top">
+                                                            <span
+                                                                className="smart-rec-badge"
+                                                                style={{ background: meta.color, color: '#ffffff' }}
+                                                            >
+                                                                {pickLang(meta.label, language)}
+                                                            </span>
+                                                            <span className="smart-rec-title">{pickLang(rec.title, language)}</span>
+                                                        </div>
+                                                        <p className="smart-rec-action">{pickLang(rec.action, language)}</p>
+                                                    </div>
+                                                    <AudioVoiceButton
+                                                        text={`${pickLang(rec.title, 'en')}. ${pickLang(rec.action, 'en')}`}
+                                                        hindiText={`${pickLang(rec.title, 'hi')}। ${pickLang(rec.action, 'hi')}`}
+                                                        marathiText={`${pickLang(rec.title, 'mr')}. ${pickLang(rec.action, 'mr')}`}
+                                                        label="Listen"
+                                                        className="btn-micro"
+                                                    />
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
                                 </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="intelligence-panel">
-                        <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                            <div>
-                                <h1>D. PEST INTELLIGENCE & RECOMMENDATIONS</h1>
-                                <p className="subtext">
-                                    Automated pest mitigation observations and recommendations
-                                </p>
-                            </div>
-                            <AudioVoiceButton
-                                text={recommendationsList.join('. ')}
-                                label="Read All"
-                            />
-                        </div>
-
-                        <ul className="intelligence-list">
-                            {recommendationsList.map((tip, idx) => (
-                                <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                                    <span>{tip}</span>
-                                    <AudioVoiceButton
-                                        text={tip}
-                                        label="Voice"
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-
+                            </>
+                        );
+                    })()}
                 </div>
 
             </div>

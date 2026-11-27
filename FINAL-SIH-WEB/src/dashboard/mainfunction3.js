@@ -9,6 +9,7 @@ import {
     fetchAgriculturalDiagnosis
 } from '../api/dataService';
 import { generateExecutiveReport } from '../utils/reportGenerator';
+import { loadLocalChartSeries, saveLocalChartSeries, fetchServerChartHistory } from '../utils/chartHistoryStore';
 
 const emptyDataPlugin = {
     id: 'emptyDataPlugin',
@@ -21,8 +22,8 @@ const emptyDataPlugin = {
             ctx.textBaseline = 'middle';
             ctx.font = '600 14px "Inter", "Segoe UI", sans-serif';
             ctx.fillStyle = '#94a3b8';
-            const isHi = (localStorage.getItem('envirox_language') || 'en') === 'hi';
-            ctx.fillText(isHi ? 'कोई डेटा उपलब्ध नहीं है' : 'NO DATA AVAILABLE', width / 2, height / 2);
+            const lang = localStorage.getItem('envirox_language') || 'en';
+            ctx.fillText(lang === 'hi' ? 'कोई डेटा उपलब्ध नहीं है' : lang === 'mr' ? 'डेटा उपलब्ध नाही' : 'NO DATA AVAILABLE', width / 2, height / 2);
             ctx.restore();
         }
     }
@@ -260,7 +261,24 @@ export const recordLivePlantDetection = (pred) => {
 };
 
 export const initCharts = async () => {
-    await syncPlantDataFromSupabase();
+    const cached = loadLocalChartSeries('plant');
+    if (cached && cached.labels?.length > 0 && cached.datasets?.soil?.length) {
+        soilMoistureData.daily = { labels: [...cached.labels], values: [...cached.datasets.soil] };
+    }
+
+    const [serverPts] = await Promise.all([
+        fetchServerChartHistory(),
+        syncPlantDataFromSupabase()
+    ]);
+
+    if (serverPts && serverPts.length > 0) {
+        const labels = serverPts.map(p => p.label);
+        const moist = serverPts.map(p => p.soil_moisture ?? null);
+        if (moist.some(v => v !== null)) {
+            soilMoistureData.daily = { labels: [...labels], values: moist.map(v => v ?? 0) };
+        }
+    }
+
     renderCharts(currentFilter);
 
     if (!livePollingInterval) {
@@ -275,17 +293,20 @@ export const initCharts = async () => {
                         if (soilMoistureChart) {
                             const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                             soilMoistureChart.data.labels.push(label);
-                            if (soilMoistureChart.data.labels.length > 20) soilMoistureChart.data.labels.shift();
+                            if (soilMoistureChart.data.labels.length > 40) soilMoistureChart.data.labels.shift();
                             if (soilMoistureChart.data.datasets[0]) {
                                 soilMoistureChart.data.datasets[0].data.push(val);
-                                if (soilMoistureChart.data.datasets[0].data.length > 20) soilMoistureChart.data.datasets[0].data.shift();
+                                if (soilMoistureChart.data.datasets[0].data.length > 40) soilMoistureChart.data.datasets[0].data.shift();
                             }
                             soilMoistureChart.update('none');
+                            saveLocalChartSeries('plant', soilMoistureChart.data.labels, {
+                                soil: soilMoistureChart.data.datasets[0]?.data || []
+                            });
                         }
                     }
                 }
             }).catch(() => {});
-        }, 1000);
+        }, 2000);
     }
 };
 
