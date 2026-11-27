@@ -4,22 +4,23 @@
 
 <br/><br/>
 
+[![Live Web App](https://img.shields.io/badge/Live%20App-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://iotrex-web.vercel.app)
+[![Cloud API](https://img.shields.io/badge/Cloud%20API-Render-46E3B7?style=for-the-badge&logo=render&logoColor=0f172a)](https://iotrex.onrender.com)
 [![ESP32-S3](https://img.shields.io/badge/Hardware-ESP32--S3%20(ESP--IDF)-E7352C?style=for-the-badge&logo=espressif&logoColor=white)](code-esp/main/main.c)
 [![React 19](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite%208-61DAFB?style=for-the-badge&logo=react&logoColor=0f172a)](FINAL-SIH-WEB/package.json)
-[![Redis](https://img.shields.io/badge/Hot%20Cache-Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)](FINAL-SIH-WEB/server/esp32SerialService.js)
-[![MongoDB](https://img.shields.io/badge/Database-MongoDB%20IOTrex-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](FINAL-SIH-WEB/server/telemetryPipeline.js)
-[![YOLO11](https://img.shields.io/badge/Vision%20AI-YOLO11%20FastAPI-8B5CF6?style=for-the-badge&logo=pytorch&logoColor=white)](FINAL-SIH-WEB/inference_server.py)
+[![MongoDB Atlas](https://img.shields.io/badge/Database-MongoDB%20Atlas%20%2B%20Redis-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](FINAL-SIH-WEB/server/telemetryPipeline.js)
+[![YOLO11](https://img.shields.io/badge/Vision%20AI-YOLO11%20%2B%20OpenCV-8B5CF6?style=for-the-badge&logo=pytorch&logoColor=white)](FINAL-SIH-WEB/inference_server.py)
 [![Bilingual](https://img.shields.io/badge/Voice%20%26%20UI-English%20%E2%86%94%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-F59E0B?style=for-the-badge)](FINAL-SIH-WEB/src/utils/hindiTranslator.js)
 
 <p align="center">
-  <strong>End-to-End Precision Agriculture Platform uniting ESP32-S3 Edge Firmware, Zero-Reset USB/Wi-Fi Telemetry, Instant Redis + MongoDB Persistence, YOLO11 Pest &amp; Crop Disease Detection, Full English/Hindi Translation, and Section-by-Section Neural Voice Advisories.</strong>
+  <strong>End-to-End Precision Agriculture Platform uniting ESP32-S3 Edge Firmware, Raspberry Pi Live Canopy Camera, Zero-Reset USB/Wi-Fi Telemetry, MongoDB Atlas + Redis Persistence, Vercel + Render Cloud Hosting, Dual-Engine YOLO11 Pest &amp; OpenCV Plant Health AI, Full English/Hindi Translation, Neural Voice Advisories, and Responsive Cross-Device Design.</strong>
 </p>
 
 [System Architecture](#-system-architecture) •
-[Visual Showcase](#-hardware--field-gallery) •
+[Cloud Deployment](#-cloud-deployment-vercel--render--mac-bridge) •
 [Hardware Pinout](#-esp32-s3-hardware-pinout--wiring) •
 [Dashboards & AI](#-4-intelligent-monitoring-dashboards) •
-[Hindi & Voice](#-bilingual-en--हिंदी--neural-voice-engine) •
+[Security](#-security-architecture) •
 [API Reference](#-rest-api-reference) •
 [Quick Start](#-quick-start-guide)
 
@@ -29,16 +30,18 @@
 
 ## 🌟 Executive Overview
 
-**IOTREX** is a production-ready, full-stack **Smart Farming & Controlled-Environment Agriculture (CEA)** ecosystem designed to solve real field reliability challenges:
+**IOTREX** is a production-ready, full-stack **Smart Farming & Controlled-Environment Agriculture (CEA)** ecosystem designed for real field reliability across **phones, tablets, laptops, and desktops**:
 
 | Pillar | What IOTREX Delivers |
 | :--- | :--- |
-| **🔌 Edge Hardware (ESP32-S3)** | Single-file consolidated ESP-IDF FreeRTOS firmware (`code-esp/main/main.c`) driving **8 live physical sensors** and **2 Active-LOW 5V relays** (Irrigation Pump & Grow Light) over USB-CDC Serial + Wi-Fi (India 2.4 GHz regulatory domain, channels 1–13). |
-| **⚡ Zero-Reset Dual Telemetry** | Automatic ingestion from USB Serial (`tools/live_serial.log` polled every `500ms`) and ESP32 Wi-Fi (`1000ms`), with **zero DTR/RTS board resets** on macOS via a 50ms file-backed command queue (`tools/serial_cmd_queue.txt`). |
-| **🗄️ Instant Redis + MongoDB Sync** | Every live packet immediately updates **Redis** (`esp32:hardware_live`, `live_telemetry_cache` in `<3ms`) and persists to **MongoDB (`IOTrex`)** across 4 time-series collections with automatic offline fallback (**Live → Redis → MongoDB → `NULL`**). |
-| **🧠 YOLO11 Computer Vision AI** | Local FastAPI inference server (`:8001`) running Ultralytics YOLO11 (`best.pt`, **102 pest & crop classes**) returning live annotated bounding boxes. Overview AI cards enforce a **strict `NULL` policy** whenever no active AI output exists. |
-| **🗣️ Full EN ↔ हिंदी + Neural Voice** | Complete UI, Devanagari numerals (`०–९`), Chart.js canvas translation, 6-card **N-P-K & Micronutrient Organic Remedy Matrix**, and **section-by-section / card-by-card Neural Voice** including **Notifications & Alerts**. |
-| **🖥️ Dual Web Interfaces** | **Main Platform** (`http://localhost:5173`) for farmers/agronomists + **Hardware Diagnostics Dashboard** (`http://localhost:5174`) for raw ADC voltages, live pin status, and 1-click relay testing. |
+| **☁️ Cloud-Ready (Vercel + Render)** | Frontend hosted on **Vercel** (`https://iotrex-web.vercel.app`) with `/api/*` rewrites to **Render** (`https://iotrex.onrender.com`, `CLOUD_MODE=true`). Tablets and phones open the live dashboard with **zero cables and zero local files**. |
+| **🔌 Edge Hardware (ESP32-S3)** | Single-file consolidated ESP-IDF FreeRTOS firmware (`code-esp/main/main.c`) driving **8 physical sensors** and **2 Active-LOW 5V relays** (Irrigation Pump & Grow Light) over USB-CDC Serial + Wi-Fi (2.4 GHz, channels 1–13). |
+| **📹 Live Canopy Camera (Raspberry Pi)** | MJPG-Streamer (`ossie.local:8080`) proxied through `/api/camera/stream` & `/api/camera/capture` with live MJPEG frame sniffing (`<1ms` cached capture) and HTTPS Cloudflare Tunnel support (`npm run bridge:cloud`) for remote cloud viewing. |
+| **🗄️ MongoDB Atlas + Redis Pipeline** | Real-time Mac USB telemetry syncs straight to **MongoDB Atlas (`IOTrex`)** and **Redis**, with automatic online/offline fallback (**Live USB/Atlas `<30s` → Redis Cache → Latest MongoDB Snapshot → `NULL`**) and a 5s cloud refresh TTL. |
+| **🧠 Dual-Engine Computer Vision AI** | FastAPI microservice (`inference_server.py`, `:8001`) separating **YOLO11 IP102 Pest Detection** (`best.pt`, **102 insect pest classes**) from **OpenCV Plant Canopy CV** (chlorophyll health, chlorosis, necrosis for ***Capsicum annuum* / Green Chilli**). |
+| **📱 Responsive Cross-Device UI** | Full responsive layout (`src/responsive.css`) with a mobile hamburger drawer, horizontally scrollable dashboard sub-nav, 2-column tablet AI panels, 2×2 metric cards, responsive Chart.js graphs, and `40px+` touch targets. |
+| **🗣️ Full EN ↔ हिंदी + Neural Voice** | Complete DOM & Chart.js canvas translation, Devanagari numerals (`०–९`), 6-card **N-P-K & Micronutrient Organic Remedy Matrix**, and **section-by-section / per-card Neural Voice**. |
+| **🔒 Hardened Security** | `scrypt` salted password hashing, timing-safe JWT & `X-API-Key` auth, RBAC on hardware/camera/AI/write endpoints, SSRF metadata blocking, strict CORS, HSTS & frame headers, and `X-AI-Key` protection on the AI server. |
 
 ---
 
@@ -70,7 +73,7 @@
     </td>
     <td align="center" width="33%">
       <img src="FINAL-SIH-WEB/mealybugs-houseplant-pest.jpg" alt="YOLO11 Pest Detection Sample" width="100%" /><br/>
-      <sub><b>YOLO11 Pest Detection Sample (102 Classes)</b></sub>
+      <sub><b>YOLO11 IP102 Pest Detection (102 Classes)</b></sub>
     </td>
   </tr>
 </table>
@@ -83,46 +86,36 @@
   <img src="docs/images/system-architecture.svg" alt="IOTREX End-to-End System Architecture" width="100%" />
 </div>
 
-### 🔄 Live Telemetry & Zero-Reset Relay Control Flow
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant ESP as ESP32-S3 (8 Sensors + 2 Relays)
-    participant TERM as tools/terminal_serial.py (Sole USB Owner)
-    participant SRV as esp32SerialService.js (:5173)
-    participant REDIS as Redis (:6379)
-    participant MONGO as MongoDB IOTrex (:27017)
-    participant UI as Web Dashboards (:5173 & :5174)
-
-    loop Every 1000ms (Hardware Telemetry)
-        ESP->>TERM: USB-CDC JSON / Status Stream
-        TERM->>TERM: Append raw line to tools/live_serial.log
-        SRV->>TERM: Poll live_serial.log (500ms) / Wi-Fi (1000ms)
-        par Instant Persistence
-            SRV->>REDIS: SET esp32:hardware_live + live_telemetry_cache (<3ms)
-            SRV->>MONGO: INSERT air/water/soil/light logs (<15ms)
-        end
-        UI->>SRV: GET /api/hardware/live & /api/telemetry (1000ms)
-        SRV-->>UI: Real-time payload + 1s Chart.js in-place update
-    end
-
-    Note over UI,ESP: Zero-Reset Actuator Control (No macOS DTR/RTS Toggle)
-    UI->>SRV: POST /api/hardware/control { pump: "ON" }
-    SRV->>TERM: Write command to tools/serial_cmd_queue.txt
-    TERM->>ESP: Dispatch "PUMP ON" within 50ms over existing open port
-    ESP-->>TERM: Relay GPIO 17 → LOW (Active) • 0 Board Resets
-```
-
-### 🛡️ Offline-First Telemetry Fallback Hierarchy
+### ☁️ Cloud Deployment (Vercel + Render + Mac Bridge)
 
 ```mermaid
 flowchart LR
-    A["ESP32-S3 Live Sensors<br/>(USB Serial / Wi-Fi)"] -->|Online| B["Instant Sync<br/>Redis + MongoDB"]
-    A -.->|Offline / Unplugged| C{"Redis Hot Cache<br/>(:6379)"}
-    C -->|Cache Hit| D["Serve Last Known<br/>Live Reading"]
-    C -.->|Cache Miss| E{"MongoDB IOTrex<br/>(:27017)"}
-    E -->|Docs Found| F["Serve Latest<br/>Historical Record"]
+    ESP["ESP32-S3<br/>(USB Serial)"] --> MAC["Mac Host<br/>Serial Bridge + YOLO11 (:8001)"]
+    PI["Raspberry Pi Camera<br/>(ossie.local:8080)"] --> MAC
+    MAC -->|Live Telemetry| ATLAS["MongoDB Atlas<br/>(IOTrex Cloud DB)"]
+    MAC -->|Option A Dual HTTPS Tunnels| RENDER["Render Backend<br/>(standaloneServer.js • CLOUD_MODE)"]
+    ATLAS <--> RENDER
+    RENDER <-->|/api/* Rewrites| VERCEL["Vercel Frontend<br/>(iotrex-web.vercel.app)"]
+    VERCEL <--> TAB["Tablets • Phones • Laptops<br/>(Zero Cables / Zero Local Files)"]
+
+    style ESP fill:#7f1d1d,stroke:#ef4444,color:#ffffff
+    style PI fill:#1e3a8a,stroke:#60a5fa,color:#ffffff
+    style MAC fill:#14532d,stroke:#22c55e,color:#ffffff
+    style ATLAS fill:#065f46,stroke:#34d399,color:#ffffff
+    style RENDER fill:#0f766e,stroke:#2dd4bf,color:#ffffff
+    style VERCEL fill:#111827,stroke:#9ca3af,color:#ffffff
+    style TAB fill:#312e81,stroke:#818cf8,color:#ffffff
+```
+
+### 🛡️ Online / Offline Telemetry Fallback Hierarchy
+
+```mermaid
+flowchart LR
+    A["ESP32-S3 Live Sensors<br/>(USB Serial / Fresh Atlas &lt;30s)"] -->|Online| B["Live Telemetry<br/>Redis + MongoDB Atlas"]
+    A -.->|Offline / Unplugged| C{"Redis / Memory Cache<br/>(5s Cloud TTL)"}
+    C -->|Cache Hit| D["Serve Latest Snapshot"]
+    C -.->|Cache Miss| E{"MongoDB Atlas IOTrex<br/>(All 4 Sensor Collections)"}
+    E -->|Docs Found| F["Serve Complete Historical Snapshot<br/>(Temp, Hum, Lux, Gas, Rain, pH, TDS, Soil)"]
     E -.->|Empty DB| G["Display Strict NULL<br/>(Zero Fake/Hardcoded Data)"]
 
     style A fill:#14532d,stroke:#22c55e,color:#ffffff
@@ -172,46 +165,48 @@ pie showData
 | 10 | **Grow Light Relay** | Active-LOW Output | `GPIO 1` | `0=ON, 1=OFF` | Supplemental LED canopy bar |
 
 > [!TIP]
-> **5V Relay Coil Note**: Ensure the relay module's `VCC` is connected to **`5V / VIN`** (not `3.3V`) and the **`JD-VCC` jumper** is seated so the optocoupler LED and mechanical coil switch cleanly on every command.
+> **5V Relay Coil Note**: Connect the relay module's `VCC` to **`5V / VIN`** (not `3.3V`) with the **`JD-VCC` jumper** seated so the optocoupler LED and coil switch reliably. Configure Wi-Fi credentials via ESP-IDF `menuconfig` (`CONFIG_WIFI_SSID` / `CONFIG_WIFI_PASSWORD`) or a local gitignored `secrets.h`.
 
 ---
 
 ## 🖥️ 4 Intelligent Monitoring Dashboards
 
-All dashboards live inside [`FINAL-SIH-WEB`](FINAL-SIH-WEB/) (`http://localhost:5173`) and update Chart.js graphs **in-place every 1 second** (`chart.update('none')`) without flicker:
+All dashboards live inside [`FINAL-SIH-WEB`](FINAL-SIH-WEB/) (Production: `https://iotrex-web.vercel.app`, Local: `http://localhost:5173`) and update Chart.js graphs **in-place** without flicker:
 
 | Dashboard | Route | Live Metrics & Charts | Special Capabilities |
 | :--- | :--- | :--- | :--- |
-| **🌬️ Air & Pollution** | `/dashboard/air` | Air Temp, Humidity, MQ-2 Gas/Smoke, Heat Index, Rain Status, Drought & ET₀ Loss, Lux, Grow Light Relay | Section-by-section Voice (Overview, Events, Air Intelligence), Auto/Manual Grow Light toggle |
-| **💧 Water Quality** | `/dashboard/water` | Water pH (`0–14` axis), TDS (`ppm`), Turbidity, Irrigation Safety Score | Dedicated Water Quality Intelligence & Voice; clean view without Water Temp or Pump Activity clutter |
-| **🌿 Plant Health & Growth** | `/dashboard/plant` | Soil Moisture (`%`), Crop Health AI, Plant Health Score, Disease Risk, Live Canopy + Manual Upload | **6-Card N-P-K & Micronutrient Matrix** (`N`, `P`, `K`, `Zn`, `Fe`, `Mg`) with low-cost Indian organic remedies (*Jeevamrut, Wood Ash, Bone Meal, Epsom Salt*) + audio button on **every card face** |
-| **🐛 Pest AI Monitoring** | `/dashboard/pest` | YOLO11 Live & Manual Specimen Upload with Annotated Bounding Boxes, Pest Risk Index | Real-time YOLO11 (`102 classes`) bounding-box overlay; **strict `NULL`** on AI cards when no active AI output exists; charts & recommendations persist from MongoDB/Redis |
-| **🔔 Notifications & Alerts** | `/notifications` | `ALL`, `UNREAD`, `CRITICAL` filters, Mark Read / Mark All Read | **Alerts Audio** page summary button + individual **Listen / सुनें** voice button on every alert card |
+| **🌬️ Air & Pollution** | `/dashboard/air` | Environment Status (`0–100`), Air Temp, Humidity, MQ-2 Gas/Smoke, Heat Index, Rain Status, Drought & ET₀ Loss, Lux, Grow Light Relay | Online/offline MongoDB Atlas calculation across all 5 environmental factors, Section-by-section Neural Voice, Auto/Manual Grow Light control |
+| **💧 Water Quality** | `/dashboard/water` | Water pH (`0–14`), TDS (`ppm`), Turbidity, Irrigation Safety Score | Dedicated Water Quality Intelligence & Neural Voice |
+| **🌿 Plant Health & Growth** | `/dashboard/plant` | Soil Moisture (`%`), Crop Type (***Capsicum annuum*** / Green Chilli), Health Score, Disease Risk, Live Canopy + Plant CV Diagnostics + Manual Upload | Unified 3-panel layout (`PlantLiveDiagnostics.jsx`), **6-Card N-P-K & Micronutrient Matrix** (`N`, `P`, `K`, `Zn`, `Fe`, `Mg`) with Indian organic remedies + per-card voice |
+| **🐛 Pest AI Monitoring** | `/dashboard/pest` | Live Pest Camera + Dedicated YOLO11 Diagnostics + Manual Specimen Upload with Annotated Bounding Boxes | `PestLiveDiagnostics.jsx` running 102-class IP102 YOLO11 (`best.pt`), Auto / Manual / Stop scan modes, strict `NULL` when no pest detected |
+| **🔔 Notifications & Alerts** | `/notifications` | `ALL`, `UNREAD`, `CRITICAL` filters, Mark Read / Mark All Read | Alerts summary voice + individual **Listen / सुनें** button on every card |
+
+---
+
+## 🧠 Dual-Engine Computer Vision Server (`inference_server.py`)
+
+The FastAPI + Uvicorn microservice (`FINAL-SIH-WEB/inference_server.py`, port `8001`) cleanly separates **Pest Detection** from **Plant Canopy Health**:
+
+- **Pest AI (`ai_type="pest"`)**: Runs Ultralytics **YOLO11 (`best.pt`)**, trained on the **IP102 dataset (102 insect pest classes)**, returning pixel-accurate annotated frames, confidence scores, severity levels, and IPM recommendations.
+- **Plant Canopy CV (`ai_type="disease"`)**: Runs a dedicated OpenCV HSV chlorophyll/chlorosis/necrosis analyzer (`analyze_plant_canopy_cv`, ~10–25 ms/frame) that detects green canopy foliage, chlorosis patches, and necrotic lesions with a strict foliage-presence gate (returns `NULL` when no plant is in frame).
+- **Protected Access**: Supports `X-AI-Key` (`AI_SERVER_KEY`) and restricted CORS origins when exposed over Cloudflare Tunnel for Render.
+
+---
+
+## 🔒 Security Architecture
+
+- **Password & Token Security**: Passwords are hashed with `crypto.scryptSync` + 16-byte random salt (`scrypt:<salt>:<hash>`) and verified via `crypto.timingSafeEqual`. Legacy plaintext passwords transparently upgrade on valid login. JWTs and `X-API-Key` checks use `crypto.timingSafeEqual` with no public hardcoded fallback secrets.
+- **Authentication & RBAC**: Removed `'users'` from generic table access (`syncEngine.js`); removed client-side login bypasses and client-side role elevation (`AuthContext.jsx`, `Login.jsx`); enforced `authenticateRequest()` on `/api/data/*` writes, `/api/hardware/control`, `/api/esp32/*`, `/api/camera/stream-url`, and `/api/ai/server-url`, plus rate limiting on `/api/auth/login` and `/api/auth/register`.
+- **SSRF, DoS & Header Hardening**: Removed untrusted `?ip=` / `?streamUrl=` proxy query overrides, added `isSafeOutboundUrl()` blocking cloud metadata targets (`169.254.169.254`, `metadata.google.internal`), added bounded `readRequestBody()` payload limits (`413`), locked CORS to `https://iotrex-web.vercel.app` (+ localhost), and configured HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` in `vercel.json` and `apiBridge.js`.
+- **Secret Hygiene**: `.env`, `secrets.h`, `cloud_tunnels.json`, `dual_tunnels.json`, and `*.xlsx` exports are gitignored, and firmware Wi-Fi passwords were removed from `code-esp/main/main.c`.
 
 ---
 
 ## 🗣️ Bilingual (`EN ↔ हिंदी`) & Neural Voice Engine
 
-IOTREX is built from the ground up for Indian farmers and agronomists:
-
-1. **Zero-Miss Full DOM Translation (`LanguageContext.jsx` + `hindiTranslator.js`)**
-   - Uses a `TreeWalker` + `MutationObserver` with `WeakMap` original-text caching to translate **100% of visible UI text and numbers (`0–9 → ०–९`)** instantaneously and restore English cleanly on toggle.
-2. **Live Canvas Chart.js Translation (`registerHindiChartPlugin`)**
-   - A global Chart.js plugin (`enviroxHindiCharts`) automatically translates chart titles, dataset legends, axis labels, and tick numerals directly inside `<canvas>` elements whenever the user toggles **हिंदी**.
-3. **Section-by-Section & Per-Card Neural Voice (`speechService.js` + `AudioVoiceButton.jsx`)**
-   - Automatically selects the highest-quality Neural/Enhanced voice available on the OS/browser:
-     - **Hindi (`hi-IN`)**: `Google हिन्दी`, `Swara`, `Kiyara`, `Lekha (Enhanced)`
-     - **English (`en-IN` / `en-US`)**: `Neerja`, `Isha / Rishi / Veena (Enhanced)`, `Google UK/US English`, `Samantha (Enhanced)`
-   - Per-button `activeSpeakerId` state ensures clicking a new section or nutrient card cleanly stops the previous audio and speaks **only that specific section or card**.
-
----
-
-## 🧠 YOLO11 Computer Vision Server
-
-The local AI microservice (`FINAL-SIH-WEB/inference_server.py`) runs on **FastAPI + Uvicorn (`http://127.0.0.1:8001`)** using Ultralytics **YOLO11 (`best.pt`, 102 pest & crop classes)**:
-
-- **Real Bounding-Box Inference**: Uploading a photo in `/dashboard/pest` or `/dashboard/plant` sends the image to `/api/ai/predict/pest` or `/api/ai/predict/plant`, returns annotated bounding boxes, confidence scores, and immediately updates the dashboard charts.
-- **Strict `NULL` Integrity**: When no active AI detection has occurred, AI overview cards strictly display **`NULL`** (never stale or hardcoded mock detections), while historical charts and recommendations continue loading seamlessly from Redis/MongoDB.
+1. **Zero-Miss Full DOM Translation (`LanguageContext.jsx` + `hindiTranslator.js`)**: `TreeWalker` + `MutationObserver` with `WeakMap` caching translates 100% of UI text and numerals (`0–9 → ०–९`) instantaneously.
+2. **Live Canvas Chart.js Translation (`registerHindiChartPlugin`)**: Translates chart titles, legends, axis labels, and tick numerals directly inside `<canvas>` elements.
+3. **Section-by-Section & Per-Card Neural Voice (`speechService.js` + `AudioVoiceButton.jsx`)**: Automatically ranks and selects OS/browser Neural voices (`hi-IN` & `en-IN`/`en-US`) with per-section `activeSpeakerId` control.
 
 ---
 
@@ -219,110 +214,101 @@ The local AI microservice (`FINAL-SIH-WEB/inference_server.py`) runs on **FastAP
 
 ```text
 IOT/
-├── README.md                          # Comprehensive documentation (this file)
-├── start_all.sh                       # 1-command launcher (Web :5173 + Test UI :5174 + Serial CLI)
-├── run_serial_terminal.sh             # Interactive ESP32-S3 Serial Terminal launcher
-├── PLANT_TEST.png                     # Sample plant leaf specimen for YOLO11 testing
-├── docs/
-│   └── images/                        # Custom crisp SVG banners, pinout, architecture & charts
-├── code-esp/                          # Consolidated ESP-IDF firmware for ESP32-S3
+├── README.md                                  # Complete project documentation
+├── .gitignore                                 # Ignores .env, *.xlsx, tunnels, secrets.h, builds
+├── start_all.sh                               # Local launcher (Web :5173 + Test UI :5174 + Serial CLI)
+├── run_serial_terminal.sh                     # Interactive ESP32-S3 Serial Terminal launcher
+├── docs/images/                               # Custom SVG hero banner, architecture, pinout & charts
+├── code-esp/                                  # Consolidated ESP-IDF firmware for ESP32-S3
 │   ├── CMakeLists.txt
 │   ├── sdkconfig.defaults
-│   ├── main/
-│   │   ├── main.c                     # Single-file FreeRTOS firmware (8 sensors + 2 relays + Wi-Fi)
-│   │   └── CMakeLists.txt
-│   └── docs/                          # Hardware wiring, Wi-Fi setup, API & test reports
-├── FINAL-SIH-WEB/                     # Main Full-Stack Web Platform (React 19 + Vite 8 + Node API)
-│   ├── inference_server.py            # FastAPI YOLO11 AI Server (:8001)
-│   ├── best.pt                        # Trained YOLO11 weights (102 classes)
+│   ├── main/main.c                            # FreeRTOS firmware (8 sensors + 2 relays + Wi-Fi)
+│   └── docs/                                  # Wiring, Wi-Fi, API & test reports
+├── FINAL-SIH-WEB/                             # Main Full-Stack Web Platform (React 19 + Vite 8 + Node API)
+│   ├── vercel.json                            # Vercel security headers + Render /api/* rewrites
+│   ├── inference_server.py                    # FastAPI YOLO11 (102 pest classes) + OpenCV Plant CV (:8001)
+│   ├── best.pt                                # Trained YOLO11 weights (IP102)
+│   ├── scripts/
+│   │   └── start_mac_cloud_bridge.js          # Option A Dual HTTPS Cloudflare Tunnel (Pi Cam + YOLO11 -> Render)
 │   ├── server/
-│   │   ├── apiBridge.js               # Embedded REST API & CORS middleware
-│   │   ├── esp32SerialService.js      # Dual USB/Wi-Fi telemetry + immediate Redis/MongoDB sync
-│   │   ├── telemetryPipeline.js       # Offline-first Redis → MongoDB → NULL pipeline
-│   │   └── actuatorService.js         # Zero-reset Pump & Grow Light dispatch
+│   │   ├── standaloneServer.js                # Render/Cloud standalone Node HTTP server (0.0.0.0:$PORT)
+│   │   ├── apiBridge.js                       # Hardened REST API, HTTPS camera proxy, CLOUD_MODE & RBAC
+│   │   ├── esp32SerialService.js              # Dual USB/Wi-Fi telemetry + Redis/MongoDB Atlas sync
+│   │   ├── telemetryPipeline.js               # Online/Offline Atlas -> Redis -> MongoDB pipeline
+│   │   ├── syncEngine.js                      # MongoDB + Redis cache engine & table allowlist
+│   │   └── actuatorService.js                 # Zero-reset Pump & Grow Light dispatch
 │   └── src/
-│       ├── context/LanguageContext.jsx # Full EN ↔ हिंदी DOM & Chart translator
-│       ├── utils/hindiTranslator.js   # Phrase dictionary, Devanagari digits & Chart.js plugin
-│       ├── utils/speechService.js     # Ranked Neural/Enhanced TTS engine
-│       ├── components/AudioVoiceButton.jsx
-│       ├── pages/Notifications.jsx    # Notifications & Alerts with Summary + Per-Card Voice
-│       └── dashboard/                 # Air, Water, Plant (N-P-K Matrix), Pest dashboards
-├── smart-farming-test-dashboard/      # Hardware Diagnostics & Raw Sensor UI (:5174)
-│   └── src/App.jsx                    # Auto-polls /api/hardware/live (1000ms) + Relay controls
+│       ├── responsive.css                     # Global responsive rules (Phones, Tablets, Laptops, Desktops)
+│       ├── context/                           # AuthContext, AiScanContext, LanguageContext, CameraContext
+│       ├── components/                        # Nav (mobile drawer), Header, Footer, PlantLiveDiagnostics,
+│       │                                      # PestLiveDiagnostics, AiPanelsUnified.css, AudioVoiceButton
+│       ├── pages/                             # Home, About, Monitoring, Contact, Login, Register, Profile, Notifications
+│       └── dashboard/                         # Air, Water, Plant (N-P-K Matrix), Pest dashboards
+├── smart-farming-test-dashboard/              # Hardware Diagnostics & Raw Sensor UI (:5174)
 └── tools/
-    └── terminal_serial.py             # Simplified Serial Monitor + 50ms zero-reset cmd queue
+    └── terminal_serial.py                     # Serial Monitor + 50ms zero-reset command queue
 ```
 
 ---
 
 ## 🌐 REST API Reference
 
-| Endpoint | Method | Port | Description |
+| Endpoint | Method | Auth | Description |
 | :--- | :---: | :---: | :--- |
-| `/api/hardware/live` | `GET` | `5173` | Live 8-sensor ESP32-S3 telemetry + relay states (Redis-backed, `<5ms`) |
-| `/api/hardware/control` | `POST` | `5173` | Zero-reset Pump / Grow Light control (`{ "pump": "ON" \| "OFF", "light": "ON" \| "OFF" }`) |
-| `/api/controls` | `POST` | `5173` | Main platform actuator dispatch (rate-limited at `120 req / 10s`) |
-| `/api/telemetry` | `GET` | `5173` | Historical & live time-series data for all 4 dashboards (Redis → MongoDB → `NULL`) |
-| `/api/alerts` | `GET` | `5173` | Fetch system alerts & threshold notifications |
-| `/api/alerts/read-all` | `POST` | `5173` | Mark all alerts as read |
-| `/api/ai/predict/pest` | `POST` | `5173 → 8001` | Proxies image upload to YOLO11 FastAPI for 102-class pest detection + bounding boxes |
-| `/api/ai/predict/plant` | `POST` | `5173 → 8001` | Proxies leaf image upload for crop health & disease classification |
-
-### Interactive Serial Terminal Commands (`./run_serial_terminal.sh`)
-
-| Command | Action |
-| :--- | :--- |
-| `PUMP ON` / `PUMP OFF` | Toggle Irrigation Pump Relay (`GPIO 17`, Active LOW) |
-| `LIGHT ON` / `LIGHT OFF` | Toggle Grow Light Relay (`GPIO 1`, Active LOW) |
-| `STATUS` | Print aligned live snapshot of all 8 sensors, relays, and Wi-Fi IP |
-| `SCAN` | Non-disconnecting 2.4 GHz Wi-Fi network scan (channels 1–13) |
-| `WIFI <SSID> <PASS>` | Save new Wi-Fi credentials to NVS and reconnect with exponential backoff |
-| `HELP` | Show simplified CLI help reference |
+| `/api/health` | `GET` | Public | MongoDB Atlas & Redis cache health status |
+| `/api/auth/register` | `POST` | Rate-limited | Register user with `scrypt` salted password hash, returns JWT |
+| `/api/auth/login` | `POST` | Rate-limited | Verify `scrypt` password, returns 7-day HS256 JWT |
+| `/api/overview` | `GET` | Public | Latest air, water, plant, pest, and unresolved alerts |
+| `/api/environment/status` | `GET` | Public | 5-factor Environment Status score (`0–100`) & rating |
+| `/api/hardware/live` | `GET` | Public | Live 8-sensor ESP32-S3 telemetry + relay states |
+| `/api/hardware/control` | `POST` | JWT / API Key | Zero-reset Pump / Grow Light control |
+| `/api/data/:table` | `GET` / `POST` | `POST`: JWT / API Key | Query/insert allowlisted telemetry tables (`users` excluded) |
+| `/api/camera/status` | `GET` | Public | Camera connectivity & configured stream status |
+| `/api/camera/stream` | `GET` | Public | HTTP/HTTPS MJPEG stream proxy + live frame sniffer |
+| `/api/camera/capture` | `GET` | Public | Instant cached (`<1ms`) or live JPEG snapshot |
+| `/api/camera/stream-url` | `POST` | JWT / API Key | Update camera stream URL (SSRF-validated) |
+| `/api/ai/server-url` | `GET` / `POST` | `POST`: JWT / API Key | View or update YOLO11 AI server target URL |
+| `/api/ai/live-frame-diagnose` | `GET` | Public | Live camera frame diagnosis (`?mode=plant` or `?mode=pest`) |
+| `/api/ai/predict/pest` | `POST` | Public | Manual photo upload → YOLO11 102-class pest detection |
+| `/api/ai/predict/disease` | `POST` | Public | Manual leaf photo upload → OpenCV Plant Canopy CV |
 
 ---
 
 ## 🚀 Quick Start Guide
 
-### 1. Prerequisites
-- **Node.js** `v18+` & **npm**
-- **Python** `3.11+` (for YOLO11 AI & Serial Terminal)
-- **MongoDB** (`127.0.0.1:27017`) & **Redis** (`127.0.0.1:6379`) running locally
-- **ESP-IDF v5.x** *(only required when reflashing `code-esp/main/main.c`)*
-
-### 2. Install Dependencies & Configure Environment
+### 1. Local Development (Mac / Linux)
 ```bash
-# 1. Start MongoDB & Redis (macOS Homebrew example)
-brew services start mongodb-community
-brew services start redis
-
-# 2. Install Main Platform dependencies & create .env
+# 1. Install Main Platform dependencies & configure .env
 cd FINAL-SIH-WEB
 cp .env.example .env
 npm install
 
-# 3. Set up YOLO11 Python virtual environment
+# 2. Set up Python AI environment
 python3 -m venv .venv-ai
 .venv-ai/bin/pip install ultralytics torch fastapi uvicorn opencv-python-headless pillow python-multipart
 
-# 4. Install Hardware Test Dashboard dependencies
-cd ../smart-farming-test-dashboard
-npm install
-```
+# 3. Start YOLO11 AI Server (:8001)
+npm run ai
 
-### 3. Launch the Complete Ecosystem
-```bash
-# Terminal 1: Start YOLO11 AI Inference Server (:8001)
-cd FINAL-SIH-WEB && npm run ai
-
-# Terminal 2: Launch Main Platform (:5173) + Hardware Test UI (:5174) + Serial Terminal
+# 4. In a second terminal, launch Main Platform (:5173) + Test UI (:5174) + Serial Terminal
 cd .. && ./start_all.sh
 ```
 
-| Service | Local URL | Purpose |
-| :--- | :--- | :--- |
-| **Main Smart Farming Platform** | `http://localhost:5173` | Full 4-dashboard web app, EN/HI translation, Neural Voice, Reports |
-| **Hardware Diagnostics UI** | `http://localhost:5174` | Raw sensor verification, voltage readouts & 1-click relay testing |
-| **YOLO11 AI Inference API** | `http://127.0.0.1:8001` | FastAPI + Ultralytics `best.pt` object detection service |
+### 2. Cloud Deployment (Vercel + Render + Mac Hardware Bridge)
+1. **Render (Backend Web Service)**:
+   - **Root Directory**: `FINAL-SIH-WEB` | **Build**: `npm install` | **Start**: `npm run server`
+   - **Environment Variables**: `CLOUD_MODE=true`, `MONGODB_URI=<Atlas URI>`, `MONGODB_DB_NAME=IOTrex`, `JWT_SECRET=<random>`, `ENVIROX_API_KEY=<random>`, *(optional)* `REDIS_URI=<Upstash URI>`, `AI_SERVER_KEY=<random>`.
+2. **Vercel (Frontend)**:
+   - **Root Directory**: `FINAL-SIH-WEB` | **Build**: `npm run build` | **Output**: `dist`
+   - `FINAL-SIH-WEB/vercel.json` automatically rewrites `/api/*` and `/data` to your Render backend and applies security headers.
+3. **Mac Hardware + Camera/AI Bridge** *(with ESP32 plugged into USB & Raspberry Pi on Wi-Fi)*:
+   ```bash
+   cd FINAL-SIH-WEB
+   npm run ai                                                   # Terminal 1: YOLO11 (:8001)
+   npm run dev                                                  # Terminal 2: ESP32 USB -> MongoDB Atlas
+   npm run bridge:cloud -- --render https://iotrex.onrender.com # Terminal 3: HTTPS tunnels for Pi Cam + AI
+   ```
+4. **Open on any Tab / Phone / Laptop**: https://iotrex-web.vercel.app
 
 ---
 
@@ -337,7 +323,7 @@ idf.py -p /dev/cu.usbmodem* flash
 
 ---
 
-## 🤝 Contributing & License
+## 🤝 License & Credits
 
 Built with dedication for **Smart Agriculture, Sustainable Water Conservation, and Accessible Farmer-First AI**.
 
