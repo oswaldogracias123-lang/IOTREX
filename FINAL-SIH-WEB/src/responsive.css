@@ -29,7 +29,8 @@ button,
 a,
 input,
 select,
-textarea {
+textarea,
+label {
     touch-action: manipulation;
 }
 
@@ -60,7 +61,7 @@ textarea {
 }
 
 /* ============================================================================
- * TABLET BREAKPOINT (<= 1024px)
+ * TABLET & SMALL LAPTOP BREAKPOINT (<= 1024px)
  * ============================================================================ */
 @media (max-width: 1024px) {
     /* Public pages hero & split sections */
@@ -98,16 +99,77 @@ textarea {
         width: 42% !important;
     }
 
-    /* Dashboards: 2-column metric grids on tablets */
+    /* Clean 2-column grid for ALL Temp / Humidity / Soil / Water stat cards */
     .air-pollution-page .temp,
     .air-pollution-page .hum,
     .water-quality-page .temp,
     .water-quality-page .hum,
+    .plant-health-page .temp,
     .plant-health-page .hum,
+    .pest-detection-page .temp,
     .pest-detection-page .hum {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 14px !important;
+        width: 100% !important;
+        margin-top: 16px !important;
+    }
+
+    /* CRITICAL FIX: override desktop width: 25% so every card fills 100% of its grid cell */
+    .air-pollution-page .temp > div,
+    .air-pollution-page .hum > div,
+    .water-quality-page .temp > div,
+    .water-quality-page .hum > div,
+    .plant-health-page .temp > div,
+    .plant-health-page .hum > div,
+    .pest-detection-page .temp > div,
+    .pest-detection-page .hum > div {
+        width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 16px !important;
+        border-radius: 10px !important;
+        box-sizing: border-box !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+    }
+
+    /* Clean 2-column grid for right-hand overview cards (override inline-block width: 48%) */
+    .air-pollution-page .right,
+    .water-quality-page .right,
+    .plant-health-page .right,
+    .pest-detection-page .right {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 14px !important;
+        align-content: start !important;
+    }
+
+    .air-pollution-page .right > div,
+    .water-quality-page .right > div,
+    .plant-health-page .right > div,
+    .pest-detection-page .right > div {
+        width: 100% !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        margin: 0 !important;
+        padding: 16px !important;
+        border-radius: 10px !important;
+        box-sizing: border-box !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .air-pollution-page .left > div,
+    .water-quality-page .left > div,
+    .plant-health-page .left > div,
+    .pest-detection-page .left > div {
+        width: 100% !important;
+        border-radius: 10px !important;
+        box-sizing: border-box !important;
     }
 
     .air-pollution-page .graph,
@@ -120,7 +182,7 @@ textarea {
 }
 
 /* ============================================================================
- * SMALL TABLET & LARGE PHONE BREAKPOINT (<= 768px)
+ * TABLET PORTRAIT & PHONE BREAKPOINT (<= 768px)
  * ============================================================================ */
 @media (max-width: 768px) {
     /* Sub-nav scrolls smoothly left/right on phones */
@@ -187,17 +249,36 @@ textarea {
         padding: 24px 18px !important;
     }
 
-    /* Dashboard containers & cards */
+    /* Dashboard outer wrappers */
+    .air-pollution-page .dashboard1,
+    .water-quality-page .dashboard1,
+    .plant-health-page .dashboard1,
+    .pest-detection-page .dashboard1,
+    .air-pollution-page .dashboard2,
+    .water-quality-page .dashboard2,
+    .plant-health-page .dashboard2,
+    .pest-detection-page .dashboard2,
+    .air-pollution-page .graphs,
+    .water-quality-page .graphs,
+    .plant-health-page .graphs,
+    .pest-detection-page .graphs {
+        padding: 12px !important;
+    }
+
     .air-pollution-page .overview,
     .water-quality-page .overview,
     .plant-health-page .overview,
     .pest-detection-page .overview,
-    .air-pollution-page .head,
-    .water-quality-page .head,
-    .plant-health-page .head,
-    .pest-detection-page .head {
-        padding-left: 14px !important;
-        padding-right: 14px !important;
+    .air-pollution-page .controls,
+    .water-quality-page .controls,
+    .plant-health-page .controls,
+    .pest-detection-page .controls,
+    .air-pollution-page .glayout,
+    .water-quality-page .glayout,
+    .plant-health-page .glayout,
+    .pest-detection-page .glayout {
+        padding: 14px !important;
+        border-radius: 12px !important;
     }
 
     .air-pollution-page .main,
@@ -219,6 +300,41 @@ textarea {
         width: 100% !important;
     }
 
+    /* Metric card typography scaled cleanly for phones & tabs */
+    .air-pollution-page .temp h2,
+    .air-pollution-page .hum h2,
+    .water-quality-page .temp h2,
+    .water-quality-page .hum h2,
+    .plant-health-page .hum h2,
+    .pest-detection-page .hum h2,
+    .air-pollution-page .right h2,
+    .water-quality-page .right h2,
+    .plant-health-page .right h2,
+    .pest-detection-page .right h2 {
+        font-size: 12px !important;
+        line-height: 1.35 !important;
+        letter-spacing: 0.4px !important;
+        margin-bottom: 6px !important;
+    }
+
+    .air-pollution-page .unit,
+    .water-quality-page .unit,
+    .plant-health-page .unit,
+    .pest-detection-page .unit {
+        font-size: clamp(20px, 5.5vw, 28px) !important;
+        margin-top: 6px !important;
+        line-height: 1.2 !important;
+        word-break: break-word !important;
+    }
+
+    .air-pollution-page .status .unit,
+    .water-quality-page .status .unit,
+    .plant-health-page .status .unit,
+    .pest-detection-page .status .unit {
+        font-size: clamp(26px, 7vw, 34px) !important;
+    }
+
+    /* Graphs & insights stack cleanly */
     .air-pollution-page .gly1,
     .air-pollution-page .gly2,
     .water-quality-page .gly1,
@@ -236,15 +352,47 @@ textarea {
         gap: 14px !important;
     }
 
+    .air-pollution-page .c1,
+    .air-pollution-page .c2,
+    .air-pollution-page .c3,
+    .air-pollution-page .c4,
+    .air-pollution-page .c5,
+    .air-pollution-page .c6,
+    .air-pollution-page .c7,
+    .water-quality-page .c1,
+    .water-quality-page .c2,
+    .water-quality-page .c3,
+    .water-quality-page .c4,
+    .water-quality-page .c5,
+    .water-quality-page .c6,
+    .water-quality-page .c7,
+    .plant-health-page .c1,
+    .plant-health-page .c2,
+    .plant-health-page .c3,
+    .plant-health-page .c4,
+    .pest-detection-page .c1,
+    .pest-detection-page .c2,
+    .pest-detection-page .c3,
+    .pest-detection-page .c4 {
+        width: 100% !important;
+        min-height: 240px !important;
+        height: 260px !important;
+        border-radius: 10px !important;
+    }
+
+    /* Controls panel */
     .air-pollution-page .panel,
     .water-quality-page .panel,
     .plant-health-page .panel,
     .pest-detection-page .panel {
         flex-direction: column !important;
         gap: 12px !important;
-        padding: 14px !important;
     }
 
+    .air-pollution-page .exn,
+    .water-quality-page .exn,
+    .plant-health-page .exn,
+    .pest-detection-page .exn,
     .air-pollution-page .modes,
     .water-quality-page .modes,
     .plant-health-page .modes,
@@ -254,14 +402,23 @@ textarea {
     .plant-health-page .filters,
     .pest-detection-page .filters {
         width: 100% !important;
+        border-radius: 10px !important;
+    }
+
+    .m1 {
         flex-wrap: wrap !important;
         gap: 8px !important;
     }
 
-    .air-pollution-page .modes button,
-    .water-quality-page .modes button,
-    .plant-health-page .modes button,
-    .pest-detection-page .modes button,
+    .m1 label {
+        min-height: 40px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 1 1 auto !important;
+        border-radius: 6px !important;
+    }
+
     .air-pollution-page .filters button,
     .water-quality-page .filters button,
     .plant-health-page .filters button,
@@ -269,12 +426,7 @@ textarea {
     .dlayout button {
         min-height: 42px;
         flex: 1 1 auto;
-    }
-
-    /* Charts stay inside viewport */
-    canvas {
-        max-width: 100% !important;
-        height: auto !important;
+        border-radius: 6px;
     }
 
     /* Modals fit phone screens */
@@ -297,13 +449,37 @@ textarea {
  * COMPACT PHONE BREAKPOINT (<= 480px)
  * ============================================================================ */
 @media (max-width: 480px) {
+    /* Clean 2x2 grid for Current/Avg/Min/Max boxes on phones (compact & scannable) */
     .air-pollution-page .temp,
     .air-pollution-page .hum,
     .water-quality-page .temp,
     .water-quality-page .hum,
+    .plant-health-page .temp,
     .plant-health-page .hum,
+    .pest-detection-page .temp,
     .pest-detection-page .hum {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .air-pollution-page .temp > div,
+    .air-pollution-page .hum > div,
+    .water-quality-page .temp > div,
+    .water-quality-page .hum > div,
+    .plant-health-page .temp > div,
+    .plant-health-page .hum > div,
+    .pest-detection-page .temp > div,
+    .pest-detection-page .hum > div {
+        padding: 12px !important;
+    }
+
+    /* Stack overview right-hand cards to 1 column on very narrow phones */
+    .air-pollution-page .right,
+    .water-quality-page .right,
+    .plant-health-page .right,
+    .pest-detection-page .right {
         grid-template-columns: 1fr !important;
+        gap: 10px !important;
     }
 
     .air-pollution-page .head h1,
@@ -311,14 +487,6 @@ textarea {
     .plant-health-page .head h1,
     .pest-detection-page .head h1 {
         font-size: 20px !important;
-    }
-
-    .air-pollution-page .unit,
-    .water-quality-page .unit,
-    .plant-health-page .unit,
-    .pest-detection-page .unit {
-        font-size: clamp(20px, 6vw, 28px) !important;
-        word-break: break-word;
     }
 
     .hero,
