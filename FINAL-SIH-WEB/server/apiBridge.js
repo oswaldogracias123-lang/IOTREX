@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import http from 'http';
+import https from 'https';
 import { queryTable, insertAndSync, getSystemHealth } from './syncEngine.js';
 import { getCollection } from './mongoDb.js';
 import {
@@ -103,16 +104,40 @@ function checkRateLimit(ip, endpointKey, maxRequests, windowMs) {
 let latestStreamFrameBuffer = null;
 let latestStreamFrameTime = 0;
 
+// Dynamic AI Inference Server URL (supports env AI_SERVER_URL or runtime tunnel registration)
+let runtimeAiServerUrl = (process.env.AI_SERVER_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '');
+
+function getAiServerBaseUrl() {
+    return runtimeAiServerUrl;
+}
+
+function getHttpClientForUrl(parsedUrl) {
+    const isHttps = parsedUrl.protocol === 'https:';
+    return {
+        client: isHttps ? https : http,
+        defaultPort: isHttps ? 443 : 80
+    };
+}
+
 // Raspberry Pi USB Camera state (latest frame + rolling buffer of last 5 frames)
 let latestPiFrame = null;
 let piFrameHistory = [];
 
 
 export function createApiMiddleware() {
-    startContinuousMetaDaemon();
-    startTelegramPollingDaemon();
-    startMdnsResponder('iotrex.local', 5173);
-    startContinuousHardwareLinkDaemon();
+    const isCloudMode = process.env.CLOUD_MODE === 'true' || Boolean(process.env.RENDER);
+    if (!isCloudMode) {
+        startContinuousMetaDaemon();
+        startTelegramPollingDaemon();
+        startMdnsResponder('iotrex.local', 5173);
+        startContinuousHardwareLinkDaemon();
+    } else {
+        console.log('☁️  [CLOUD_MODE Active] Skipped local USB Serial, mDNS, and duplicate bot daemons.');
+        if (process.env.ENABLE_CLOUD_BOTS === 'true') {
+            startContinuousMetaDaemon();
+            startTelegramPollingDaemon();
+        }
+    }
 
     return async (req, res, next) => {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -123,7 +148,7 @@ export function createApiMiddleware() {
         }
 
         const reqOrigin = req.headers.origin;
-        const isAllowedOrigin = !reqOrigin || ALLOWED_ORIGINS.includes(reqOrigin) || process.env.NODE_ENV !== 'production';
+        const isAllowedOrigin = !reqOrigin || ALLOWED_ORIGINS.includes(reqOrigin) || reqOrigin.endsWith('.vercel.app') || process.env.NODE_ENV !== 'production';
         const corsOrigin = isAllowedOrigin && reqOrigin ? reqOrigin : (ALLOWED_ORIGINS[0] || 'http://localhost:5173');
 
         const sendJson = (status, payload) => {
@@ -1369,16 +1394,16 @@ export function createApiMiddleware() {
                 const { getESP32Status, markCameraOnline } = await import('./esp32SerialService.js');
                 let st = getESP32Status();
 
-                // If not marked connected, probe physical camera quickly (max 800ms)
+                // If not marked connected, probe physical/tunneled camera quickly (max 1200ms)
                 if (!st.connected && st.cameraIp) {
                     try {
                         const targetStream = st.streamUrl || 'http://ossie.local:8080/?action=stream';
                         const parsedUrl = new URL(targetStream.startsWith('http') ? targetStream : `http://${targetStream}`);
-                        const httpModule = await import('http');
+                        const { client: httpClient, defaultPort } = getHttpClientForUrl(parsedUrl);
                         const isReachable = await new Promise((resolve) => {
-                            const probe = httpModule.default.request({
+                            const probe = httpClient.request({
                                 hostname: parsedUrl.hostname || 'ossie.local',
-                                port: parsedUrl.port || 8080,
+                                port: parsedUrl.port || defaultPort,
                                 path: parsedUrl.pathname + parsedUrl.search,
                                 method: 'GET',
                                 timeout: 1200
@@ -1506,10 +1531,10 @@ export function createApiMiddleware() {
 
                 try {
                     const parsed = new URL(targetUrl);
-                    const httpModule = await import('http');
-                    const proxyReq = httpModule.default.request({
+                    const { client: httpClient, defaultPort } = getHttpClientForUrl(parsed);
+                    const proxyReq = httpClient.request({
                         hostname: parsed.hostname,
-                        port: parsed.port || 80,
+                        port: parsed.port || defaultPort,
                         path: parsed.pathname + (parsed.search || ''),
                         method: 'GET'
                     }, (proxyRes) => {
@@ -1624,10 +1649,10 @@ export function createApiMiddleware() {
 
                 try {
                     const parsed = new URL(captureUrl);
-                    const httpModule = await import('http');
-                    const proxyReq = httpModule.default.request({
+                    const { client: httpClient, defaultPort } = getHttpClientForUrl(parsed);
+                    const proxyReq = httpClient.request({
                         hostname: parsed.hostname,
-                        port: parsed.port || 80,
+                        port: parsed.port || defaultPort,
                         path: parsed.pathname + (parsed.search || ''),
                         method: 'GET',
                         timeout: 6000
@@ -1678,6 +1703,30 @@ export function createApiMiddleware() {
 
 
 
+            if (pathname === '/api/ai/server-url' && req.method === 'GET') {
+                return sendJson(200, { status: 'success', aiServerUrl: getAiServerBaseUrl() });
+            }
+
+            if (pathname === '/api/ai/server-url' && req.method === 'POST') {
+                let body = '';
+                req.on('data', chunk => { body += chunk; });
+                req.on('end', () => {
+                    try {
+                        const { url: newUrl, aiServerUrl } = JSON.parse(body || '{}');
+                        const target = (newUrl || aiServerUrl || '').trim().replace(/\/+$/, '');
+                        if (!target || !/^https?:\/\//i.test(target)) {
+                            return sendJson(400, { status: 'error', message: 'Valid http(s) URL required' });
+                        }
+                        runtimeAiServerUrl = target;
+                        console.log(`🤖 [AI Server URL Updated] Now routing YOLO11 inference to: ${runtimeAiServerUrl}`);
+                        return sendJson(200, { status: 'success', aiServerUrl: runtimeAiServerUrl });
+                    } catch (e) {
+                        return sendJson(400, { status: 'error', message: e.message });
+                    }
+                });
+                return;
+            }
+
             if (pathname === '/api/ai/live-frame-diagnose' && req.method === 'GET') {
                 const mode = (url.searchParams.get('mode') || 'plant').toLowerCase() === 'pest' ? 'pest' : 'plant';
                 const cropName = url.searchParams.get('cropName') || null;
@@ -1716,7 +1765,7 @@ export function createApiMiddleware() {
                     }
 
                     const base64Frame = `data:image/jpeg;base64,${frameBuf.toString('base64')}`;
-                    const pyRes = await fetch('http://127.0.0.1:8001/predict/base64', {
+                    const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -1814,7 +1863,7 @@ export function createApiMiddleware() {
 
                         let pyResult = null;
                         try {
-                            const pyRes = await fetch('http://127.0.0.1:8001/predict/base64', {
+                            const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
@@ -1891,7 +1940,7 @@ export function createApiMiddleware() {
 
                         let pyResult = null;
                         try {
-                            const pyRes = await fetch('http://127.0.0.1:8001/predict/base64', {
+                            const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({

@@ -22,6 +22,7 @@
     "test:bot": "node scripts/test_interactive_bot.js",
     "tunnel": "node scripts/start_tunnel.js",
     "tunnel:cf": "npx -y cloudflared tunnel --url http://localhost:5173",
+    "bridge:cloud": "node scripts/start_mac_cloud_bridge.js",
     "server": "node server/standaloneServer.js",
     "mdns": "node -e \"import('./server/mdnsService.js').then(m => m.startMdnsResponder())\"",
     "esp32:connect": "python scripts/connect_esp32.py --monitor",

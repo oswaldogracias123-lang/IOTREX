@@ -1,0 +1,125 @@
+/**
+ * EnviroX Mac -> Cloud (Render/Vercel) Dual-Tunnel Bridge (Option A)
+ *
+ * Exposes two local Mac/LAN services over free HTTPS Cloudflare Tunnels:
+ *   1. Raspberry Pi Camera MJPG-Streamer (default: http://ossie.local:8080)
+ *   2. Local YOLO11 AI Inference Server  (default: http://127.0.0.1:8001)
+ *
+ * If RENDER_API_URL (or --render <url>) is provided, it automatically registers
+ * both live HTTPS URLs on your Render backend so the Vercel Tab updates instantly!
+ *
+ * Usage:
+ *   npm run bridge:cloud
+ *   npm run bridge:cloud -- --render https://your-app.onrender.com
+ */
+
+import { spawn } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const outputFile = path.resolve(__dirname, '../cloud_tunnels.json');
+
+const renderArgIdx = process.argv.indexOf('--render');
+const renderApiUrl = (
+    (renderArgIdx !== -1 ? process.argv[renderArgIdx + 1] : null) ||
+    process.env.RENDER_API_URL ||
+    ''
+).trim().replace(/\/+$/, '');
+
+const cameraLocalUrl = (process.env.CAMERA_LOCAL_URL || 'http://ossie.local:8080').trim().replace(/\/+$/, '');
+const aiLocalUrl = (process.env.AI_LOCAL_URL || 'http://127.0.0.1:8001').trim().replace(/\/+$/, '');
+
+const tunnels = {
+    camera: { name: 'Raspberry Pi Camera (MJPG-Streamer)', target: cameraLocalUrl, url: null, streamUrl: null },
+    ai: { name: 'YOLO11 AI Inference Server', target: aiLocalUrl, url: null }
+};
+
+async function registerOnRender(key, tunnelUrl) {
+    if (!renderApiUrl) return;
+    try {
+        if (key === 'camera') {
+            const streamUrl = `${tunnelUrl}/?action=stream`;
+            const res = await fetch(`${renderApiUrl}/api/camera/stream-url`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ streamUrl })
+            });
+            console.log(`☁️  [Render Sync] Camera stream registered (${res.status}): ${streamUrl}`);
+        } else if (key === 'ai') {
+            const res = await fetch(`${renderApiUrl}/api/ai/server-url`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: tunnelUrl })
+            });
+            console.log(`☁️  [Render Sync] YOLO11 AI server registered (${res.status}): ${tunnelUrl}`);
+        }
+    } catch (err) {
+        console.warn(`⚠️  [Render Sync Warning] Could not register ${key} on ${renderApiUrl}: ${err.message}`);
+    }
+}
+
+function startTunnel(key, cfg) {
+    console.log(`🚀 Starting Cloudflare Tunnel for ${cfg.name} -> ${cfg.target}`);
+    const proc = spawn('npx', ['-y', 'cloudflared', 'tunnel', '--url', cfg.target], {
+        stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+    const handleOutput = (data) => {
+        const text = data.toString();
+        const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
+        if (match && !tunnels[key].url) {
+            const url = match[0];
+            tunnels[key].url = url;
+            if (key === 'camera') {
+                tunnels[key].streamUrl = `${url}/?action=stream`;
+            }
+
+            console.log('\n==============================================================');
+            console.log(`✅ [${cfg.name}] LIVE HTTPS URL: ${url}`);
+            if (key === 'camera') {
+                console.log(`📹 Render Env -> ESP32_CAM_URL=${url}/?action=stream`);
+            } else {
+                console.log(`🤖 Render Env -> AI_SERVER_URL=${url}`);
+            }
+            console.log('==============================================================\n');
+
+            fs.writeFileSync(outputFile, JSON.stringify({
+                updatedAt: new Date().toISOString(),
+                renderApiUrl: renderApiUrl || null,
+                ...tunnels
+            }, null, 2));
+
+            registerOnRender(key, url);
+        }
+    };
+
+    proc.stdout.on('data', handleOutput);
+    proc.stderr.on('data', handleOutput);
+    proc.on('close', (code) => {
+        console.log(`Tunnel [${cfg.name}] exited with code ${code}`);
+    });
+
+    return proc;
+}
+
+console.log('==============================================================');
+console.log('🌐 EnviroX Mac -> Cloud Dual-Tunnel Bridge (Option A)');
+console.log(`📹 Local Camera Target : ${cameraLocalUrl}`);
+console.log(`🤖 Local AI Target     : ${aiLocalUrl}`);
+console.log(`☁️  Render Auto-Sync    : ${renderApiUrl || '(not set — pass --render https://your-app.onrender.com)'}`);
+console.log('==============================================================\n');
+
+const camProc = startTunnel('camera', tunnels.camera);
+const aiProc = startTunnel('ai', tunnels.ai);
+
+process.on('SIGINT', () => {
+    console.log('\nStopping cloud tunnels...');
+    camProc.kill();
+    aiProc.kill();
+    process.exit(0);
+});
