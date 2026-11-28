@@ -149,7 +149,7 @@ const AskIotrexVoice = () => {
         try {
             sensor = await fetchLatestSensorData();
             if (sensor) {
-                localStorage.setItem('iotrex_offline_last_sensor', JSON.stringify({ data: sensor, savedAt: Date.now() }));
+                localStorage.setItem('iotrex_offline_last_sensor', JSON.stringify({ data: sensor, savedAt: new Date().getTime() }));
             }
         } catch (_e) {
             try {

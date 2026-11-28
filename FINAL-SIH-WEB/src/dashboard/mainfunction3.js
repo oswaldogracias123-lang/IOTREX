@@ -550,9 +550,12 @@ export const triggerPlantInference = async (options = {}) => {
 
 export const triggerPumpActuator = async (action = 'ON') => {
     try {
+        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch('/api/controls', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({ actuator_type: 'water_pump', action })
         });
         return await res.json();

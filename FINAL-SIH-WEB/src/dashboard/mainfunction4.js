@@ -802,9 +802,12 @@ export const triggerPestInference = async (options = {}) => {
 
 export const triggerSprayActuator = async (action = 'ON') => {
     try {
+        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch('/api/controls', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({ actuator_type: 'spray_valve', action })
         });
         return await res.json();

@@ -183,7 +183,7 @@ const KisanHub = () => {
             return;
         }
         const created = {
-            id: 'crop_' + Date.now() + '_' + gCrop.id,
+            id: `crop_${new Date().getTime()}_${gCrop.id}`,
             name: gCrop.name,
             season: gCrop.season || 'Rabi',
             acres: 1.0,
@@ -203,7 +203,7 @@ const KisanHub = () => {
         const finalPrice = customVal > 0 ? customVal : inp.price;
         const label = language === 'hi' ? inp.hi : language === 'mr' ? inp.mr : inp.name;
         const item = {
-            id: Date.now() + Math.random(),
+            id: `${new Date().getTime()}_${inp.id}_${(activeCrop.expenses || []).length}`,
             date: new Date().toISOString().slice(0, 10),
             category: inp.category,
             note: label,

@@ -97,7 +97,9 @@ const AirPollutionDashboard = () => {
                     lux: (online || isPreviousData) && luxVal !== null ? Number(luxVal).toFixed(2) : null,
                     gasDetected: (online || isPreviousData) && gasVal !== null ? Boolean(gasVal) : null,
                     rainDetected: (online || isPreviousData) && rainVal !== null ? Boolean(rainVal) : null,
-                    growLightState: growLightActuator ? growLightActuator.current_state : (data.grow_lights || 'OFF'),
+                    growLightState: growLightActuator
+                        ? growLightActuator.current_state
+                        : (typeof data.grow_light === 'boolean' ? (data.grow_light ? 'ON' : 'OFF') : (data.grow_lights || 'OFF')),
                     growLightMode: growLightActuator ? (growLightActuator.control_mode === 'AUTOMATIC' ? 'AUTO' : growLightActuator.current_state) : 'AUTO'
                 });
             } else {
@@ -143,9 +145,12 @@ const AirPollutionDashboard = () => {
 
     const handleLightControl = async (targetAction) => {
         try {
+            const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
             const res = await fetch('/api/controls', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ actuator_type: 'grow_lights', action: targetAction })
             });
             if (res.ok) {
@@ -259,9 +264,9 @@ const AirPollutionDashboard = () => {
                     <div className="head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
                         <h1>{t('dashCommon.overview')}</h1>
                         <AudioVoiceButton
-                            text={`Air and Pollution Overview. Environment Status: ${envScore !== null ? `${envScore} out of 100, ${envStatus.rating}` : 'not available'}. Gas and Smoke: ${telemetry.gasDetected ? 'Gas Detected' : 'Normal'}. Grow Light: ${telemetry.growLights || 'OFF'}. Heat Index: ${heatIndex !== null ? `${heatIndex} degrees Celsius` : 'not available'}. Rain Sensor: ${telemetry.rainDetected ? 'Rain Detected' : 'No Rain'}. Drought and ET0 Loss: ${etData ? `${etData.et0} millimeters per day` : 'not available'}. Light Intensity: ${telemetry.lux !== null ? `${telemetry.lux} lux` : 'not available'}. Current Temperature: ${telemetry.temperature !== null ? `${telemetry.temperature} degrees Celsius` : 'not available'}, Average ${stats.avgTemp}, Minimum ${stats.minTemp}, Maximum ${stats.maxTemp}. Current Humidity: ${telemetry.humidity !== null ? `${telemetry.humidity} percent` : 'not available'}, Average ${stats.avgHum}, Minimum ${stats.minHum}, Maximum ${stats.maxHum}.`}
-                            hindiText={`वायु एवं प्रदूषण अवलोकन। पर्यावरण स्थिति: ${envScore !== null ? `100 में से ${envScore}, ${envStatus.rating}` : 'उपलब्ध नहीं'}। गैस और धुआँ: ${telemetry.gasDetected ? 'गैस का पता चला' : 'सामान्य'}। ग्रो लाइट: ${telemetry.growLights === 'ON' ? 'चालू' : 'बंद'}। हीट इंडेक्स: ${heatIndex !== null ? `${heatIndex} डिग्री सेल्सियस` : 'उपलब्ध नहीं'}। वर्षा सेंसर: ${telemetry.rainDetected ? 'वर्षा का पता चला' : 'कोई वर्षा नहीं'}। सूखा और वाष्पोत्सर्जन हानि: ${etData ? `${etData.et0} मिलीमीटर प्रति दिन` : 'उपलब्ध नहीं'}। प्रकाश तीव्रता: ${telemetry.lux !== null ? `${telemetry.lux} लक्स` : 'उपलब्ध नहीं'}। वर्तमान तापमान: ${telemetry.temperature !== null ? `${telemetry.temperature} डिग्री सेल्सियस` : 'उपलब्ध नहीं'}, औसत ${stats.avgTemp}, न्यूनतम ${stats.minTemp}, अधिकतम ${stats.maxTemp}। वर्तमान आर्द्रता: ${telemetry.humidity !== null ? `${telemetry.humidity} प्रतिशत` : 'उपलब्ध नहीं'}, औसत ${stats.avgHum}, न्यूनतम ${stats.minHum}, अधिकतम ${stats.maxHum}।`}
-                            marathiText={`हवा आणि प्रदूषण आढावा. पर्यावरण स्थिती: ${envScore !== null ? `100 पैकी ${envScore}, ${envStatus.rating}` : 'उपलब्ध नाही'}. गॅस आणि धूर: ${telemetry.gasDetected ? 'गॅस आढळला' : 'सामान्य'}. ग्रो लाईट: ${telemetry.growLights === 'ON' ? 'सुरू' : 'बंद'}. उष्णता निर्देशांक: ${heatIndex !== null ? `${heatIndex} डिग्री सेल्सिअस` : 'उपलब्ध नाही'}. पाऊस सेन्सर: ${telemetry.rainDetected ? 'पाऊस सुरू' : 'पाऊस नाही'}. बाष्पोत्सर्जन हानी: ${etData ? `${etData.et0} मिलीमीटर प्रति दिन` : 'उपलब्ध नाही'}. प्रकाश तीव्रता: ${telemetry.lux !== null ? `${telemetry.lux} लक्स` : 'उपलब्ध नाही'}. सध्याचे तापमान: ${telemetry.temperature !== null ? `${telemetry.temperature} डिग्री सेल्सिअस` : 'उपलब्ध नाही'}. सध्याची आर्द्रता: ${telemetry.humidity !== null ? `${telemetry.humidity} टक्के` : 'उपलब्ध नाही'}.`}
+                            text={`Air and Pollution Overview. Environment Status: ${envScore !== null ? `${envScore} out of 100, ${envStatus.rating}` : 'not available'}. Gas and Smoke: ${telemetry.gasDetected ? 'Gas Detected' : 'Normal'}. Grow Light: ${telemetry.growLightState || 'OFF'}. Heat Index: ${heatIndex !== null ? `${heatIndex} degrees Celsius` : 'not available'}. Rain Sensor: ${telemetry.rainDetected ? 'Rain Detected' : 'No Rain'}. Drought and ET0 Loss: ${etData ? `${etData.et0} millimeters per day` : 'not available'}. Light Intensity: ${telemetry.lux !== null ? `${telemetry.lux} lux` : 'not available'}. Current Temperature: ${telemetry.temperature !== null ? `${telemetry.temperature} degrees Celsius` : 'not available'}, Average ${stats.avgTemp}, Minimum ${stats.minTemp}, Maximum ${stats.maxTemp}. Current Humidity: ${telemetry.humidity !== null ? `${telemetry.humidity} percent` : 'not available'}, Average ${stats.avgHum}, Minimum ${stats.minHum}, Maximum ${stats.maxHum}.`}
+                            hindiText={`वायु एवं प्रदूषण अवलोकन। पर्यावरण स्थिति: ${envScore !== null ? `100 में से ${envScore}, ${envStatus.rating}` : 'उपलब्ध नहीं'}। गैस और धुआँ: ${telemetry.gasDetected ? 'गैस का पता चला' : 'सामान्य'}। ग्रो लाइट: ${telemetry.growLightState === 'ON' ? 'चालू' : 'बंद'}। हीट इंडेक्स: ${heatIndex !== null ? `${heatIndex} डिग्री सेल्सियस` : 'उपलब्ध नहीं'}। वर्षा सेंसर: ${telemetry.rainDetected ? 'वर्षा का पता चला' : 'कोई वर्षा नहीं'}। सूखा और वाष्पोत्सर्जन हानि: ${etData ? `${etData.et0} मिलीमीटर प्रति दिन` : 'उपलब्ध नहीं'}। प्रकाश तीव्रता: ${telemetry.lux !== null ? `${telemetry.lux} लक्स` : 'उपलब्ध नहीं'}। वर्तमान तापमान: ${telemetry.temperature !== null ? `${telemetry.temperature} डिग्री सेल्सियस` : 'उपलब्ध नहीं'}, औसत ${stats.avgTemp}, न्यूनतम ${stats.minTemp}, अधिकतम ${stats.maxTemp}। वर्तमान आर्द्रता: ${telemetry.humidity !== null ? `${telemetry.humidity} प्रतिशत` : 'उपलब्ध नहीं'}, औसत ${stats.avgHum}, न्यूनतम ${stats.minHum}, अधिकतम ${stats.maxHum}।`}
+                            marathiText={`हवा आणि प्रदूषण आढावा. पर्यावरण स्थिती: ${envScore !== null ? `100 पैकी ${envScore}, ${envStatus.rating}` : 'उपलब्ध नाही'}. गॅस आणि धूर: ${telemetry.gasDetected ? 'गॅस आढळला' : 'सामान्य'}. ग्रो लाईट: ${telemetry.growLightState === 'ON' ? 'सुरू' : 'बंद'}. उष्णता निर्देशांक: ${heatIndex !== null ? `${heatIndex} डिग्री सेल्सिअस` : 'उपलब्ध नाही'}. पाऊस सेन्सर: ${telemetry.rainDetected ? 'पाऊस सुरू' : 'पाऊस नाही'}. बाष्पोत्सर्जन हानी: ${etData ? `${etData.et0} मिलीमीटर प्रति दिन` : 'उपलब्ध नाही'}. प्रकाश तीव्रता: ${telemetry.lux !== null ? `${telemetry.lux} लक्स` : 'उपलब्ध नाही'}. सध्याचे तापमान: ${telemetry.temperature !== null ? `${telemetry.temperature} डिग्री सेल्सिअस` : 'उपलब्ध नाही'}. सध्याची आर्द्रता: ${telemetry.humidity !== null ? `${telemetry.humidity} टक्के` : 'उपलब्ध नाही'}.`}
                             label={t('dashCommon.speakOverview')}
                         />
                     </div>
@@ -355,9 +360,9 @@ const AirPollutionDashboard = () => {
                                 <p
                                     className="unit"
                                     id="growLightDisplay"
-                                    style={{ color: !telemetry.node1Online ? '#7f8c8d' : (telemetry.growLightState === 'ON' ? '#65b32e' : '#95a5a6') }}
+                                    style={{ color: !(telemetry.node1Online || telemetry.isPreviousData) ? '#7f8c8d' : (telemetry.growLightState === 'ON' ? '#65b32e' : '#95a5a6') }}
                                 >
-                                    {telemetry.node1Online ? telemetry.growLightState : 'N/A'}
+                                    {(telemetry.node1Online || telemetry.isPreviousData) ? telemetry.growLightState : 'N/A'}
                                 </p>
 
                             </div>
@@ -369,9 +374,9 @@ const AirPollutionDashboard = () => {
                                 <p
                                     className="unit"
                                     id="rain"
-                                    style={{ color: !telemetry.node1Online ? '#7f8c8d' : (telemetry.rainDetected ? '#2980b9' : '#65b32e') }}
+                                    style={{ color: !(telemetry.node1Online || telemetry.isPreviousData) ? '#7f8c8d' : (telemetry.rainDetected ? '#2980b9' : '#65b32e') }}
                                 >
-                                    {!telemetry.node1Online
+                                    {!(telemetry.node1Online || telemetry.isPreviousData)
                                         ? 'N/A'
                                         : telemetry.rainDetected
                                             ? 'RAIN DETECTED'
@@ -523,7 +528,7 @@ const AirPollutionDashboard = () => {
                                 className="unit"
                                 id="ht2"
                             >
-                                {telemetry.node1Online ? stats.avgHum : 'N/A'}
+                                {(telemetry.node1Online || telemetry.isPreviousData) ? stats.avgHum : 'N/A'}
                             </p>
 
                             <p className="t1">
@@ -540,7 +545,7 @@ const AirPollutionDashboard = () => {
                                 className="unit"
                                 id="ht3"
                             >
-                                {telemetry.node1Online ? stats.minHum : 'N/A'}
+                                {(telemetry.node1Online || telemetry.isPreviousData) ? stats.minHum : 'N/A'}
                             </p>
 
                             <p className="t1">
@@ -557,7 +562,7 @@ const AirPollutionDashboard = () => {
                                 className="unit"
                                 id="ht4"
                             >
-                                {telemetry.node1Online ? stats.maxHum : 'N/A'}
+                                {(telemetry.node1Online || telemetry.isPreviousData) ? stats.maxHum : 'N/A'}
                             </p>
 
                             <p className="t1">
@@ -754,8 +759,8 @@ const AirPollutionDashboard = () => {
                     <div
                         className="air-alert-banner"
                         style={{
-                            borderColor: !telemetry.node1Online ? '#7f8c8d' : (telemetry.gasDetected ? '#c0392b' : telemetry.rainDetected ? '#2980b9' : '#65b32e'),
-                            background: !telemetry.node1Online
+                            borderColor: !(telemetry.node1Online || telemetry.isPreviousData) ? '#7f8c8d' : (telemetry.gasDetected ? '#c0392b' : telemetry.rainDetected ? '#2980b9' : '#65b32e'),
+                            background: !(telemetry.node1Online || telemetry.isPreviousData)
                                 ? 'linear-gradient(135deg, #f2f4f4 0%, #e5e8e8 100%)'
                                 : telemetry.gasDetected
                                     ? 'linear-gradient(135deg, #fbeaea 0%, #f7d5d5 100%)'
@@ -766,25 +771,25 @@ const AirPollutionDashboard = () => {
                     >
                         <div className="alert-banner-left">
                             <div className="alert-banner-text">
-                                <h3 style={{ color: !telemetry.node1Online ? '#566573' : (telemetry.gasDetected ? '#962d22' : telemetry.rainDetected ? '#1a5276' : '#124500') }}>
-                                    {!telemetry.node1Online
+                                <h3 style={{ color: !(telemetry.node1Online || telemetry.isPreviousData) ? '#566573' : (telemetry.gasDetected ? '#962d22' : telemetry.rainDetected ? '#1a5276' : '#124500') }}>
+                                    {!(telemetry.node1Online || telemetry.isPreviousData)
                                         ? 'NODE 1 SENSOR CONNECTION LOST'
                                         : telemetry.gasDetected
                                             ? 'CRITICAL ALERT: GAS / SMOKE LEVEL ABOVE THRESHOLD'
                                             : telemetry.rainDetected
                                                 ? 'METEOROLOGICAL ADVISORY: PRECIPITATION DETECTED'
-                                                : telemetry.temperature > 35
+                                                : Number(telemetry.temperature) > 35
                                                     ? 'THERMAL WATCH: ELEVATED CANOPY TEMPERATURE'
                                                     : 'SYSTEM HEALTH ALERT: ATMOSPHERIC PARAMETERS NOMINAL'}
                                 </h3>
-                                <p style={{ color: !telemetry.node1Online ? '#566573' : (telemetry.gasDetected ? '#78281f' : telemetry.rainDetected ? '#154360' : '#335522') }}>
-                                    {!telemetry.node1Online
+                                <p style={{ color: !(telemetry.node1Online || telemetry.isPreviousData) ? '#566573' : (telemetry.gasDetected ? '#78281f' : telemetry.rainDetected ? '#154360' : '#335522') }}>
+                                    {!(telemetry.node1Online || telemetry.isPreviousData)
                                         ? 'Node 1 (Atmospheric) is offline or unreachable. Check hardware power and Wi-Fi connection.'
                                         : telemetry.gasDetected
                                             ? 'Gas/smoke level is above the configured threshold. Inspect growing area immediately.'
                                             : telemetry.rainDetected
                                                 ? 'Active rainfall detected. Review greenhouse louvers and irrigation requirements.'
-                                                : telemetry.temperature > 35
+                                                : Number(telemetry.temperature) > 35
                                                     ? `Canopy temperature is ${telemetry.temperature}°C. High heat condition detected.`
                                                     : 'Sensors are streaming nominal telemetry within agronomic targets.'}
                                 </p>

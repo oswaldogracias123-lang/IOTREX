@@ -31,10 +31,11 @@ export function calculateHeatIndex(tempC, humidity) {
     if (tempC === null || humidity === null || isNaN(tempC) || isNaN(humidity)) return 28.0;
     const T = Number(tempC);
     const R = Number(humidity);
-    if (T < 26.7) {
-        return Number((0.5 * (T + 61.0 + ((T - 68.0) * 1.2) + (R * 0.094))).toFixed(1));
-    }
     const Tf = T * 1.8 + 32;
+    if (T < 26.7) {
+        const hiF = 0.5 * (Tf + 61.0 + ((Tf - 68.0) * 1.2) + (R * 0.094));
+        return Number(((hiF - 32) / 1.8).toFixed(1));
+    }
     const hi = -42.379 + 2.04901523 * Tf + 10.14333127 * R - 0.22475541 * Tf * R
              - 0.00683783 * Tf * Tf - 0.05481717 * R * R + 0.00122874 * Tf * Tf * R
              + 0.00085282 * Tf * R * R - 0.00000199 * Tf * Tf * R * R;
@@ -848,9 +849,12 @@ export const fetchLatestAirTelemetryAndAI = async () => {
 
 export const triggerExhaustFanActuator = async (action = 'ON') => {
     try {
+        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch('/api/controls', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({ actuator_type: 'exhaust_fan', action })
         });
         return await res.json();
