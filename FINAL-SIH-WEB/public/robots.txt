@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://iotrex.in/sitemap.xml
+Sitemap: https://www.iotrex.in/sitemap.xml
