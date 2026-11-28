@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://iotrex-web.vercel.app/sitemap.xml
+Sitemap: https://iotrex.in/sitemap.xml

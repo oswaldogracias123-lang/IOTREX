@@ -42,7 +42,7 @@ const MASTER_API_KEY = process.env.ENVIROX_API_KEY || crypto.randomBytes(32).toS
 if (!process.env.JWT_SECRET || !process.env.ENVIROX_API_KEY) {
     console.warn('⚠️  [Security Notice] JWT_SECRET or ENVIROX_API_KEY not set in environment; using ephemeral per-boot random secret.');
 }
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://iotrex-web.vercel.app,http://localhost:5173,http://localhost:5174,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://iotrex.local:5173').split(',').map(s => s.trim()).filter(Boolean);
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://iotrex.in,https://www.iotrex.in,https://iotrex-web.vercel.app,http://localhost:5173,http://localhost:5174,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://iotrex.local:5173').split(',').map(s => s.trim()).filter(Boolean);
 
 function safeEqual(a, b) {
     if (typeof a !== 'string' || typeof b !== 'string') return false;
