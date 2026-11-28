@@ -40,7 +40,7 @@ const DashboardLanding = () => {
                                 gap: '5px'
                             }}
                         >
-                            <span>{language === 'en' ? 'हिन्दी' : 'English'}</span>
+                            <span>{language === 'en' ? 'हिन्दी' : language === 'hi' ? 'मराठी' : 'English'}</span>
                         </button>
                     </div>
 

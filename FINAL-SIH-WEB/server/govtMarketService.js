@@ -80,7 +80,8 @@ export async function getGovtMarketData() {
     const crops = OFFICIAL_CROP_BENCHMARKS.map((crop) => {
         if (liveRecords.length > 0) {
             const match = liveRecords.find((r) => {
-                const comm = String(r.commodity || '').toLowerCase();
+                const comm = String(r.commodity || '').trim().toLowerCase();
+                if (!comm) return false;
                 return comm.includes(crop.commodity.toLowerCase()) || crop.commodity.toLowerCase().includes(comm);
             });
             if (match && Number(match.modal_price) > 0) {

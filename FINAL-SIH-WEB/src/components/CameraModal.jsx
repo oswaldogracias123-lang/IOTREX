@@ -30,12 +30,14 @@ const CameraModal = ({ isOpen, onClose, currentUrl, onUrlUpdated, isOnline = tru
         const clean = inputUrl.trim();
         const fullUrl = clean.startsWith('http') ? clean : `http://${clean}/stream`;
         
-        await updateCameraStreamUrl(fullUrl);
-        if (onUrlUpdated) {
-            onUrlUpdated(fullUrl);
-        }
+        const res = await updateCameraStreamUrl(fullUrl);
         setIsSaving(false);
-        setStatusMsg('Camera URL Updated Successfully!');
+        if (res?.status === 'success') {
+            if (onUrlUpdated) onUrlUpdated(fullUrl);
+            setStatusMsg('Camera URL Updated Successfully!');
+        } else {
+            setStatusMsg(res?.httpStatus === 401 ? 'Please log in as an operator to update the camera URL.' : 'Failed to update Camera URL.');
+        }
         setTimeout(() => setStatusMsg(''), 3000);
     };
 

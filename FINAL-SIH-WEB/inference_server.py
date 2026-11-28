@@ -1,18 +1,25 @@
 import base64
+import binascii
 import hmac
 import io
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Optional
 
+import anyio
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, UploadFile, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from PIL import Image
+from PIL import Image, ImageOps, UnidentifiedImageError
 from ultralytics import YOLO
+
+Image.MAX_IMAGE_PIXELS = 25_000_000
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+INFERENCE_LOCK = threading.Lock()
 
 MODEL_PATH = Path(__file__).parent / "best.pt"
 PLANT_MODEL_PATH = Path(__file__).parent / "plant.pt"
@@ -26,7 +33,7 @@ AI_SERVER_KEY = os.getenv("AI_SERVER_KEY", "").strip()
 ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv(
         "ALLOWED_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,https://iotrex-web.vercel.app,https://iotrex.onrender.com"
+        "http://localhost:5173,http://127.0.0.1:5173,https://iotrex.in,https://www.iotrex.in,https://iotrex-web.vercel.app,https://iotrex.onrender.com"
     ).split(",") if o.strip()
 ]
 
@@ -731,23 +738,61 @@ def health():
     }
 
 
+def _decode_safe_image(image_bytes: bytes) -> Image.Image:
+    if not image_bytes or len(image_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413 if image_bytes and len(image_bytes) > MAX_UPLOAD_BYTES else 400,
+            detail="Image payload is empty or exceeds 10 MB limit"
+        )
+    try:
+        with io.BytesIO(image_bytes) as bio, Image.open(bio) as raw_img:
+            transposed = ImageOps.exif_transpose(raw_img)
+            rgb_img = transposed.convert("RGB")
+            if max(rgb_img.size) > 1920:
+                rgb_img.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+            return rgb_img
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid or corrupt image: {exc}")
+
+
+def _run_locked_inference(image: Image.Image, crop_name: Optional[str] = None, ai_type: str = "pest"):
+    try:
+        with INFERENCE_LOCK:
+            return process_pil_image(image, crop_name=crop_name, ai_type=ai_type)
+    finally:
+        try:
+            image.close()
+        except Exception:
+            pass
+
+
 @app.post("/predict")
 async def predict(file: UploadFile = File(...), x_ai_key: Optional[str] = Header(default=None)):
     verify_ai_key(x_ai_key)
-    image_bytes = await file.read()
-    image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    return process_pil_image(image, ai_type="pest")
+    try:
+        image_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await file.close()
+    image = _decode_safe_image(image_bytes)
+    return await anyio.to_thread.run_sync(_run_locked_inference, image, None, "pest")
 
 
 @app.post("/predict/base64")
 async def predict_base64(payload: Base64PredictRequest, x_ai_key: Optional[str] = Header(default=None)):
     verify_ai_key(x_ai_key)
-    b64_str = payload.image
+    b64_str = payload.image or ""
+    if len(b64_str) > 14_000_000:
+        raise HTTPException(status_code=413, detail="Base64 image exceeds maximum allowed size")
     if "," in b64_str:
         b64_str = b64_str.split(",", 1)[1]
-    image_bytes = base64.b64decode(b64_str)
-    image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    return process_pil_image(image, crop_name=payload.cropName or None, ai_type=payload.ai_type or "pest")
+    try:
+        image_bytes = base64.b64decode(b64_str, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Malformed base64 image payload")
+    image = _decode_safe_image(image_bytes)
+    return await anyio.to_thread.run_sync(
+        _run_locked_inference, image, payload.cropName or None, payload.ai_type or "pest"
+    )
 
 
 if __name__ == "__main__":

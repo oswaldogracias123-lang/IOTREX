@@ -88,11 +88,13 @@ export const LanguageProvider = ({ children }) => {
 
         // Keep dynamically updating live sensor readings & numbers translated in real time
         let rafScheduled = false;
+        let rafId = null;
         const observer = new MutationObserver(() => {
             if (rafScheduled) return;
             rafScheduled = true;
-            requestAnimationFrame(() => {
+            rafId = requestAnimationFrame(() => {
                 rafScheduled = false;
+                rafId = null;
                 walkAndTranslate(root);
             });
         });
@@ -103,7 +105,10 @@ export const LanguageProvider = ({ children }) => {
             characterData: true
         });
 
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            if (rafId !== null) cancelAnimationFrame(rafId);
+        };
     }, [language]);
 
     const setLanguage = (lang) => {

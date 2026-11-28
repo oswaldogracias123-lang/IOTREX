@@ -308,12 +308,16 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/whatsapp/krishi-brief' && req.method === 'GET') {
-                const lang = urlObj.searchParams.get('lang') || getKrishiBriefConfig().language;
+                const lang = url.searchParams.get('lang') || getKrishiBriefConfig().language;
                 const preview = await buildKrishiBriefMessage(lang);
                 return sendJson(200, { status: 'ok', config: getKrishiBriefConfig(), preview });
             }
 
             if (pathname === '/api/whatsapp/krishi-brief' && req.method === 'POST') {
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
                 try {
                     const body = await readRequestBody(req, 8192);
                     const payload = JSON.parse(body || '{}');
@@ -325,7 +329,7 @@ export function createApiMiddleware() {
                     const result = await sendKrishiBriefNow({ lang: payload.lang, phone: payload.phone });
                     return sendJson(200, result);
                 } catch (kbErr) {
-                    return sendJson(500, { status: 'error', message: kbErr.message });
+                    return sendJson(500, { status: 'error', message: 'Failed to process Krishi Brief request.' });
                 }
             }
 
@@ -507,13 +511,15 @@ export function createApiMiddleware() {
             const dataMatch = pathname.match(/^\/api\/data\/([a-zA-Z0-9_-]+)/);
             if (dataMatch && req.method === 'GET') {
                 const table = dataMatch[1];
-                const limit = parseInt(url.searchParams.get('limit') || '50', 10);
-                const orderBy = url.searchParams.get('orderBy') || 'recorded_at';
+                const rawLimit = parseInt(url.searchParams.get('limit') || '50', 10);
+                const limit = Math.max(1, Math.min(Number.isFinite(rawLimit) ? rawLimit : 50, 500));
+                const rawOrderBy = url.searchParams.get('orderBy') || 'recorded_at';
+                const orderBy = /^[a-zA-Z0-9_]+$/.test(rawOrderBy) ? rawOrderBy : 'recorded_at';
                 const ascending = url.searchParams.get('ascending') !== 'false';
 
                 const filters = {};
                 for (const [key, value] of url.searchParams.entries()) {
-                    if (!['limit', 'orderBy', 'ascending'].includes(key)) {
+                    if (!['limit', 'orderBy', 'ascending'].includes(key) && /^[a-zA-Z0-9_]+$/.test(key) && !key.startsWith('$')) {
                         filters[key] = value;
                     }
                 }
@@ -600,35 +606,35 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/notifications/email/send' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
                 const rl = checkRateLimit(clientIp, 'email_send', 5, 60000);
                 if (!rl.allowed) {
                     return sendJson(429, { status: 'error', message: 'Rate limit exceeded for email sending.' });
                 }
 
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { to, subject, message, html } = JSON.parse(body || '{}');
-                        if (!to || !to.includes('@')) {
-                            return sendJson(400, { status: 'error', message: 'Valid recipient email address ("to") is required.' });
-                        }
-                        if (!subject) {
-                            return sendJson(400, { status: 'error', message: 'Email subject is required.' });
-                        }
-                        const { sendEmail } = await import('./emailService.js');
-                        const result = await sendEmail({ to, subject, text: message, html });
-                        if (result.success) {
-                            return sendJson(200, { status: 'success', result });
-                        } else {
-                            return sendJson(500, { status: 'error', message: result.error || 'SendGrid email dispatch failed' });
-                        }
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
+                try {
+                    const body = await readRequestBody(req, 32768);
+                    const { to, subject, message, html } = JSON.parse(body || '{}');
+                    if (!to || typeof to !== 'string' || !to.includes('@')) {
+                        return sendJson(400, { status: 'error', message: 'Valid recipient email address ("to") is required.' });
                     }
-                });
-                return;
+                    if (!subject || typeof subject !== 'string') {
+                        return sendJson(400, { status: 'error', message: 'Email subject is required.' });
+                    }
+                    const { sendEmail } = await import('./emailService.js');
+                    const result = await sendEmail({ to, subject, text: message, html });
+                    if (result.success) {
+                        return sendJson(200, { status: 'success', result });
+                    } else {
+                        return sendJson(500, { status: 'error', message: result.error || 'SendGrid email dispatch failed' });
+                    }
+                } catch (err) {
+                    return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/auth/login' && req.method === 'POST') {
@@ -929,143 +935,148 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/notifications/email/test' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
-                const rl = checkRateLimit(clientIp, 'email_test', 5, 600000); // 5 tests per 10 mins
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
+                const rl = checkRateLimit(clientIp, 'email_test', 5, 600000);
                 if (!rl.allowed) {
                     return sendJson(429, { status: 'error', message: 'Rate limit exceeded for email test.' });
                 }
 
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { to } = JSON.parse(body || '{}');
-                        const { getNotificationRecipient } = await import('./notificationConfig.js');
-                        const configRecipient = await getNotificationRecipient();
-                        const recipient = to || configRecipient.email;
-                        const { sendEmail } = await import('./emailService.js');
-                        const testBody = `🌱 [EnviroX SendGrid Integration Test]\nSendGrid email notification pipeline is ACTIVE!\nRecipient Name: ${configRecipient.name}\nCanonical UTC Time: ${new Date().toISOString()}`;
-                        const testHtml = `
-<div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #5cb85c; border-radius: 8px; max-width: 600px;">
-    <h2 style="color: #5cb85c; margin-top: 0;">🌱 [EnviroX] SendGrid Email Service Active</h2>
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const { to } = JSON.parse(body || '{}');
+                    const { getNotificationRecipient } = await import('./notificationConfig.js');
+                    const configRecipient = await getNotificationRecipient();
+                    const recipient = to || configRecipient.email;
+                    const { sendEmail } = await import('./emailService.js');
+                    const testBody = `[IOTREX SendGrid Integration Test]\nSendGrid email notification pipeline is ACTIVE!\nRecipient Name: ${configRecipient.name}\nCanonical UTC Time: ${new Date().toISOString()}`;
+                    const testHtml = `
+<div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #5cb85c; max-width: 600px;">
+    <h2 style="color: #5cb85c; margin-top: 0;">[IOTREX] SendGrid Email Service Active</h2>
     <p>SendGrid notification integration successfully verified!</p>
     <p><strong>Recipient Name:</strong> ${configRecipient.name}</p>
     <p><strong>Recipient Email:</strong> ${recipient}</p>
     <p><strong>Timestamp (UTC):</strong> ${new Date().toISOString()}</p>
 </div>
-                        `.trim();
-                        const result = await sendEmail({ to: recipient, subject: '[EnviroX] SendGrid Integration Test', text: testBody, html: testHtml });
-                        return sendJson(200, { status: 'success', recipient, result });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
-                    }
-                });
-                return;
+                    `.trim();
+                    const result = await sendEmail({ to: recipient, subject: '[IOTREX] SendGrid Integration Test', text: testBody, html: testHtml });
+                    return sendJson(200, { status: 'success', recipient, result });
+                } catch (err) {
+                    return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/notifications/sms/msg91/send' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
                 const rl = checkRateLimit(clientIp, 'msg91_send', 5, 60000);
                 if (!rl.allowed) {
                     return sendJson(429, { status: 'error', message: 'Rate limit exceeded for MSG91 SMS dispatch.' });
                 }
 
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { to, message, templateId, params } = JSON.parse(body || '{}');
-                        const { sendSMS } = await import('./smsService.js');
-                        const { normalizeIndianPhoneNumber, getNotificationRecipient } = await import('./notificationConfig.js');
-                        let target = to;
-                        if (!target) {
-                            const rec = await getNotificationRecipient();
-                            target = rec.phone;
-                        }
-                        const normalizedTo = normalizeIndianPhoneNumber(target);
-                        if (!normalizedTo) {
-                            return sendJson(400, { status: 'error', message: 'Valid 10-digit Indian phone number ("to") is required.' });
-                        }
-                        const result = await sendSMS({ to: normalizedTo, message, templateId, params });
-                        return sendJson(result.success ? 200 : 500, { status: result.success ? 'success' : 'error', result });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const { to, message, templateId, params } = JSON.parse(body || '{}');
+                    const { sendSMS } = await import('./smsService.js');
+                    const { normalizeIndianPhoneNumber, getNotificationRecipient } = await import('./notificationConfig.js');
+                    let target = to;
+                    if (!target) {
+                        const rec = await getNotificationRecipient();
+                        target = rec.phone;
                     }
-                });
-                return;
+                    const normalizedTo = normalizeIndianPhoneNumber(target);
+                    if (!normalizedTo) {
+                        return sendJson(400, { status: 'error', message: 'Valid 10-digit Indian phone number ("to") is required.' });
+                    }
+                    const result = await sendSMS({ to: normalizedTo, message, templateId, params });
+                    return sendJson(result.success ? 200 : 500, { status: result.success ? 'success' : 'error', result });
+                } catch (err) {
+                    return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/notifications/sms/msg91/test' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
-                const rl = checkRateLimit(clientIp, 'msg91_test', 50, 600000); // 50 tests per 10 mins
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
+                const rl = checkRateLimit(clientIp, 'msg91_test', 10, 600000);
                 if (!rl.allowed) {
                     return sendJson(429, { status: 'error', message: 'Rate limit exceeded for MSG91 test endpoint.' });
                 }
 
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { to, message } = JSON.parse(body || '{}');
-                        const { sendSMS } = await import('./smsService.js');
-                        const { normalizeIndianPhoneNumber, getNotificationRecipient } = await import('./notificationConfig.js');
-                        let target = to;
-                        if (!target) {
-                            const rec = await getNotificationRecipient();
-                            target = rec.phone;
-                        }
-                        const recipient = normalizeIndianPhoneNumber(target);
-                        if (!recipient) {
-                            return sendJson(400, { status: 'error', message: 'Valid 10-digit Indian mobile number is required.' });
-                        }
-                        const smsMessage = message || `EnviroX MSG91 SMS Integration Test Active. Time: ${new Date().toISOString()}`;
-                        const result = await sendSMS({ to: recipient, message: smsMessage });
-                        return sendJson(200, { status: 'success', recipient, result });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const { to, message } = JSON.parse(body || '{}');
+                    const { sendSMS } = await import('./smsService.js');
+                    const { normalizeIndianPhoneNumber, getNotificationRecipient } = await import('./notificationConfig.js');
+                    let target = to;
+                    if (!target) {
+                        const rec = await getNotificationRecipient();
+                        target = rec.phone;
                     }
-                });
-                return;
+                    const recipient = normalizeIndianPhoneNumber(target);
+                    if (!recipient) {
+                        return sendJson(400, { status: 'error', message: 'Valid 10-digit Indian mobile number is required.' });
+                    }
+                    const smsMessage = message || `IOTREX MSG91 SMS Integration Test Active. Time: ${new Date().toISOString()}`;
+                    const result = await sendSMS({ to: recipient, message: smsMessage });
+                    return sendJson(200, { status: 'success', recipient, result });
+                } catch (err) {
+                    return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/notifications/sms/send' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
                 const rl = checkRateLimit(clientIp, 'sms_send', 5, 60000);
                 if (!rl.allowed) {
                     return sendJson(429, { status: 'error', message: 'Rate limit exceeded for SMS sending.' });
                 }
 
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { to, message } = JSON.parse(body || '{}');
-                        if (!message) {
-                            return sendJson(400, { status: 'error', message: 'SMS message body is required' });
-                        }
-                        const result = await sendSms(to, message);
-                        return sendJson(200, { status: 'success', result });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const { to, message } = JSON.parse(body || '{}');
+                    if (!message) {
+                        return sendJson(400, { status: 'error', message: 'SMS message body is required' });
                     }
-                });
-                return;
+                    const result = await sendSms(to, message);
+                    return sendJson(200, { status: 'success', result });
+                } catch (err) {
+                    return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/notifications/sms/test' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { to } = JSON.parse(body || '{}');
-                        const testBody = `🌱 [EnviroX Alert Test]\nTwilio SMS integration is active!\nLive Sensor Data connected to MongoDB. Time: ${new Date().toLocaleTimeString()}`;
-                        const result = await sendSms(to, testBody);
-                        return sendJson(200, { status: 'success', result });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
-                    }
-                });
-                return;
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
+                const rl = checkRateLimit(clientIp, 'sms_test', 5, 600000);
+                if (!rl.allowed) {
+                    return sendJson(429, { status: 'error', message: 'Rate limit exceeded for SMS test.' });
+                }
+                try {
+                    const body = await readRequestBody(req, 8192);
+                    const { to } = JSON.parse(body || '{}');
+                    const testBody = `[IOTREX Alert Test]\nTwilio SMS integration is active!\nLive Sensor Data connected to MongoDB. Time: ${new Date().toLocaleTimeString()}`;
+                    const result = await sendSms(to, testBody);
+                    return sendJson(200, { status: 'success', result });
+                } catch (err) {
+                    return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/webhook/whatsapp' && req.method === 'GET') {
@@ -1311,53 +1322,40 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/controls' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
+                const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').toString().split(',')[0].trim();
                 const rl = checkRateLimit(clientIp, 'controls', 120, 10000); // Max 120 commands per 10 sec
                 if (!rl.allowed) {
                     return sendJson(429, { status: 'error', message: 'Too many actuator commands. Rate limit exceeded.' });
                 }
 
-                // Verify auth token if provided or enforcing
                 const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
-                const enforceAuth = process.env.ENFORCE_ACTUATOR_AUTH === 'true' || req.headers['x-enforce-auth'] === 'true';
-                if (!authResult.authenticated && enforceAuth) {
+                if (!authResult.authenticated) {
                     const code = authResult.error === '403' ? 403 : 401;
                     return sendJson(code, { status: 'error', message: authResult.message });
                 }
 
-                let body = '';
-                req.on('data', chunk => {
-                    body += chunk;
-                    if (body.length > 5000) {
-                        res.writeHead(413, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ status: 'error', message: 'Payload size limit exceeded (max 5KB)' }));
-                        req.destroy();
+                try {
+                    const body = await readRequestBody(req, 5000);
+                    const { actuator_type, action } = JSON.parse(body || '{}');
+                    const validActuators = ['grow_lights', 'grow_light', 'water_pump', 'pump', 'filter_unit', 'exhaust_fan', 'spray_valve'];
+                    if (!actuator_type || !validActuators.includes(actuator_type)) {
+                        return sendJson(400, { status: 'error', message: `Invalid actuator_type '${actuator_type}'. Allowed: ${validActuators.join(', ')}` });
                     }
-                });
-                req.on('end', async () => {
-                    try {
-                        const { actuator_type, action } = JSON.parse(body || '{}');
-                        const validActuators = ['grow_lights', 'grow_light', 'water_pump', 'pump', 'filter_unit', 'exhaust_fan', 'spray_valve'];
-                        if (!actuator_type || !validActuators.includes(actuator_type)) {
-                            return sendJson(400, { status: 'error', message: `Invalid actuator_type '${actuator_type}'. Allowed: ${validActuators.join(', ')}` });
-                        }
 
-                        const validActions = ['ON', 'OFF', 'AUTO', 'MANUAL_ON', 'MANUAL_OFF', 'AUTOMATIC'];
-                        if (action && !validActions.includes(String(action).toUpperCase())) {
-                            return sendJson(400, { status: 'error', message: `Invalid action '${action}'. Allowed: ${validActions.join(', ')}` });
-                        }
-
-                        const { setActuatorState, getActuatorStates } = await import('./actuatorService.js');
-                        await setActuatorState(actuator_type, action || 'AUTO');
-                        const updated = await getActuatorStates();
-                        return sendJson(200, { status: 'success', message: `${actuator_type} switched to ${action || 'AUTO'}`, data: updated });
-                    } catch (err) {
-                        console.error('❌ [/api/controls Error]:', err.message);
-                        const status = err.message.includes('Safety Lockout') ? 409 : (err.message.includes('OFFLINE') ? 503 : 500);
-                        return sendJson(status, { status: 'error', message: err.message });
+                    const validActions = ['ON', 'OFF', 'AUTO', 'MANUAL_ON', 'MANUAL_OFF', 'AUTOMATIC'];
+                    if (action && !validActions.includes(String(action).toUpperCase())) {
+                        return sendJson(400, { status: 'error', message: `Invalid action '${action}'. Allowed: ${validActions.join(', ')}` });
                     }
-                });
-                return;
+
+                    const { setActuatorState, getActuatorStates } = await import('./actuatorService.js');
+                    await setActuatorState(actuator_type, action || 'AUTO');
+                    const updated = await getActuatorStates();
+                    return sendJson(200, { status: 'success', message: `${actuator_type} switched to ${action || 'AUTO'}`, data: updated });
+                } catch (err) {
+                    console.error('❌ [/api/controls Error]:', err.message);
+                    const status = err.statusCode || (err.message.includes('Safety Lockout') ? 409 : (err.message.includes('OFFLINE') ? 503 : 500));
+                    return sendJson(status, { status: 'error', message: err.message });
+                }
             }
 
             if (pathname === '/api/hardware/live' && req.method === 'GET') {
@@ -1586,6 +1584,10 @@ export function createApiMiddleware() {
             }
 
             if (pathname === '/api/camera/led' && (req.method === 'GET' || req.method === 'POST')) {
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
                 const { getESP32Status, setESP32FlashLed } = await import('./esp32SerialService.js');
                 const st = getESP32Status();
 
@@ -1598,17 +1600,17 @@ export function createApiMiddleware() {
 
                 const executeLedCommand = async (val) => {
                     setESP32FlashLed(val > 0);
-                    let targetIp = url.searchParams.get('ip') || st.cameraIp || '10.152.37.105';
+                    let targetIp = st.cameraIp || null;
                     if (!targetIp && st.streamUrl && !st.streamUrl.includes('<ESP32-CAM-IP>')) {
                         try {
                             const parsed = new URL(st.streamUrl);
-                            targetIp = parsed.hostname;
+                            if (isSafeOutboundUrl(st.streamUrl)) targetIp = parsed.hostname;
                         } catch (_e) {
-                            targetIp = '10.152.37.105';
+                            targetIp = null;
                         }
                     }
 
-                    if (targetIp) {
+                    if (targetIp && isSafeOutboundUrl(`http://${targetIp}/led`)) {
                         try {
                             const httpModule = await import('http');
                             const proxyReq = httpModule.default.request({
@@ -1618,11 +1620,10 @@ export function createApiMiddleware() {
                                 method: 'GET',
                                 timeout: 1500
                             }, (proxyRes) => {
-                                let data = '';
-                                proxyRes.on('data', chunk => { data += chunk; });
+                                proxyRes.resume();
                                 proxyRes.on('end', () => {
                                     if (!res.headersSent) {
-                                        return sendJson(200, { status: 'success', led: val > 0 ? 'ON' : 'OFF', val, deviceIp: targetIp, remoteResponse: data });
+                                        return sendJson(200, { status: 'success', led: val > 0 ? 'ON' : 'OFF', val });
                                     }
                                 });
                             });
@@ -1648,18 +1649,14 @@ export function createApiMiddleware() {
                 if (req.method === 'GET') {
                     return await executeLedCommand(targetVal);
                 } else {
-                    let body = '';
-                    req.on('data', chunk => { body += chunk; });
-                    req.on('end', async () => {
-                        try {
-                            const { val, led, state } = JSON.parse(body || '{}');
-                            const effectiveVal = (val === 1 || val === '1' || led === 'ON' || state === true) ? 1 : 0;
-                            return await executeLedCommand(effectiveVal);
-                        } catch (e) {
-                            return await executeLedCommand(0);
-                        }
-                    });
-                    return;
+                    try {
+                        const body = await readRequestBody(req, 4096);
+                        const { val, led, state } = JSON.parse(body || '{}');
+                        const effectiveVal = (val === 1 || val === '1' || led === 'ON' || state === true) ? 1 : 0;
+                        return await executeLedCommand(effectiveVal);
+                    } catch (_e) {
+                        return await executeLedCommand(0);
+                    }
                 }
             }
 

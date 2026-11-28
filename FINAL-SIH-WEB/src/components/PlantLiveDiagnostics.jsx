@@ -76,6 +76,7 @@ const PlantLiveDiagnostics = ({
                 return;
             }
             isFetchingRef.current = true;
+            let hadError = false;
             try {
                 const data = await runSingleFrameScan();
                 if (mounted && data) {
@@ -85,11 +86,12 @@ const PlantLiveDiagnostics = ({
                     onLiveResultRef.current?.(data);
                 }
             } catch (err) {
+                hadError = true;
                 if (mounted) setErrorMsg(err?.message || 'Camera or AI unavailable');
             } finally {
                 isFetchingRef.current = false;
                 if (mounted && scanMode === 'auto' && !uploadedImage) {
-                    timerId = setTimeout(loop, 80);
+                    timerId = setTimeout(loop, hadError ? 2500 : 120);
                 }
             }
         };

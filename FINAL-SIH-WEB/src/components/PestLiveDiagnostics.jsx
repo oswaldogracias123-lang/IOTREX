@@ -73,6 +73,7 @@ const PestLiveDiagnostics = ({
                 return;
             }
             isFetchingRef.current = true;
+            let hadError = false;
             try {
                 const data = await runSingleFrameScan();
                 if (mounted && data) {
@@ -82,11 +83,12 @@ const PestLiveDiagnostics = ({
                     onLiveResultRef.current?.(data);
                 }
             } catch (err) {
+                hadError = true;
                 if (mounted) setErrorMsg(err?.message || 'Camera or YOLO11 unavailable');
             } finally {
                 isFetchingRef.current = false;
                 if (mounted && scanMode === 'auto' && !uploadedImage) {
-                    timerId = setTimeout(loop, 80);
+                    timerId = setTimeout(loop, hadError ? 2500 : 120);
                 }
             }
         };

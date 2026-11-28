@@ -36,6 +36,8 @@ export async function getMongoClient() {
             maxPoolSize: 10,
             minPoolSize: 1,
         });
+        client.on('close', () => { isConnected = false; connectionPromise = null; });
+        client.on('topologyClosed', () => { isConnected = false; connectionPromise = null; });
     }
 
     connectionPromise = (async () => {

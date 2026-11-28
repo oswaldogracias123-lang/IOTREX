@@ -363,17 +363,13 @@ export function ingestSensorData(rawData = {}) {
     }
 
     if (rawData.streamUrl || rawData.stream_url) {
-        const sUrl = String(rawData.streamUrl || rawData.stream_url);
-        normalized.streamUrl = sUrl;
-        deviceState.streamUrl = sUrl;
+        normalized.streamUrl = String(rawData.streamUrl || rawData.stream_url);
     }
     if (rawData.snapshotUrl || rawData.snapshot_url) {
-        const snapUrl = String(rawData.snapshotUrl || rawData.snapshot_url);
-        normalized.snapshotUrl = snapUrl;
+        normalized.snapshotUrl = String(rawData.snapshotUrl || rawData.snapshot_url);
     }
     if (rawData.ip || rawData.ip_address) {
         normalized.ip = String(rawData.ip || rawData.ip_address);
-        deviceState.cameraIp = normalized.ip;
     }
 
     const co2Val = sanitizeNumber(rawData.co2 ?? rawData.co2_ppm);
@@ -1302,7 +1298,7 @@ export function startContinuousHardwareLinkDaemon() {
         const pyCode = `
 import serial, sys, time, threading
 try:
-    s = serial.Serial('${usbPort}', 115200, timeout=1)
+    s = serial.Serial(sys.argv[1], 115200, timeout=1)
     def reader():
         while True:
             line = s.readline().decode('utf-8', errors='replace').strip()
@@ -1317,7 +1313,7 @@ except Exception as e:
 `;
         try {
             deviceState.port = usbPort;
-            serialBridgeProcess = spawn(pyBin, ['-u', '-c', pyCode], {
+            serialBridgeProcess = spawn(pyBin, ['-u', '-c', pyCode, usbPort], {
                 stdio: ['pipe', 'pipe', 'ignore']
             });
             let buf = '';

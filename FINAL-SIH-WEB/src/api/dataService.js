@@ -180,14 +180,18 @@ export async function updateCameraStreamUrl(streamUrlOrIp) {
     try {
         const clean = streamUrlOrIp.trim();
         const payload = clean.includes('/') || clean.startsWith('http') ? { streamUrl: clean } : { ip: clean };
+        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch('/api/camera/stream-url', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify(payload)
         });
         if (res.ok) {
             return await res.json();
         }
+        return { status: 'error', httpStatus: res.status };
     } catch (err) {
         console.error('[DataService Update Camera URL Error]:', err.message);
     }

@@ -4,18 +4,29 @@
  * Generates high-resolution, printable HTML/PDF reports with graphs.
  */
 
+const escapeHtml = (val) => String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 export const generateExecutiveReport = ({
     title,
     subtitle,
     reportType = 'daily',
-    systemNode = 'EnviroX IoT Station Alpha',
+    systemNode = 'IOTREX IoT Station Alpha',
     kpiMetrics = [],
     chartConfigs = [],
     telemetryRows = [],
     recommendations = [],
     alertStatus = 'OPTIMAL'
 }) => {
-    const reportTypeUpper = reportType.toUpperCase();
+    const safeTitle = escapeHtml(title);
+    const safeSubtitle = escapeHtml(subtitle);
+    const safeSystemNode = escapeHtml(systemNode);
+    const safeAlertStatus = escapeHtml(alertStatus);
+    const reportTypeUpper = String(reportType || 'DAILY').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     const generatedDate = new Date().toLocaleDateString('en-US', {
         weekday: 'long',
         year: 'numeric',
@@ -41,19 +52,19 @@ export const generateExecutiveReport = ({
         }
         return {
             id: cfg.canvasId,
-            title: cfg.title || 'Telemetry Chart',
-            description: cfg.description || 'Time-series sensor telemetry',
+            title: escapeHtml(cfg.title || 'Telemetry Chart'),
+            description: escapeHtml(cfg.description || 'Time-series sensor telemetry'),
             dataUrl
         };
     }).filter(c => c.dataUrl !== null);
 
     // Build KPI Cards HTML
     const kpiCardsHtml = kpiMetrics.map(m => `
-        <div class="kpi-card ${m.variant || ''}">
-            <div class="kpi-label">${m.label}</div>
-            <div class="kpi-value">${m.value} <span class="kpi-unit">${m.unit || ''}</span></div>
-            ${m.subtext ? `<div class="kpi-subtext">${m.subtext}</div>` : ''}
-            ${m.status ? `<span class="kpi-status-chip ${m.statusLevel || 'normal'}">${m.status}</span>` : ''}
+        <div class="kpi-card ${escapeHtml(m.variant || '')}">
+            <div class="kpi-label">${escapeHtml(m.label)}</div>
+            <div class="kpi-value">${escapeHtml(m.value)} <span class="kpi-unit">${escapeHtml(m.unit || '')}</span></div>
+            ${m.subtext ? `<div class="kpi-subtext">${escapeHtml(m.subtext)}</div>` : ''}
+            ${m.status ? `<span class="kpi-status-chip ${escapeHtml(m.statusLevel || 'normal')}">${escapeHtml(m.status)}</span>` : ''}
         </div>
     `).join('');
 
@@ -84,11 +95,11 @@ export const generateExecutiveReport = ({
     // Build Telemetry Rows HTML
     const telemetryRowsHtml = telemetryRows.map((r, idx) => `
         <tr class="${idx % 2 === 0 ? 'row-even' : 'row-odd'}">
-            <td class="col-param"><strong>${r.parameter}</strong></td>
-            <td class="col-val"><span class="badge-val">${r.recordedValue}</span></td>
-            <td class="col-bench">${r.benchmark || 'N/A'}</td>
-            <td class="col-status"><span class="status-tag ${(r.status || 'optimal').toLowerCase()}">${r.status || 'Normal'}</span></td>
-            <td class="col-notes">${r.notes || 'Telemetry nominal'}</td>
+            <td class="col-param"><strong>${escapeHtml(r.parameter)}</strong></td>
+            <td class="col-val"><span class="badge-val">${escapeHtml(r.recordedValue)}</span></td>
+            <td class="col-bench">${escapeHtml(r.benchmark || 'N/A')}</td>
+            <td class="col-status"><span class="status-tag ${escapeHtml((r.status || 'optimal').toLowerCase())}">${escapeHtml(r.status || 'Normal')}</span></td>
+            <td class="col-notes">${escapeHtml(r.notes || 'Telemetry nominal')}</td>
         </tr>
     `).join('');
 
@@ -104,7 +115,7 @@ export const generateExecutiveReport = ({
                     <li class="rec-item">
                         <span class="rec-bullet"></span>
                         <div class="rec-content">
-                            <p>${rec}</p>
+                            <p>${escapeHtml(rec)}</p>
                         </div>
                     </li>
                 `).join('')}
@@ -633,9 +644,9 @@ export const generateExecutiveReport = ({
 
         <header class="report-header">
             <div class="brand-box">
-                <h1>ENVIROX SMART AGRICULTURE</h1>
-                <span class="badge-station">${systemNode}</span>
-                <p>${title} — ${subtitle}</p>
+                <h1>IOTREX SMART AGRICULTURE</h1>
+                <span class="badge-station">${safeSystemNode}</span>
+                <p>${safeTitle} — ${safeSubtitle}</p>
             </div>
             <div class="meta-box">
                 <span class="report-type-badge">${reportTypeUpper} AUDIT REPORT</span>
@@ -647,7 +658,7 @@ export const generateExecutiveReport = ({
         <section class="kpi-section">
             <div class="section-header">
                 <h2>Key Telemetry & Operational Indicators</h2>
-                <span class="badge-green">Status: ${alertStatus}</span>
+                <span class="badge-green">Status: ${safeAlertStatus}</span>
             </div>
             <div class="kpi-grid">
                 ${kpiCardsHtml}
@@ -693,7 +704,7 @@ export const generateExecutiveReport = ({
                 <span>EnviroX Telemetry System v2.4 • Automated Agricultural Intelligence Node</span>
             </div>
             <div>
-                Generated on ${generatedDate} ${generatedTime} | Station: ${systemNode}
+                Generated on ${generatedDate} ${generatedTime} | Station: ${safeSystemNode}
             </div>
         </footer>
 
@@ -705,7 +716,7 @@ export const generateExecutiveReport = ({
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'EnviroX_${reportTypeUpper}_Executive_Report.html';
+            a.download = 'IOTREX_${reportTypeUpper}_Executive_Report.html';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -715,13 +726,13 @@ export const generateExecutiveReport = ({
 </body>
 </html>`;
 
-    // Open Report in a new window/tab
+    // Open Report in a new isolated tab via Blob URL (prevents same-origin document.write XSS)
+    const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
     try {
-        const reportWindow = window.open('', '_blank');
+        const reportWindow = window.open(blobUrl, '_blank', 'noopener,noreferrer');
         if (reportWindow) {
-            reportWindow.document.open();
-            reportWindow.document.write(reportHtml);
-            reportWindow.document.close();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
             return true;
         }
     } catch (e) {
@@ -729,14 +740,12 @@ export const generateExecutiveReport = ({
     }
 
     // Fallback: Download HTML file if popup was blocked
-    const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url;
+    link.href = blobUrl;
     link.download = `EnviroX_${reportTypeUpper}_Report.html`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(blobUrl);
     return true;
 };

@@ -115,12 +115,14 @@ const AirPollutionDashboard = () => {
             const { data } = await fetchAirQualityLogs(50);
             if (data && Array.isArray(data) && data.length > 0) {
                 const temps = data
+                    .filter(d => d.current_temperature !== null && d.current_temperature !== undefined && d.current_temperature !== '')
                     .map(d => Number(d.current_temperature))
-                    .filter(v => typeof v === 'number' && !isNaN(v) && isFinite(v));
+                    .filter(v => Number.isFinite(v));
 
                 const hums = data
+                    .filter(d => d.current_humidity !== null && d.current_humidity !== undefined && d.current_humidity !== '')
                     .map(d => Number(d.current_humidity))
-                    .filter(v => typeof v === 'number' && !isNaN(v) && isFinite(v));
+                    .filter(v => Number.isFinite(v));
 
                 setStats({
                     avgTemp: temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : 'N/A',

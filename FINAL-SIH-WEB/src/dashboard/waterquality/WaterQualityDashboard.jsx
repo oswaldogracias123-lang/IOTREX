@@ -113,12 +113,14 @@ const WaterQualityDashboard = () => {
             const { data } = await fetchWaterQualityLogs(50);
             if (data && Array.isArray(data) && data.length > 0) {
                 const temps = data
+                    .filter(d => d.current_water_temp !== null && d.current_water_temp !== undefined && d.current_water_temp !== '')
                     .map(d => Number(d.current_water_temp))
-                    .filter(v => typeof v === 'number' && !isNaN(v) && isFinite(v));
+                    .filter(v => Number.isFinite(v));
 
                 const phs = data
+                    .filter(d => d.current_ph !== null && d.current_ph !== undefined && d.current_ph !== '')
                     .map(d => Number(d.current_ph))
-                    .filter(v => typeof v === 'number' && !isNaN(v) && isFinite(v));
+                    .filter(v => Number.isFinite(v));
 
                 setStats({
                     avgTemp: temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : 'N/A',

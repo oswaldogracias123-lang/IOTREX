@@ -368,7 +368,7 @@ export default function App() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
               <span className="text-xs font-semibold text-slate-400">SOIL MOISTURE</span>
               <div className="mt-1 text-2xl font-black text-slate-800">
-                {telemetry.soil.moisture_percent.toFixed(0)}%
+                {telemetry.soil?.moisture_percent != null ? `${Number(telemetry.soil.moisture_percent).toFixed(0)}%` : '--'}
               </div>
               <div className="mt-1 flex items-center justify-between text-[11px]">
                 <span className="font-mono text-slate-500">ADC {telemetry.soil.raw_adc}</span>
