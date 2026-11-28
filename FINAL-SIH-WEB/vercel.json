@@ -9,6 +9,18 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), geolocation=()" }
       ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
     }
   ],
   "rewrites": [
@@ -21,7 +33,7 @@
       "destination": "https://iotrex.onrender.com/data"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|Photos/|api/|favicon\\.svg|manifest\\.json|robots\\.txt|sitemap\\.xml|llms\\.txt|sw\\.js).*)",
       "destination": "/index.html"
     }
   ]

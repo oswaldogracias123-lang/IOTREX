@@ -1,34 +1,23 @@
-
-const CACHE_NAME = 'envirox-farm-v2';
+const CACHE_NAME = 'iotrex-farm-v4';
 const STATIC_ASSETS = [
-    '/',
-    '/index.html',
     '/manifest.json',
     '/favicon.svg'
 ];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => {
-            console.log('[Service Worker] Pre-caching offline agricultural assets');
-            return cache.addAll(STATIC_ASSETS);
-        })
+        caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
     );
     self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((keys) => {
-            return Promise.all(
-                keys.map((key) => {
-                    if (key !== CACHE_NAME) {
-                        console.log('[Service Worker] Clearing old cache:', key);
-                        return caches.delete(key);
-                    }
-                })
-            );
-        })
+        caches.keys().then((keys) =>
+            Promise.all(
+                keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : Promise.resolve()))
+            )
+        )
     );
     self.clients.claim();
 });
@@ -36,7 +25,29 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
 
-    if (event.request.method !== 'GET' || url.pathname.includes('/stream')) {
+    // Never intercept non-GET, API calls, streams, or hashed Vite assets (/assets/*)
+    if (
+        event.request.method !== 'GET' ||
+        url.pathname.startsWith('/api/') ||
+        url.pathname.startsWith('/assets/') ||
+        url.pathname.includes('/stream')
+    ) {
+        return;
+    }
+
+    // Network-first for HTML navigations so fresh deploys always load matching JS/CSS hashes
+    if (event.request.mode === 'navigate') {
+        event.respondWith(
+            fetch(event.request, { cache: 'no-store' })
+                .then((response) => {
+                    if (response && response.status === 200) {
+                        const clone = response.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+                    }
+                    return response;
+                })
+                .catch(() => caches.match('/index.html'))
+        );
         return;
     }
 
@@ -45,21 +56,10 @@ self.addEventListener('fetch', (event) => {
             .then((response) => {
                 if (response && response.status === 200) {
                     const clone = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, clone);
-                    });
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
                 }
                 return response;
             })
-            .catch(() => {
-                return caches.match(event.request).then((cachedResponse) => {
-                    if (cachedResponse) {
-                        return cachedResponse;
-                    }
-                    if (event.request.mode === 'navigate') {
-                        return caches.match('/index.html');
-                    }
-                });
-            })
+            .catch(() => caches.match(event.request))
     );
 });
