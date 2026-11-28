@@ -211,6 +211,7 @@ const About = () => {
                                 <div className="founder-pillars">
                                     <span>{L('Business Management', 'व्यवसाय प्रबंधन', 'व्यवसाय व्यवस्थापन')}</span>
                                     <span>{L('Brand & Marketing', 'ब्रांड एवं मार्केटिंग', 'ब्रँड व मार्केटिंग')}</span>
+                                    <span>{L('IoT & Embedded Systems', 'IoT एवं एम्बेडेड सिस्टम', 'IoT व एम्बेडेड सिस्टम')}</span>
                                     <span>{L('Farmer Outreach', 'किसान आउटरीच', 'शेतकरी संपर्क')}</span>
                                     <span>{L('Growth & Partnerships', 'विकास एवं साझेदारी', 'विकास व भागीदारी')}</span>
                                 </div>

@@ -125,8 +125,11 @@ body {
    ========================================================================== */
 .founders-section {
     width: 100%;
-    background: linear-gradient(180deg, #f5f8f3 0%, #ebf3e7 100%);
-    padding: 76px 24px 88px;
+    background:
+        radial-gradient(circle at 12% 18%, rgba(101, 179, 46, 0.09) 0%, transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(18, 69, 0, 0.07) 0%, transparent 45%),
+        linear-gradient(180deg, #f6faf4 0%, #eaf3e5 100%);
+    padding: 84px 24px 96px;
     border-top: 2px solid #65b32e;
     position: relative;
 }
@@ -139,42 +142,43 @@ body {
 
 .founders-header {
     text-align: center;
-    margin-bottom: 52px;
+    margin-bottom: 56px;
 }
 
 .founders-eyebrow {
     display: inline-block;
     font-size: 11.5px;
     font-weight: 800;
-    letter-spacing: 2.2px;
-    color: #2f6d16;
-    background-color: #e4f2dd;
-    border: 1px solid #b8d9aa;
-    padding: 5px 14px;
+    letter-spacing: 2.4px;
+    color: #1c5709;
+    background-color: #ffffff;
+    border: 1px solid #b5d9a5;
+    padding: 6px 16px;
     margin-bottom: 14px;
     text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(18, 69, 0, 0.06);
 }
 
 .founders-header h2 {
-    font-size: 36px;
+    font-size: 38px;
     font-weight: 800;
-    color: #124500;
-    letter-spacing: 1px;
+    color: #0e3800;
+    letter-spacing: 1.2px;
     margin: 0 0 14px;
     line-height: 1.15;
 }
 
 .founders-title-rule {
-    width: 64px;
+    width: 72px;
     height: 4px;
-    background-color: #65b32e;
+    background: linear-gradient(90deg, #124500 0%, #65b32e 100%);
     margin: 0 auto 18px;
 }
 
 .founders-header p {
-    font-size: 15.5px;
-    color: #465d3f;
-    max-width: 660px;
+    font-size: 16px;
+    color: #3f5738;
+    max-width: 680px;
     margin: 0 auto;
     line-height: 1.65;
 }
@@ -182,32 +186,33 @@ body {
 .founders-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 36px;
+    gap: 38px;
     align-items: stretch;
 }
 
 .founder-card {
-    background-color: #ffffff;
-    border: 1px solid #c5d9bc;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfdf9 100%);
+    border: 1px solid #cce0c3;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: 0 14px 36px rgba(18, 69, 0, 0.08);
-    transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+    box-shadow: 0 18px 44px rgba(14, 56, 0, 0.09);
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 .founder-card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 24px 52px rgba(18, 69, 0, 0.16);
+    transform: translateY(-7px);
+    box-shadow: 0 28px 60px rgba(14, 56, 0, 0.16);
     border-color: #65b32e;
 }
 
 .founder-card-banner {
-    height: 112px;
+    height: 118px;
     width: 100%;
     background:
-        radial-gradient(circle at 80% 20%, rgba(163, 230, 53, 0.28) 0%, transparent 55%),
-        linear-gradient(135deg, #0d3300 0%, #1d570b 52%, #65b32e 100%);
+        radial-gradient(circle at 82% 18%, rgba(163, 230, 53, 0.32) 0%, transparent 52%),
+        radial-gradient(circle at 18% 85%, rgba(101, 179, 46, 0.25) 0%, transparent 50%),
+        linear-gradient(135deg, #0a2b00 0%, #174f07 50%, #3d8f19 100%);
     border-bottom: 3px solid #65b32e;
     flex-shrink: 0;
 }
@@ -216,7 +221,7 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-top: -102px;
+    margin-top: -106px;
     padding: 0 24px;
     position: relative;
     z-index: 2;
@@ -230,13 +235,13 @@ body {
     border: 5px solid #ffffff;
     outline: 3.5px solid #65b32e;
     overflow: hidden;
-    box-shadow: 0 12px 30px rgba(18, 69, 0, 0.22);
+    box-shadow: 0 14px 34px rgba(14, 56, 0, 0.24);
     flex-shrink: 0;
-    transition: box-shadow 0.3s ease, outline-color 0.3s ease;
+    transition: box-shadow 0.3s ease, outline-color 0.3s ease, transform 0.3s ease;
 }
 
 .founder-card:hover .founder-photo-wrap {
-    box-shadow: 0 16px 36px rgba(101, 179, 46, 0.32);
+    box-shadow: 0 18px 42px rgba(101, 179, 46, 0.34);
     outline-color: #124500;
 }
 
@@ -255,19 +260,30 @@ body {
 
 .founder-role-badge {
     margin-top: 16px;
-    display: inline-block;
-    background-color: #124500;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, #103d00 0%, #24680d 100%);
     color: #ffffff;
     font-size: 11px;
     font-weight: 800;
-    letter-spacing: 1.8px;
-    padding: 6px 16px;
+    letter-spacing: 2px;
+    padding: 6px 18px;
     text-transform: uppercase;
-    box-shadow: 0 4px 10px rgba(18, 69, 0, 0.14);
+    box-shadow: 0 4px 12px rgba(18, 69, 0, 0.18);
+}
+
+.founder-role-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #a3e635;
+    display: inline-block;
 }
 
 .founder-info {
-    padding: 18px 32px 34px;
+    padding: 18px 32px 36px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -276,35 +292,35 @@ body {
 }
 
 .founder-name-row h3 {
-    font-size: 26px;
+    font-size: 27px;
     font-weight: 800;
-    color: #124500;
+    color: #0e3800;
     margin: 0 0 6px;
     letter-spacing: 0.2px;
 }
 
 .founder-role-line {
     display: block;
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 700;
-    color: #3f7e1c;
+    color: #367814;
     letter-spacing: 0.3px;
 }
 
 .founder-divider {
-    width: 48px;
+    width: 52px;
     height: 3px;
-    background-color: #65b32e;
+    background: linear-gradient(90deg, #124500 0%, #65b32e 100%);
     margin: 16px auto;
 }
 
 .founder-bio {
     font-size: 15px;
-    color: #465343;
-    line-height: 1.7;
+    color: #42523f;
+    line-height: 1.72;
     margin: 0 0 22px;
     flex: 1;
-    max-width: 420px;
+    max-width: 430px;
 }
 
 .founder-pillars {
@@ -314,17 +330,24 @@ body {
     gap: 8px;
     padding-top: 18px;
     width: 100%;
-    border-top: 1px solid #e4eee0;
+    border-top: 1px solid #e1ede0;
 }
 
 .founder-pillars span {
     font-size: 12px;
     font-weight: 700;
-    color: #164406;
-    background-color: #eef6ea;
-    border: 1px solid #c5deba;
+    color: #154205;
+    background-color: #edf7e8;
+    border: 1px solid #bddaaF;
     padding: 6px 12px;
     letter-spacing: 0.2px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.founder-pillars span:hover {
+    background-color: #dff0d6;
+    border-color: #65b32e;
+    color: #0e3800;
 }
 
 .founder-links {
@@ -336,26 +359,26 @@ body {
 
 .founder-linkedin-btn {
     display: inline-block;
-    min-width: 210px;
-    background-color: #124500;
+    min-width: 224px;
+    background: linear-gradient(135deg, #103d00 0%, #24680d 100%);
     color: #ffffff;
     border: 1px solid #124500;
     font-size: 12.5px;
     font-weight: 800;
-    letter-spacing: 0.8px;
-    padding: 12px 24px;
+    letter-spacing: 0.9px;
+    padding: 12px 26px;
     text-decoration: none;
     text-transform: uppercase;
-    box-shadow: 0 6px 16px rgba(18, 69, 0, 0.16);
-    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 8px 18px rgba(18, 69, 0, 0.2);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .founder-linkedin-btn:hover {
-    background-color: #65b32e;
+    background: linear-gradient(135deg, #4b941d 0%, #65b32e 100%);
     border-color: #65b32e;
     color: #ffffff;
     transform: translateY(-2px);
-    box-shadow: 0 10px 22px rgba(101, 179, 46, 0.28);
+    box-shadow: 0 12px 24px rgba(101, 179, 46, 0.32);
 }
 
 @media (max-width: 820px) {
