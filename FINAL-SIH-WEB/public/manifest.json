@@ -1,7 +1,7 @@
 {
-  "name": "EnviroX - AI Smart Farming Assistant",
-  "short_name": "EnviroX Farm",
-  "description": "Field-deployable AI Smart Farming Assistant for Indian agriculture. Detects crop diseases, pests, nutrient deficiencies, and irrigation needs.",
+  "name": "IOTREX — Smart Agriculture & AI Crop Monitoring",
+  "short_name": "IOTREX",
+  "description": "IOTREX Smart Farming platform for Indian agriculture. Live ESP32-S3 telemetry, YOLO11 crop disease, endangered flora & pest detection, trilingual Neural Voice, and Kisan Khata.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
