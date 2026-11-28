@@ -112,16 +112,18 @@ const About = () => {
                     </div>
 
                     <div className="founders-grid">
-                        {/* Founder 1: Oswaldo Gracias */}
+                        {/* Founder 1: Oswaldo Peter Gracias */}
                         <article className="founder-card">
-                            <div className="founder-photo-wrap">
-                                <div className="founder-photo-accent" />
-                                <img
-                                    src="/Photos/founder-oswaldo.jpg"
-                                    alt="Oswaldo Gracias — Founder, IOTREX"
-                                    loading="lazy"
-                                />
-                                <span className="founder-photo-tag">
+                            <div className="founder-card-banner" />
+                            <div className="founder-avatar-section">
+                                <div className="founder-photo-wrap">
+                                    <img
+                                        src="/Photos/founder-oswaldo.jpg"
+                                        alt="Oswaldo Peter Gracias — Founder, IOTREX"
+                                        loading="lazy"
+                                    />
+                                </div>
+                                <span className="founder-role-badge">
                                     {L('FOUNDER', 'संस्थापक', 'संस्थापक')}
                                 </span>
                             </div>
@@ -131,9 +133,9 @@ const About = () => {
                                     <h3>Oswaldo Peter Gracias</h3>
                                     <span className="founder-role-line">
                                         {L(
-                                            'Founder — Technical & Business',
-                                            'संस्थापक — तकनीकी एवं व्यवसाय',
-                                            'संस्थापक — तांत्रिक व व्यवसाय'
+                                            'Technical & Business',
+                                            'तकनीकी एवं व्यवसाय',
+                                            'तांत्रिक व व्यवसाय'
                                         )}
                                     </span>
                                 </div>
@@ -170,14 +172,16 @@ const About = () => {
 
                         {/* Founder 2: Tarannum Malik */}
                         <article className="founder-card">
-                            <div className="founder-photo-wrap">
-                                <div className="founder-photo-accent" />
-                                <img
-                                    src="/Photos/founder-tarannum.jpg"
-                                    alt="Tarannum Malik — Founder, IOTREX"
-                                    loading="lazy"
-                                />
-                                <span className="founder-photo-tag">
+                            <div className="founder-card-banner" />
+                            <div className="founder-avatar-section">
+                                <div className="founder-photo-wrap">
+                                    <img
+                                        src="/Photos/founder-tarannum.jpg"
+                                        alt="Tarannum Malik — Founder, IOTREX"
+                                        loading="lazy"
+                                    />
+                                </div>
+                                <span className="founder-role-badge">
                                     {L('FOUNDER', 'संस्थापक', 'संस्थापक')}
                                 </span>
                             </div>
@@ -187,9 +191,9 @@ const About = () => {
                                     <h3>Tarannum Malik</h3>
                                     <span className="founder-role-line">
                                         {L(
-                                            'Founder — Business Management & Marketing',
-                                            'संस्थापक — व्यवसाय प्रबंधन एवं मार्केटिंग',
-                                            'संस्थापक — व्यवसाय व्यवस्थापन व मार्केटिंग'
+                                            'Business Management & Marketing',
+                                            'व्यवसाय प्रबंधन एवं मार्केटिंग',
+                                            'व्यवसाय व्यवस्थापन व मार्केटिंग'
                                         )}
                                     </span>
                                 </div>
