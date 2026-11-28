@@ -39,7 +39,28 @@ const tunnels = {
     ai: { name: 'YOLO11 AI Inference Server', target: aiLocalUrl, url: null }
 };
 
+async function syncTunnelsToMongo() {
+    if (!process.env.MONGODB_URI) return;
+    try {
+        const { getMongoDb } = await import('../server/mongoDb.js');
+        const db = await getMongoDb();
+        if (!db) return;
+        const update = { updatedAt: new Date().toISOString() };
+        if (tunnels.camera.streamUrl) update.cameraStreamUrl = tunnels.camera.streamUrl;
+        if (tunnels.ai.url) update.aiServerUrl = tunnels.ai.url;
+        await db.collection('system_runtime_config').updateOne(
+            { _id: 'cloud_tunnels' },
+            { $set: update },
+            { upsert: true }
+        );
+        console.log('🍃 [MongoDB Sync] Saved live Cloudflare tunnel URLs to IOTrex.system_runtime_config');
+    } catch (err) {
+        console.warn(`⚠️  [MongoDB Sync Warning] ${err.message}`);
+    }
+}
+
 async function registerOnRender(key, tunnelUrl) {
+    await syncTunnelsToMongo();
     if (!renderApiUrl) return;
     const apiKey = process.env.ENVIROX_API_KEY || '';
     const headers = { 'Content-Type': 'application/json' };

@@ -221,6 +221,37 @@ export function createApiMiddleware() {
             startContinuousMetaDaemon();
             startTelegramPollingDaemon();
         }
+        const isBuildStep = process.argv.some(a => a === 'build');
+        if (!isBuildStep) {
+            const syncCloudTunnelsFromMongo = async () => {
+                try {
+                    const { getMongoDb } = await import('./mongoDb.js');
+                    const db = await getMongoDb();
+                    if (!db) return;
+                    const doc = await db.collection('system_runtime_config').findOne({ _id: 'cloud_tunnels' });
+                    if (!doc) return;
+                    if (doc.aiServerUrl && isSafeOutboundUrl(doc.aiServerUrl)) {
+                        const cleanAi = String(doc.aiServerUrl).trim().replace(/\/+$/, '');
+                        if (cleanAi !== runtimeAiServerUrl) {
+                            runtimeAiServerUrl = cleanAi;
+                            console.log(`☁️  [Cloud Sync] Updated AI_SERVER_URL from MongoDB -> ${runtimeAiServerUrl}`);
+                        }
+                    }
+                    if (doc.cameraStreamUrl && isSafeOutboundUrl(doc.cameraStreamUrl)) {
+                        const { getESP32Status, setESP32StreamUrl } = await import('./esp32SerialService.js');
+                        const current = getESP32Status()?.streamUrl;
+                        const cleanCam = String(doc.cameraStreamUrl).trim();
+                        if (cleanCam !== current) {
+                            setESP32StreamUrl(cleanCam);
+                            console.log(`☁️  [Cloud Sync] Updated Camera Stream URL from MongoDB -> ${cleanCam}`);
+                        }
+                    }
+                } catch (_err) { }
+            };
+            syncCloudTunnelsFromMongo();
+            const tunnelSyncTimer = setInterval(syncCloudTunnelsFromMongo, 15000);
+            if (tunnelSyncTimer.unref) tunnelSyncTimer.unref();
+        }
     }
 
     return async (req, res, next) => {
