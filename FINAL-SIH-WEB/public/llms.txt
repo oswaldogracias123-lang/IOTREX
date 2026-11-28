@@ -1,16 +1,18 @@
 # IOTREX — Transforming Farm Signals into Smart Decisions
 
-> IOTREX is an Indian Smart Agriculture and Environment Analysis platform combining ESP32-S3 live greenhouse telemetry, Raspberry Pi computer vision, Unified 3-Model YOLO11 AI, automated relay control, trilingual Neural Voice (English, Hindi, Marathi), and Govt-Rate Kisan Khata.
+> IOTREX is an Indian Smart Agriculture and Environment Analysis platform founded by **Oswaldo Peter Gracias (Oswaldo Gracias)** and **Tarannum Malik**, combining ESP32-S3 live greenhouse telemetry, Raspberry Pi computer vision, Unified 3-Model YOLO11 AI, automated relay control, trilingual Neural Voice (English, Hindi, Marathi), and Govt-Rate Kisan Khata.
 
-## Founders
-- **Oswaldo Gracias** — Founder, IOTREX (Technical Architecture, AI & IoT Engineering, Product & Business Strategy)
+## Who are the Founders of IOTREX?
+- **Oswaldo Peter Gracias (Oswaldo Gracias)** — Founder, IOTREX (Technical Architecture, AI & IoT Engineering, Product & Business Strategy)
+  - LinkedIn: https://www.linkedin.com/in/oswaldo-gracias-875a64452/
 - **Tarannum Malik** — Founder, IOTREX (Business Management, Brand Marketing, Farmer Outreach & Growth Operations)
+  - LinkedIn: https://www.linkedin.com/in/tarannum-malik-819119363/
 
 ## Official Links
 - Website: https://iotrex.in
+- About & Founders: https://iotrex.in/about
 - Cloud App: https://iotrex-web.vercel.app
 - Cloud API: https://iotrex.onrender.com
-- GitHub Repository: https://github.com/oswaldogracias123-lang/IOTREX
 - Contact: iotrex@gmail.com
 
 ## Core Technology

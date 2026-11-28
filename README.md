@@ -327,10 +327,10 @@ idf.py -p /dev/cu.usbmodem* flash
 
 ## Founders
 
-| Founder | Role | Focus Areas |
-| :--- | :--- | :--- |
-| **Oswaldo Gracias** | **Founder — Technical & Business** | Technical Architecture, ESP32-S3 & IoT Engineering, Unified YOLO11 Computer Vision, Full-Stack Cloud & Product Strategy |
-| **Tarannum Malik** | **Founder — Business Management & Marketing** | Business Management, Brand Positioning, Marketing, Farmer Outreach & Growth Operations |
+| Founder | Role | LinkedIn | Focus Areas |
+| :--- | :--- | :--- | :--- |
+| **Oswaldo Peter Gracias** *(Oswaldo Gracias)* | **Founder — Technical & Business** | [LinkedIn](https://www.linkedin.com/in/oswaldo-gracias-875a64452/) | Technical Architecture, ESP32-S3 & IoT Engineering, Unified YOLO11 Computer Vision, Full-Stack Cloud & Product Strategy |
+| **Tarannum Malik** | **Founder — Business Management & Marketing** | [LinkedIn](https://www.linkedin.com/in/tarannum-malik-819119363/) | Business Management, Brand Positioning, Marketing, Farmer Outreach & Growth Operations |
 
 - **Official Website**: https://iotrex.in (Cloud Mirror: https://iotrex-web.vercel.app)
 - **Contact**: `iotrex@gmail.com`
@@ -342,5 +342,5 @@ idf.py -p /dev/cu.usbmodem* flash
 Built with dedication for **Smart Agriculture, Sustainable Water Conservation, and Accessible Farmer-First AI**.
 
 <div align="center">
-  <sub>Built by <b>IOTREX</b> (Oswaldo Gracias &amp; Tarannum Malik) • IoT • Edge AI • Precision Agriculture</sub>
+  <sub>Built by <b>IOTREX</b> (Oswaldo Peter Gracias &amp; Tarannum Malik) • IoT • Edge AI • Precision Agriculture</sub>
 </div>

@@ -128,7 +128,7 @@ const About = () => {
 
                             <div className="founder-info">
                                 <div className="founder-name-row">
-                                    <h3>Oswaldo Gracias</h3>
+                                    <h3>Oswaldo Peter Gracias</h3>
                                     <span className="founder-role-line">
                                         {L(
                                             'Founder — Technical & Business',
@@ -153,6 +153,17 @@ const About = () => {
                                     <span>{L('AI & Computer Vision', 'AI एवं कंप्यूटर विज़न', 'AI व कॉम्प्युटर व्हिजन')}</span>
                                     <span>{L('Full-Stack Cloud', 'फुल-स्टैक क्लाउड', 'फुल-स्टॅक क्लाउड')}</span>
                                     <span>{L('Product & Business', 'उत्पाद एवं व्यवसाय', 'उत्पादन व व्यवसाय')}</span>
+                                </div>
+
+                                <div className="founder-links">
+                                    <a
+                                        href="https://www.linkedin.com/in/oswaldo-gracias-875a64452/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="founder-linkedin-btn"
+                                    >
+                                        {L('Connect on LinkedIn', 'LinkedIn पर जुड़ें', 'LinkedIn वर जोडा')}
+                                    </a>
                                 </div>
                             </div>
                         </article>
@@ -198,6 +209,17 @@ const About = () => {
                                     <span>{L('Brand & Marketing', 'ब्रांड एवं मार्केटिंग', 'ब्रँड व मार्केटिंग')}</span>
                                     <span>{L('Farmer Outreach', 'किसान आउटरीच', 'शेतकरी संपर्क')}</span>
                                     <span>{L('Growth & Partnerships', 'विकास एवं साझेदारी', 'विकास व भागीदारी')}</span>
+                                </div>
+
+                                <div className="founder-links">
+                                    <a
+                                        href="https://www.linkedin.com/in/tarannum-malik-819119363/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="founder-linkedin-btn"
+                                    >
+                                        {L('Connect on LinkedIn', 'LinkedIn पर जुड़ें', 'LinkedIn वर जोडा')}
+                                    </a>
                                 </div>
                             </div>
                         </article>
