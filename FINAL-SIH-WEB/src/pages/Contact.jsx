@@ -25,7 +25,7 @@ const Contact = () => {
                 <h4>{t('contact.desc')}</h4>
                 <p>
                     <strong>{t('contact.emailLabel')}</strong><br />
-                    iot19@gmail.com
+                    iotrex@gmail.com
                 </p>
                 <p>
                     <strong>{t('contact.phoneLabel')}</strong><br />

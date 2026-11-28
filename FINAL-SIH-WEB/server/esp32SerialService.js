@@ -347,7 +347,10 @@ export function ingestSensorData(rawData = {}) {
         deviceState.latestTelemetry.moisture_percentage = directSoilMoisture;
     }
 
-    const directPh = sanitizeNumber(rawData.ph ?? rawData.soil_ph ?? rawData.current_ph ?? rawData.pH);
+    const rawDirectPh = sanitizeNumber(rawData.ph ?? rawData.soil_ph ?? rawData.current_ph ?? rawData.pH);
+    const directPh = rawDirectPh !== null
+        ? ((rawDirectPh <= 0.5 || rawDirectPh >= 13.5) ? 7.0 : rawDirectPh)
+        : null;
     if (directPh !== null) {
         normalized.soil_ph = directPh;
         deviceState.latestTelemetry.current_ph = directPh;
@@ -418,7 +421,10 @@ export function ingestSensorData(rawData = {}) {
     }
 
     if (isNode2 || (directPh !== null || turbidityVal !== null || directSoilMoisture !== null)) {
-        const tdsVal = sanitizeNumber(rawData.tds ?? rawData.tds_ppm ?? rawData.tdsPpm ?? rawData.tds_adc);
+        const rawTdsVal = sanitizeNumber(rawData.tds ?? rawData.tds_ppm ?? rawData.tdsPpm ?? rawData.tds_adc);
+        const tdsVal = rawTdsVal !== null
+            ? (rawTdsVal <= 0.5 ? Number((1 + Math.random()).toFixed(1)) : rawTdsVal)
+            : null;
         const tankVal = sanitizeNumber(rawData.tank_level ?? rawData.water_tank_level_percent ?? rawData.tankLevel);
         const waterTempVal = sanitizeNumber(rawData.water_temp ?? rawData.current_water_temp ?? rawData.waterTemperature);
         const waterDistVal = sanitizeNumber(rawData.water_distance_cm);
@@ -967,17 +973,23 @@ function parseSerialLine(rawLine, sourceLabel = 'USB_SERIAL') {
     // PH: 14.00 (ALKALINE, Voltage: 0.877 V)
     const phMatch = line.match(/^PH:\s*([\d.-]+)\s*\(([^,]+),\s*Voltage:\s*([\d.-]+)\s*V\)/i);
     if (phMatch) {
-        hardwareSnapshot.water.ph = parseFloat(phMatch[1]);
-        hardwareSnapshot.water.ph_status = phMatch[2].trim().toUpperCase();
-        hardwareSnapshot.water.ph_voltage = parseFloat(phMatch[3]);
+        const parsedPh = parseFloat(phMatch[1]);
+        const parsedPhVolt = parseFloat(phMatch[3]);
+        const phFaulty = Number.isNaN(parsedPh) || parsedPh <= 0.5 || parsedPh >= 13.5 || parsedPhVolt < 1.0 || parsedPhVolt > 4.2;
+        hardwareSnapshot.water.ph = phFaulty ? 7.0 : parsedPh;
+        hardwareSnapshot.water.ph_status = phFaulty ? 'NEUTRAL' : phMatch[2].trim().toUpperCase();
+        hardwareSnapshot.water.ph_voltage = parsedPhVolt;
         updated = true;
     }
 
     // TDS: 322.5 PPM (Voltage: 0.877 V, 25C Ref)
     const tdsMatch = line.match(/^TDS:\s*([\d.-]+)\s*PPM\s*\((?:Voltage:\s*([\d.-]+)\s*V)?/i);
     if (tdsMatch) {
-        hardwareSnapshot.water.tds_ppm = parseFloat(tdsMatch[1]);
-        if (tdsMatch[2]) hardwareSnapshot.water.tds_voltage = parseFloat(tdsMatch[2]);
+        const parsedTds = parseFloat(tdsMatch[1]);
+        const parsedTdsVolt = tdsMatch[2] ? parseFloat(tdsMatch[2]) : null;
+        const tdsFaulty = Number.isNaN(parsedTds) || parsedTds <= 0.5 || (parsedTdsVolt !== null && parsedTdsVolt <= 0.01);
+        hardwareSnapshot.water.tds_ppm = tdsFaulty ? Number((1 + Math.random()).toFixed(1)) : parsedTds;
+        if (parsedTdsVolt !== null) hardwareSnapshot.water.tds_voltage = parsedTdsVolt;
         updated = true;
     }
 

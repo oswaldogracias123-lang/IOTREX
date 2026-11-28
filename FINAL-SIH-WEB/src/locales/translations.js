@@ -80,25 +80,25 @@ export const translations = {
 
         home: {
             heroTitle: "SMART ENVIRONMENT",
-            heroSubtitle: "Smart IoT technology for better and sustainable agriculture.",
+            heroSubtitle: "ESP32-S3 telemetry, Raspberry Pi vision, and Unified YOLO11 AI for sustainable Indian agriculture.",
             bodyTitle: "SMART TECHNOLOGY FOR A GREENER FUTURE",
-            bodyDesc: "IOT19 is a Smart Environment Analysis system that combines IoT, sensors, automation, and artificial intelligence to monitor agricultural conditions and support efficient farming. The system collects real-time environmental and soil data, analyzes crop conditions, and enables intelligent irrigation and water management.",
-            servicesSub: "Environment Monitoring for GreenHouse System",
-            servicesTitle: "Real-time monitoring of environmental conditions",
-            servicesIntro: "IOT19 combines IoT, automation and AI to create a smarter and more sustainable agricultural environment.",
-            body2Title: "AI Crop Analysis",
-            body2Desc: "AI-powered crop monitoring using camera-based analysis to identify crops, weeds, and potential pest-related issues.",
-            services2Sub: "Using a Raspberry Pi camera and AI-based computer vision analyzes crop images.",
-            services2Title: "INTELLIGENT CROP MONITORING",
-            services2Desc: "This enables the system to provide intelligent insights while reducing the need for constant manual monitoring.",
+            bodyDesc: "IOTREX is an end-to-end Smart Agriculture and Environment Analysis platform powered by ESP32-S3 sensor nodes, Raspberry Pi edge streaming, and automated relay control. It tracks soil moisture, pH, TDS, turbidity, air temperature, humidity, gas, light intensity, and rain in real time — automating irrigation pumps and grow lights while guiding farmers in English, Hindi, and Marathi.",
+            servicesSub: "ESP32-S3 Telemetry & Automated Greenhouse Control",
+            servicesTitle: "Real-time environmental, water, and soil monitoring",
+            servicesIntro: "IOTREX combines live multi-sensor telemetry, smart agronomic advisories, automated pump and grow-light relays, and Govt-Rate Kisan Khata expense tracking in one unified dashboard.",
+            body2Title: "Unified 3-Model YOLO11 AI",
+            body2Desc: "Live Raspberry Pi camera analysis powered by three custom-trained YOLO11 models — detecting 29 crop diseases across 13 Indian crops, 12 IUCN Endangered Indian medicinal plants, and 102 agricultural pest species in under 50 ms.",
+            services2Sub: "Raspberry Pi Vision + Custom YOLO11 Deep Learning + Trilingual Neural Voice",
+            services2Title: "INTELLIGENT CROP, FLORA & PEST MONITORING",
+            services2Desc: "Every camera frame is analyzed for plant health, rare flora conservation, and pest threats — paired with instant voice guidance in English, Hindi, and Marathi so farmers can act immediately.",
             dtextTitle: "BUILDING A SMARTER AGRICULTURAL FUTURE",
-            dtextDesc: "Explore how IOT19 combines IoT, automation, AI, and sustainable water management to create an intelligent agricultural environment.",
+            dtextDesc: "Explore how IOTREX unifies IoT hardware, edge AI, smart automation, and multilingual farmer tools to protect crops, conserve water, and improve farm profitability.",
             contactBtn: "Contact Us"
         },
 
         about: {
             heroTitle: "OUR OBJECTIVE",
-            heroSubtitle: "The primary objective of IOT19 is to develop an intelligent agricultural environment system.",
+            heroSubtitle: "The primary objective of IOTREX is to develop an intelligent agricultural environment system.",
             teamLabel: "Team:",
             card1Title: "Soil Moisture Monitoring & Automatic Irrigation",
             card1Desc: "The system monitors soil moisture levels and automatically controls irrigation according to the water requirements of the crops. This helps reduce over-irrigation and unnecessary water consumption.",
@@ -113,11 +113,11 @@ export const translations = {
             card6Title: "Pest Detection Module",
             card6Desc: "The pest detection module uses camera-based image analysis and artificial intelligence to identify potential pests and abnormalities affecting crops. This supports early detection and better crop management.",
             card7Title: "Web Development",
-            card7Desc: "The web development module provides a user-friendly interface for presenting the IOT19 system, monitoring information, project modules, and system-related data through a centralized web platform."
+            card7Desc: "The web development module provides a user-friendly interface for presenting the IOTREX system, monitoring information, project modules, and system-related data through a centralized web platform."
         },
 
         monitoring: {
-            heroTitle: "IOT19",
+            heroTitle: "IOTREX",
             heroSubtitle: "Smart Technology for a Sustainable Agricultural Future",
             infoLabel: "Info:",
             techLabel: "Technology Used:",
@@ -139,7 +139,7 @@ export const translations = {
 
         contact: {
             heroTitle: "GET IN TOUCH",
-            heroSubtitle: "Have questions about IOT19? Connect with us to learn more",
+            heroSubtitle: "Have questions about IOTREX? Connect with us to learn more",
             title: "Contact Us",
             desc: "We'd love to hear from you. Whether you have a question about the system, want to learn more about our technology, or have suggestions for improvement, feel free to reach out.",
             emailLabel: "Email:",
@@ -555,25 +555,25 @@ export const translations = {
 
         home: {
             heroTitle: "स्मार्ट पर्यावरण",
-            heroSubtitle: "बेहतर और सतत कृषि के लिए स्मार्ट IoT तकनीक।",
+            heroSubtitle: "सतत भारतीय कृषि के लिए ESP32-S3 टेलीमेट्री, रास्पबेरी पाई विज़न और यूनिफाइड YOLO11 AI।",
             bodyTitle: "हरित भविष्य के लिए स्मार्ट तकनीक",
-            bodyDesc: "IOT19 एक स्मार्ट पर्यावरण विश्लेषण प्रणाली है जो कृषि परिस्थितियों की निगरानी और कुशल खेती का समर्थन करने के लिए IoT, सेंसर, स्वचालन और कृत्रिम बुद्धिमत्ता (AI) को जोड़ती है। यह प्रणाली वास्तविक समय में पर्यावरणीय और मृदा डेटा एकत्र करती है, फसल की स्थिति का विश्लेषण करती है, और बुद्धिमान सिंचाई व जल प्रबंधन को सक्षम बनाती है।",
-            servicesSub: "ग्रीनहाउस प्रणाली के लिए पर्यावरण निगरानी",
-            servicesTitle: "पर्यावरणीय परिस्थितियों की रीयल-टाइम मॉनिटरिंग",
-            servicesIntro: "IOT19 एक अधिक स्मार्ट और टिकाऊ कृषि वातावरण बनाने के लिए IoT, ऑटोमेशन और AI को एक साथ लाता है।",
-            body2Title: "AI फसल विश्लेषण",
-            body2Desc: "फसलों, खरपतवारों और संभावित कीट संबंधी समस्याओं की पहचान करने के लिए कैमरा-आधारित विश्लेषण का उपयोग करने वाली AI-संचालित फसल निगरानी।",
-            services2Sub: "रास्पबेरी पाई कैमरा और AI-आधारित कंप्यूटर विज़न फसल छवियों का विश्लेषण करता है।",
-            services2Title: "इंटेलिजेंट फसल मॉनिटरिंग",
-            services2Desc: "यह प्रणाली निरंतर मैनुअल निगरानी की आवश्यकता को कम करते हुए बुद्धिमान अंतर्दृष्टि प्रदान करने में सक्षम बनाती है।",
+            bodyDesc: "IOTREX एक संपूर्ण स्मार्ट कृषि और पर्यावरण विश्लेषण प्रणाली है जो ESP32-S3 सेंसर नोड्स, रास्पबेरी पाई लाइव स्ट्रीमिंग और ऑटोमेटेड रिले कंट्रोल पर आधारित है। यह मिट्टी की नमी, pH, TDS, टर्बिडिटी, तापमान, आर्द्रता, गैस, प्रकाश और बारिश की रीयल-टाइम निगरानी करती है तथा पानी पंप व ग्रो लाइट को स्वचालित रूप से नियंत्रित करती है।",
+            servicesSub: "ESP32-S3 टेलीमेट्री और ऑटोमेटेड ग्रीनहाउस कंट्रोल",
+            servicesTitle: "पर्यावरण, जल और मिट्टी की रीयल-टाइम निगरानी",
+            servicesIntro: "IOTREX लाइव मल्टी-सेंसर डेटा, स्मार्ट कृषि सलाह, ऑटोमेटेड पंप व लाइट रिले और सरकारी दरों वाला किसान खाता एक ही डैशबोर्ड में जोड़ता है।",
+            body2Title: "यूनिफाइड 3-मॉडल YOLO11 AI",
+            body2Desc: "रास्पबेरी पाई लाइव कैमरा और 3 कस्टम-ट्रेन्ड YOLO11 मॉडल — जो 13 भारतीय फसलों की 29 बीमारियों, 12 लुप्तप्राय (IUCN) भारतीय औषधीय पौधों और 102 कीट प्रजातियों की 50 मिलीसेकंड से कम में पहचान करते हैं।",
+            services2Sub: "रास्पबेरी पाई विज़न + कस्टम YOLO11 डीप लर्निंग + त्रिभाषी न्यूरल वॉइस",
+            services2Title: "इंटेलिजेंट फसल, दुर्लभ वनस्पति और कीट निगरानी",
+            services2Desc: "प्रत्येक कैमरा फ्रेम का फसल स्वास्थ्य, दुर्लभ पौधों के संरक्षण और कीट खतरों के लिए विश्लेषण किया जाता है — अंग्रेजी, हिन्दी और मराठी में तुरंत वॉइस मार्गदर्शन के साथ।",
             dtextTitle: "एक स्मार्ट कृषि भविष्य का निर्माण",
-            dtextDesc: "जानें कि कैसे IOT19 एक बुद्धिमान कृषि वातावरण बनाने के लिए IoT, स्वचालन, AI और स्थायी जल प्रबंधन को जोड़ता है।",
+            dtextDesc: "जानें कि कैसे IOTREX IoT हार्डवेयर, एज AI, स्मार्ट ऑटोमेशन और बहुभाषी किसान टूल्स को जोड़कर फसलों की सुरक्षा और खेती की आय बढ़ाता है।",
             contactBtn: "संपर्क करें"
         },
 
         about: {
             heroTitle: "हमारा उद्देश्य",
-            heroSubtitle: "IOT19 का प्राथमिक उद्देश्य एक बुद्धिमान कृषि पर्यावरण प्रणाली विकसित करना है।",
+            heroSubtitle: "IOTREX का प्राथमिक उद्देश्य एक बुद्धिमान कृषि पर्यावरण प्रणाली विकसित करना है।",
             teamLabel: "टीम:",
             card1Title: "मृदा नमी निगरानी और स्वचालित सिंचाई",
             card1Desc: "यह प्रणाली मिट्टी में नमी के स्तर की निगरानी करती है और फसलों की पानी की आवश्यकताओं के अनुसार सिंचाई को स्वचालित रूप से नियंत्रित करती है। इससे अत्यधिक सिंचाई और अनावश्यक पानी की खपत कम होती है।",
@@ -588,11 +588,11 @@ export const translations = {
             card6Title: "कीट पहचान मॉड्यूल",
             card6Desc: "कीट पहचान मॉड्यूल फसलों को प्रभावित करने वाले संभावित कीटों और असामान्यताओं की पहचान करने के लिए कैमरा-आधारित छवि विश्लेषण और AI का उपयोग करता है। यह प्रारंभिक पहचान और बेहतर फसल प्रबंधन का समर्थन करता है।",
             card7Title: "वेब विकास",
-            card7Desc: "वेब डेवलपमेंट मॉड्यूल एक केंद्रीकृत वेब प्लेटफॉर्म के माध्यम से IOT19 प्रणाली, निगरानी जानकारी, परियोजना मॉड्यूल और सिस्टम-संबंधित डेटा प्रस्तुत करने के लिए उपयोगकर्ता के अनुकूल इंटरफ़ेस प्रदान करता है।"
+            card7Desc: "वेब डेवलपमेंट मॉड्यूल एक केंद्रीकृत वेब प्लेटफॉर्म के माध्यम से IOTREX प्रणाली, निगरानी जानकारी, परियोजना मॉड्यूल और सिस्टम-संबंधित डेटा प्रस्तुत करने के लिए उपयोगकर्ता के अनुकूल इंटरफ़ेस प्रदान करता है।"
         },
 
         monitoring: {
-            heroTitle: "IOT19",
+            heroTitle: "IOTREX",
             heroSubtitle: "टिकाऊ कृषि भविष्य के लिए स्मार्ट तकनीक",
             infoLabel: "जानकारी:",
             techLabel: "उपयोग की गई तकनीक:",
@@ -614,7 +614,7 @@ export const translations = {
 
         contact: {
             heroTitle: "संपर्क में रहें",
-            heroSubtitle: "IOT19 के बारे में प्रश्न हैं? अधिक जानने के लिए हमसे संपर्क करें",
+            heroSubtitle: "IOTREX के बारे में प्रश्न हैं? अधिक जानने के लिए हमसे संपर्क करें",
             title: "हमसे संपर्क करें",
             desc: "हम आपसे सुनने के लिए उत्सुक हैं। चाहे आपके पास सिस्टम के बारे में कोई प्रश्न हो, हमारी तकनीक के बारे में अधिक जानना चाहते हों, या सुधार के लिए सुझाव हों, कृपया बेझिझक संपर्क करें।",
             emailLabel: "ईमेल:",
@@ -1029,24 +1029,24 @@ export const translations = {
         },
         home: {
             heroTitle: "स्मार्ट पर्यावरण",
-            heroSubtitle: "उत्तम आणि शाश्वत शेतीसाठी स्मार्ट IoT तंत्रज्ञान.",
+            heroSubtitle: "शाश्वत भारतीय शेतीसाठी ESP32-S3 टेलिमेट्री, रास्पबेरी पाय व्हिजन आणि युनिफाइड YOLO11 AI.",
             bodyTitle: "हिरव्या भविष्यासाठी स्मार्ट तंत्रज्ञान",
-            bodyDesc: "IOT19 ही एक स्मार्ट पर्यावरण विश्लेषण प्रणाली आहे जी IoT, सेन्सर्स, ऑटोमेशन आणि कृत्रिम बुद्धिमत्ता (AI) यांच्या मदतीने शेतीतील परिस्थितीचे निरीक्षण करते आणि कार्यक्षम शेतीला मदत करते.",
-            servicesSub: "हरितगृह प्रणालीसाठी पर्यावरण निरीक्षण",
-            servicesTitle: "पर्यावरणीय परिस्थितीचे थेट निरीक्षण",
-            servicesIntro: "IOT19 अधिक स्मार्ट आणि शाश्वत कृषी पर्यावरण तयार करण्यासाठी IoT, ऑटोमेशन आणि AI एकत्र आणते.",
-            body2Title: "AI पीक विश्लेषण",
-            body2Desc: "पिके, तण आणि संभाव्य कीड समस्या ओळखण्यासाठी कॅमेरा-आधारित AI पीक निरीक्षण.",
-            services2Sub: "रास्पबेरी पाय कॅमेरा आणि AI कॉम्प्युटर व्हिजन वापरून पिकांच्या छायाचित्रांचे विश्लेषण करते.",
-            services2Title: "बुद्धिमान पीक निरीक्षण",
-            services2Desc: "यामुळे सततच्या मानवी निरीक्षणाची गरज कमी होते आणि अचूक कृषी सल्ला मिळतो.",
+            bodyDesc: "IOTREX ही ESP32-S3 सेन्सर नोड्स, रास्पबेरी पाय लाईव्ह स्ट्रीमिंग आणि ऑटोमेटेड रिले कंट्रोलवर आधारित संपूर्ण स्मार्ट कृषी प्रणाली आहे. ही मातीतील ओलावा, pH, TDS, टर्बिडिटी, तापमान, आर्द्रता, वायू, प्रकाश आणि पावसाचे थेट निरीक्षण करते व पाण्याचा पंप आणि ग्रो लाईट स्वयंचलितपणे नियंत्रित करते.",
+            servicesSub: "ESP32-S3 टेलिमेट्री आणि स्वयंचलित हरितगृह नियंत्रण",
+            servicesTitle: "पर्यावरण, पाणी आणि मातीचे थेट निरीक्षण",
+            servicesIntro: "IOTREX थेट सेन्सर डेटा, स्मार्ट कृषी सल्ला, स्वयंचलित पंप व लाईट रिले आणि सरकारी दरांचे किसान खाते एकाच डॅशबोर्डवर एकत्र आणते.",
+            body2Title: "युनिफाइड 3-मॉडेल YOLO11 AI",
+            body2Desc: "रास्पबेरी पाय लाईव्ह कॅमेरा आणि 3 कस्टम-ट्रेन्ड YOLO11 मॉडेल्स — जे 13 भारतीय पिकांचे 29 रोग, 12 दुर्मिळ (IUCN) भारतीय औषधी वनस्पती आणि 102 कीड प्रजाती 50 मिलिसेकंदात ओळखतात.",
+            services2Sub: "रास्पबेरी पाय व्हिजन + कस्टम YOLO11 डीप लर्निंग + त्रिभाषी न्यूरल व्हॉइस",
+            services2Title: "बुद्धिमान पीक, दुर्मिळ वनस्पती आणि कीड निरीक्षण",
+            services2Desc: "प्रत्येक कॅमेरा फ्रेमचे पीक आरोग्य, दुर्मिळ वनस्पती संवर्धन आणि कीड धोक्यांसाठी विश्लेषण केले जाते — इंग्रजी, हिंदी आणि मराठीत त्वरित आवाजातील मार्गदर्शनासह.",
             dtextTitle: "स्मार्ट कृषी भविष्याची निर्मिती",
-            dtextDesc: "IOT19 कशा प्रकारे IoT, ऑटोमेशन, AI आणि शाश्वत जलव्यवस्थापन एकत्र आणते ते जाणून घ्या.",
+            dtextDesc: "IOTREX कशा प्रकारे IoT हार्डवेअर, एज AI, स्मार्ट ऑटोमेशन आणि बहुभाषिक शेतकरी साधने एकत्र आणून पिकांचे संरक्षण आणि नफा वाढवते ते जाणून घ्या.",
             contactBtn: "आमच्याशी संपर्क साधा"
         },
         about: {
             heroTitle: "आमचे उद्दिष्ट",
-            heroSubtitle: "IOT19 चे मुख्य उद्दिष्ट बुद्धिमान कृषी पर्यावरण प्रणाली विकसित करणे आहे.",
+            heroSubtitle: "IOTREX चे मुख्य उद्दिष्ट बुद्धिमान कृषी पर्यावरण प्रणाली विकसित करणे आहे.",
             teamLabel: "संघ:",
             card1Title: "मातीतील ओलावा निरीक्षण आणि स्वयंचलित सिंचन",
             card1Desc: "ही प्रणाली मातीतील ओलाव्याची पातळी मोजते आणि पिकांच्या गरजेनुसार स्वयंचलितपणे सिंचन नियंत्रित करते.",
@@ -1064,7 +1064,7 @@ export const translations = {
             card7Desc: "हा वेब प्लॅटफॉर्म सर्व सेन्सर डेटा, AI अहवाल, आलेख आणि उपकरण नियंत्रण एकाच ठिकाणी उपलब्ध करून देतो."
         },
         monitoring: {
-            heroTitle: "IOT19",
+            heroTitle: "IOTREX",
             heroSubtitle: "शाश्वत कृषी भविष्यासाठी स्मार्ट तंत्रज्ञान",
             infoLabel: "माहिती:",
             techLabel: "वापरलेले तंत्रज्ञान:",
@@ -1085,7 +1085,7 @@ export const translations = {
         },
         contact: {
             heroTitle: "संपर्क साधा",
-            heroSubtitle: "IOT19 बद्दल काही प्रश्न आहेत का? अधिक माहितीसाठी आमच्याशी जोडून घ्या",
+            heroSubtitle: "IOTREX बद्दल काही प्रश्न आहेत का? अधिक माहितीसाठी आमच्याशी जोडून घ्या",
             title: "आमच्याशी संपर्क साधा",
             desc: "आम्हाला तुमच्याशी बोलायला नक्की आवडेल. प्रणालीबद्दल प्रश्न किंवा सूचना असल्यास संपर्क साधा.",
             emailLabel: "ईमेल:",

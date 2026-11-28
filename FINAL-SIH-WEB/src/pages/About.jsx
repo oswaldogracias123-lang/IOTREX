@@ -5,7 +5,8 @@ import { useLanguage } from '../context/LanguageContext';
 import './About.css';
 
 const About = () => {
-    const { t } = useLanguage();
+    const { language, t } = useLanguage();
+    const L = (en, hi, mr) => (language === 'hi' ? hi : language === 'mr' ? mr : en);
 
     return (
         <div>
@@ -13,7 +14,7 @@ const About = () => {
             <Nav />
 
             <div className="hero-text">
-                <img src="/Photos/Team1.jpg" alt="Team" />
+                <img src="/Photos/field6.jpg" alt="IOTREX Smart Agriculture" />
                 <div className="hero-content">
                     <h1>{t('about.heroTitle')}</h1>
                     <p>{t('about.heroSubtitle')}</p>
@@ -23,114 +24,183 @@ const About = () => {
             <section className="section">
                 <div className="card1">
                     <div className="image1">
-                        <img src="/Photos/plant1.jpg" alt="Plant" />
+                        <img src="/Photos/WaterPump.jpg" alt="Soil Moisture and Automatic Irrigation" />
                     </div>
                     <div className="content1">
                         <h2>{t('about.card1Title')}</h2>
                         <p>{t('about.card1Desc')}</p>
-                        <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Antara Parab — 24302B0055<br />
-                            Isha Bongarde — 24302B0054<br />
-                            Bhumi Surve — 24302B0056
-                        </p>
                     </div>
                 </div>
 
                 <div className="card2">
                     <div className="image2">
-                        <img src="/Photos/WaterPump.jpg" alt="Water Pump" />
+                        <img src="/Photos/WtaerTank.jpg" alt="Water Quality Monitoring" />
                     </div>
                     <div className="content2">
                         <h2>{t('about.card2Title')}</h2>
                         <p>{t('about.card2Desc')}</p>
-                        <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Gayatri Chavan — 24302B0019<br />
-                            Harini Nadar — 24302B0020<br />
-                            Ayushi Shelar — 24302B0044
-                        </p>
                     </div>
                 </div>
 
                 <div className="card3">
                     <div className="image3">
-                        <img src="/Photos/team3.jpg" alt="Team 3" />
+                        <img src="/Photos/Lighttube.jpg" alt="Smart Grow Lighting and Light Intensity" />
                     </div>
                     <div className="content3">
                         <h2>{t('about.card3Title')}</h2>
                         <p>{t('about.card3Desc')}</p>
-                        <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Bhumi — 24302A0002<br />
-                            Kashan — 24302A0040
-                        </p>
                     </div>
                 </div>
 
                 <div className="card4">
                     <div className="image4">
-                        <img src="/Photos/crop7.jpg" alt="Crop 7" />
+                        <img src="/Photos/Leaf1.jpg" alt="Plant Disease and Endangered Flora AI" />
                     </div>
                     <div className="content4">
                         <h2>{t('about.card4Title')}</h2>
                         <p>{t('about.card4Desc')}</p>
-                        <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Edison — 24302A0027<br />
-                            Vamshi — 24302A0043<br />
-                            Harshal — 24302B0041<br />
-                            Shahnawaz — 24302B0048
-                        </p>
                     </div>
                 </div>
 
                 <div className="card5">
                     <div className="image5">
-                        <img src="/Photos/team4.jpg" alt="Team 4" />
+                        <img src="/Photos/Sensors1.jpg" alt="Atmospheric Temperature Humidity Gas and Rain Sensors" />
                     </div>
                     <div className="content5">
                         <h2>{t('about.card5Title')}</h2>
                         <p>{t('about.card5Desc')}</p>
-                        <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Tarannum — 24302A0025<br />
-                            Dhiraj — 24302A0004<br />
-                            Vidhi — 24302A0028<br />
-                            Gaurav — 24302A0067
-                        </p>
                     </div>
                 </div>
 
                 <div className="card6">
                     <div className="image6">
-                        <img src="/Photos/crop4.jpg" alt="Crop 4" />
+                        <img src="/Photos/crop4.jpg" alt="AI Pest Detection" />
                     </div>
                     <div className="content6">
                         <h2>{t('about.card6Title')}</h2>
                         <p>{t('about.card6Desc')}</p>
-                        <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Bavendan Nadar — 24302B0062<br />
-                            Swati Padhi — 25302B3007<br />
-                            Mohammed Sameer Shaikh — 24302B0061<br />
-                            Tanisha — 24302A0058
-                        </p>
                     </div>
                 </div>
 
                 <div className="card7">
                     <div className="image7">
-                        <img src="/Photos/laptop.jpg" alt="Laptop" />
+                        <img src="/Photos/Laptop8.jpg" alt="IOTREX Cloud Dashboard, Voice AI and Kisan Khata" />
                     </div>
                     <div className="content7">
                         <h2>{t('about.card7Title')}</h2>
                         <p>{t('about.card7Desc')}</p>
+                    </div>
+                </div>
+            </section>
+
+            {/* FOUNDERS SECTION */}
+            <section className="founders-section" data-no-translate="true">
+                <div className="founders-container">
+                    <div className="founders-header">
+                        <span className="founders-eyebrow">
+                            {L('LEADERSHIP · IOTREX', 'नेतृत्व · IOTREX', 'नेतृत्व · IOTREX')}
+                        </span>
+                        <h2>{L('MEET THE FOUNDERS', 'संस्थापकों से मिलें', 'संस्थापकांना भेटा')}</h2>
+                        <div className="founders-title-rule" />
                         <p>
-                            <b>{t('about.teamLabel')}</b><br />
-                            Yusuf — 24302A0006<br />
-                            Oswaldo — 24302A0014
+                            {L(
+                                'Building intelligent IoT hardware, edge AI, and farmer-first platforms that turn live greenhouse signals into profitable agricultural decisions.',
+                                'स्मार्ट IoT हार्डवेयर, एज AI और किसान-प्रथम तकनीक का निर्माण — जो लाइव ग्रीनहाउस डेटा को लाभदायक कृषि निर्णयों में बदलती है।',
+                                'स्मार्ट IoT हार्डवेअर, एज AI आणि शेतकरी-केंद्रित तंत्रज्ञानाची निर्मिती — जी थेट हरितगृह डेटाचे फायदेशीर कृषी निर्णयांमध्ये रूपांतर करते.'
+                            )}
                         </p>
+                    </div>
+
+                    <div className="founders-grid">
+                        {/* Founder 1: Oswaldo Gracias */}
+                        <article className="founder-card">
+                            <div className="founder-photo-wrap">
+                                <div className="founder-photo-accent" />
+                                <img
+                                    src="/Photos/founder-oswaldo.jpg"
+                                    alt="Oswaldo Gracias — Founder, IOTREX"
+                                    loading="lazy"
+                                />
+                                <span className="founder-photo-tag">
+                                    {L('FOUNDER', 'संस्थापक', 'संस्थापक')}
+                                </span>
+                            </div>
+
+                            <div className="founder-info">
+                                <div className="founder-name-row">
+                                    <h3>Oswaldo Gracias</h3>
+                                    <span className="founder-role-line">
+                                        {L(
+                                            'Founder — Technical & Business',
+                                            'संस्थापक — तकनीकी एवं व्यवसाय',
+                                            'संस्थापक — तांत्रिक व व्यवसाय'
+                                        )}
+                                    </span>
+                                </div>
+
+                                <div className="founder-divider" />
+
+                                <p className="founder-bio">
+                                    {L(
+                                        'Leads IOTREX end-to-end engineering, ESP32-S3 & Raspberry Pi hardware architecture, custom YOLO11 computer vision models, cloud telemetry, and overall product & business strategy.',
+                                        'IOTREX की संपूर्ण इंजीनियरिंग, ESP32-S3 और रास्पबेरी पाई हार्डवेयर आर्किटेक्चर, कस्टम YOLO11 कंप्यूटर विज़न मॉडल, क्लाउड टेलीमेट्री तथा उत्पाद व व्यवसाय रणनीति का नेतृत्व करते हैं।',
+                                        'IOTREX चे संपूर्ण अभियांत्रिकी, ESP32-S3 आणि रास्पबेरी पाय हार्डवेअर आर्किटेक्चर, कस्टम YOLO11 कॉम्प्युटर व्हिजन मॉडेल्स, क्लाउड टेलिमेट्री तसेच उत्पादन व व्यवसाय धोरणाचे नेतृत्व करतात.'
+                                    )}
+                                </p>
+
+                                <div className="founder-pillars">
+                                    <span>{L('IoT & Embedded Systems', 'IoT एवं एम्बेडेड सिस्टम', 'IoT व एम्बेडेड सिस्टम')}</span>
+                                    <span>{L('AI & Computer Vision', 'AI एवं कंप्यूटर विज़न', 'AI व कॉम्प्युटर व्हिजन')}</span>
+                                    <span>{L('Full-Stack Cloud', 'फुल-स्टैक क्लाउड', 'फुल-स्टॅक क्लाउड')}</span>
+                                    <span>{L('Product & Business', 'उत्पाद एवं व्यवसाय', 'उत्पादन व व्यवसाय')}</span>
+                                </div>
+                            </div>
+                        </article>
+
+                        {/* Founder 2: Tarannum Malik */}
+                        <article className="founder-card">
+                            <div className="founder-photo-wrap">
+                                <div className="founder-photo-accent" />
+                                <img
+                                    src="/Photos/founder-tarannum.jpg"
+                                    alt="Tarannum Malik — Founder, IOTREX"
+                                    loading="lazy"
+                                />
+                                <span className="founder-photo-tag">
+                                    {L('FOUNDER', 'संस्थापक', 'संस्थापक')}
+                                </span>
+                            </div>
+
+                            <div className="founder-info">
+                                <div className="founder-name-row">
+                                    <h3>Tarannum Malik</h3>
+                                    <span className="founder-role-line">
+                                        {L(
+                                            'Founder — Business Management & Marketing',
+                                            'संस्थापक — व्यवसाय प्रबंधन एवं मार्केटिंग',
+                                            'संस्थापक — व्यवसाय व्यवस्थापन व मार्केटिंग'
+                                        )}
+                                    </span>
+                                </div>
+
+                                <div className="founder-divider" />
+
+                                <p className="founder-bio">
+                                    {L(
+                                        'Drives IOTREX business management, brand positioning, digital & field marketing, strategic partnerships, and farmer adoption across regional agricultural communities.',
+                                        'IOTREX के व्यवसाय प्रबंधन, ब्रांड पोजिशनिंग, डिजिटल एवं फील्ड मार्केटिंग, रणनीतिक साझेदारी और क्षेत्रीय कृषि समुदायों में किसान आउटरीच का संचालन करती हैं।',
+                                        'IOTREX चे व्यवसाय व्यवस्थापन, ब्रँड पोझिशनिंग, डिजिटल व फील्ड मार्केटिंग, धोरणात्मक भागीदारी आणि प्रादेशिक कृषी समुदायांमध्ये शेतकरी प्रसाराचे नेतृत्व करतात.'
+                                    )}
+                                </p>
+
+                                <div className="founder-pillars">
+                                    <span>{L('Business Management', 'व्यवसाय प्रबंधन', 'व्यवसाय व्यवस्थापन')}</span>
+                                    <span>{L('Brand & Marketing', 'ब्रांड एवं मार्केटिंग', 'ब्रँड व मार्केटिंग')}</span>
+                                    <span>{L('Farmer Outreach', 'किसान आउटरीच', 'शेतकरी संपर्क')}</span>
+                                    <span>{L('Growth & Partnerships', 'विकास एवं साझेदारी', 'विकास व भागीदारी')}</span>
+                                </div>
+                            </div>
+                        </article>
                     </div>
                 </div>
             </section>
