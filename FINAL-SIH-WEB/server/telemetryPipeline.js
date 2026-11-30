@@ -5,20 +5,27 @@ import { getLatestSensorData } from './esp32SerialService.js';
 import dns from 'dns';
 
 const SENSOR_CACHE_KEY = 'live_telemetry_cache';
+let _cachedNetOnline = true;
+let _cachedNetCheckAt = 0;
 
 /**
- * Check if network is online (can resolve public DNS or connect out)
+ * Check if network is online (cached for 30s so /data never blocks on DNS)
  */
 export async function isNetworkOnline() {
+    if (process.env.CLOUD_MODE === 'true') return true;
+    if (Date.now() - _cachedNetCheckAt < 30000) return _cachedNetOnline;
     return new Promise((resolve) => {
-        const timer = setTimeout(() => resolve(false), 500);
+        const timer = setTimeout(() => {
+            _cachedNetOnline = false;
+            _cachedNetCheckAt = Date.now();
+            resolve(false);
+        }, 500);
         dns.lookup('google.com', (err) => {
             clearTimeout(timer);
-            if (err && (err.code === 'ENOTFOUND' || err.code === 'ECONNREFUSED' || err.code === 'EAI_AGAIN')) {
-                resolve(false);
-            } else {
-                resolve(true);
-            }
+            const ok = !(err && (err.code === 'ENOTFOUND' || err.code === 'ECONNREFUSED' || err.code === 'EAI_AGAIN'));
+            _cachedNetOnline = ok;
+            _cachedNetCheckAt = Date.now();
+            resolve(ok);
         });
     });
 }
@@ -45,17 +52,17 @@ export async function getPreviousMongoDbSensorValues() {
         }
 
         return {
-            temperature: prevAir?.current_temperature ?? null,
-            humidity: prevAir?.current_humidity ?? null,
+            temperature: prevAir?.current_temperature ?? prevAir?.temperature_celsius ?? null,
+            humidity: prevAir?.current_humidity ?? prevAir?.humidity_percentage ?? null,
             co2: prevAir?.co2_ppm ?? null,
-            gasDetected: prevAir ? (prevAir.gas_detected === true || prevAir.smoke_gas_status === 'GAS_DETECTED' || prevAir.smoke_gas_status === 'DETECTED') : null,
+            gasDetected: prevAir ? (prevAir.gas_detected === true || prevAir.smoke_gas_status === 'GAS_DETECTED' || prevAir.smoke_gas_status === 'DETECTED' || prevAir.smoke_gas_status === 'ALERT') : null,
             rainDetected: prevAir ? Boolean(prevAir.rain_detected) : false,
-            ph: prevWater?.current_ph ?? null,
+            ph: prevWater?.current_ph ?? prevWater?.ph_level ?? null,
             tds_ppm: prevWater?.tds_ppm ?? null,
             turbidity_ntu: prevWater?.turbidity_ntu ?? null,
             soil_moisture: prevSoil?.moisture_percentage ?? null,
             lux: prevLight?.lux_value ?? null,
-            water_temperature: prevWater?.current_water_temp ?? null,
+            water_temperature: prevWater?.current_water_temp ?? prevWater?.water_temperature_celsius ?? null,
             recorded_at: prevAir?.recorded_at || prevWater?.recorded_at || prevSoil?.recorded_at || prevLight?.recorded_at || null
         };
     } catch (err) {
@@ -261,74 +268,77 @@ export async function getDynamicTelemetry(forceNetworkOnline = null) {
         }
     }
     // =========================================================================
-    // SCENARIO 2: Sensors are NOT CONNECTED -> Always fall back to Redis -> MongoDB
+    // SCENARIO 2: No local USB serial -> Query Live MongoDB Atlas FIRST (Pi gateway writes here!),
+    //             then fall back to Redis cache only if MongoDB is unavailable.
     // =========================================================================
     else {
-        // 1. Try Redis Fast Cache first (works even when internet is offline!)
-        try {
-            const cachedData = await getCache(SENSOR_CACHE_KEY);
-            if (cachedData && (cachedData.temperature !== null || cachedData.ph !== null || cachedData.soil_moisture !== null || cachedData.lux !== null)) {
-                resolvedData = {
-                    ...cachedData,
-                    isLive: false,
-                    isHistorical: true,
-                    dataSource: 'REDIS_PREVIOUS_DATA',
-                    node1: { online: false, isPreviousData: true, recorded_at: cachedData.timestamp || null },
-                    node2: { online: false, isPreviousData: true, recorded_at: cachedData.timestamp || null }
-                };
-                dataSource = 'REDIS_PREVIOUS_DATA';
-            }
-        } catch (_rErr) { }
-
-        // 2. If not in Redis, extract latest complete sensor snapshot from MongoDB
-        if (!resolvedData) {
-            const prevMongo = await getPreviousMongoDbSensorValues();
-            if (prevMongo) {
-                const isFreshCloudLive = Boolean(
-                    prevMongo.recorded_at &&
-                    (Date.now() - new Date(prevMongo.recorded_at).getTime()) < 30000
-                );
-                resolvedData = {
-                    isLive: isFreshCloudLive,
-                    isHistorical: !isFreshCloudLive,
-                    dataSource: isFreshCloudLive ? 'MONGODB_ATLAS_LIVE' : 'MONGODB_PREVIOUS_DATA',
-                    timestamp: prevMongo.recorded_at || new Date().toISOString(),
-                    last_sensor_connection: prevMongo.recorded_at,
+        // 1. Read latest Raspberry Pi / Cloud telemetry from MongoDB Atlas (5s in-memory TTL cached)
+        const prevMongo = await getPreviousMongoDbSensorValues();
+        if (prevMongo) {
+            const isFreshCloudLive = Boolean(
+                prevMongo.recorded_at &&
+                (Date.now() - new Date(prevMongo.recorded_at).getTime()) < 60000
+            );
+            resolvedData = {
+                isLive: isFreshCloudLive,
+                isHistorical: !isFreshCloudLive,
+                dataSource: isFreshCloudLive ? 'MONGODB_ATLAS_LIVE' : 'MONGODB_PREVIOUS_DATA',
+                timestamp: prevMongo.recorded_at || new Date().toISOString(),
+                last_sensor_connection: prevMongo.recorded_at,
+                temperature: prevMongo.temperature,
+                humidity: prevMongo.humidity,
+                co2: prevMongo.co2,
+                gasDetected: prevMongo.gasDetected,
+                ph: prevMongo.ph,
+                tds_ppm: prevMongo.tds_ppm,
+                turbidity_ntu: prevMongo.turbidity_ntu,
+                soil_moisture: prevMongo.soil_moisture,
+                lux: prevMongo.lux,
+                rainDetected: prevMongo.rainDetected ?? false,
+                water_temperature: prevMongo.water_temperature,
+                node1: {
+                    online: isFreshCloudLive,
+                    isPreviousData: !isFreshCloudLive,
+                    lastSeen: prevMongo.recorded_at,
+                    recorded_at: prevMongo.recorded_at,
                     temperature: prevMongo.temperature,
                     humidity: prevMongo.humidity,
-                    co2: prevMongo.co2,
+                    lux: prevMongo.lux,
                     gasDetected: prevMongo.gasDetected,
+                    rainDetected: prevMongo.rainDetected ?? false
+                },
+                node2: {
+                    online: isFreshCloudLive,
+                    isPreviousData: !isFreshCloudLive,
+                    lastSeen: prevMongo.recorded_at,
+                    recorded_at: prevMongo.recorded_at,
                     ph: prevMongo.ph,
                     tds_ppm: prevMongo.tds_ppm,
                     turbidity_ntu: prevMongo.turbidity_ntu,
-                    soil_moisture: prevMongo.soil_moisture,
-                    lux: prevMongo.lux,
-                    rainDetected: prevMongo.rainDetected ?? false,
                     water_temperature: prevMongo.water_temperature,
-                    node1: {
-                        online: isFreshCloudLive,
-                        isPreviousData: !isFreshCloudLive,
-                        recorded_at: prevMongo.recorded_at,
-                        temperature: prevMongo.temperature,
-                        humidity: prevMongo.humidity,
-                        lux: prevMongo.lux,
-                        gasDetected: prevMongo.gasDetected,
-                        rainDetected: prevMongo.rainDetected ?? false
-                    },
-                    node2: {
-                        online: isFreshCloudLive,
-                        isPreviousData: !isFreshCloudLive,
-                        recorded_at: prevMongo.recorded_at,
-                        ph: prevMongo.ph,
-                        tds_ppm: prevMongo.tds_ppm,
-                        turbidity_ntu: prevMongo.turbidity_ntu,
-                        soil_moisture: prevMongo.soil_moisture
-                    }
-                };
-                dataSource = resolvedData.dataSource;
-                // Short 5s TTL so cloud Render/Vercel always picks up fresh Mac -> MongoDB Atlas sensor writes
-                setCache(SENSOR_CACHE_KEY, resolvedData, 5).catch(() => {});
-            }
+                    soil_moisture: prevMongo.soil_moisture
+                }
+            };
+            dataSource = resolvedData.dataSource;
+            setCache(SENSOR_CACHE_KEY, resolvedData, 15).catch(() => {});
+        }
+
+        // 2. Fall back to Redis Fast Cache only if MongoDB was unreachable
+        if (!resolvedData) {
+            try {
+                const cachedData = await getCache(SENSOR_CACHE_KEY);
+                if (cachedData && (cachedData.temperature !== null || cachedData.ph !== null || cachedData.soil_moisture !== null || cachedData.lux !== null)) {
+                    resolvedData = {
+                        ...cachedData,
+                        isLive: false,
+                        isHistorical: true,
+                        dataSource: 'REDIS_PREVIOUS_DATA',
+                        node1: { online: false, isPreviousData: true, recorded_at: cachedData.timestamp || null },
+                        node2: { online: false, isPreviousData: true, recorded_at: cachedData.timestamp || null }
+                    };
+                    dataSource = 'REDIS_PREVIOUS_DATA';
+                }
+            } catch (_rErr) { }
         }
 
         // 3. Only return NULL if BOTH Redis and MongoDB have no previous records
