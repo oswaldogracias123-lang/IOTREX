@@ -33,11 +33,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            ESP32-S3 (ESP-IDF FreeRTOS Firmware)<br />
-                            Capacitive Soil Moisture Sensor + ADS1115 16-bit I2C ADC<br />
-                            Active-LOW 5V Relay Module (GPIO 17)<br />
-                            12V DC Irrigation Water Pump<br />
-                            Auto / Manual Cloud &amp; Local Control
+                            ESP32-S3 Edge Node + Soil Moisture Sensor<br />
+                            Automated Water Pump Relay (Auto &amp; Manual Control)
                         </p>
                     </div>
                 </div>
@@ -54,11 +51,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            ESP32-S3 + ADS1115 16-bit ADC<br />
-                            Analog pH Sensor Probe (0–14 pH)<br />
-                            TDS / EC Dissolved Solids Sensor (ppm)<br />
-                            Optical Water Turbidity Sensor (NTU)<br />
-                            Composite Water Quality Score (0–100)
+                            pH, TDS &amp; Turbidity Water Probes<br />
+                            Ultrasonic Tank-Level Safety Guard
                         </p>
                     </div>
                 </div>
@@ -75,11 +69,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            ESP32-S3 I2C Bus<br />
-                            BH1750 Digital Ambient Light Sensor (Lux)<br />
-                            Active-LOW 5V Relay Module (GPIO 1)<br />
-                            LED Grow Light Array<br />
-                            Automatic Low-Light Threshold Switching
+                            Ambient Light Sensing + Smart Grow Light Relay<br />
+                            Automatic Low-Light Switching
                         </p>
                     </div>
                 </div>
@@ -96,11 +87,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            Raspberry Pi + USB Canopy Camera (MJPG-Streamer)<br />
-                            YOLO11n PlantDoc Model (plant.pt — 29 Crop &amp; Disease Classes)<br />
-                            YOLO11n Endangered Indian Flora Model (endangered.pt — 12 IUCN Species + 6 Disease Symptoms)<br />
-                            OpenCV Chlorophyll / Chlorosis / Necrosis Fallback<br />
-                            FastAPI + PyTorch Real-Time Inference Engine
+                            Raspberry Pi + USB Crop Camera<br />
+                            YOLO11 Plant Health &amp; Disease Vision AI
                         </p>
                     </div>
                 </div>
@@ -117,11 +105,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            ESP32-S3 Atmospheric Telemetry Node<br />
-                            DHT22 Digital Temperature &amp; Humidity Sensor<br />
-                            MQ-2 Combustible Gas &amp; Smoke Sensor<br />
-                            Raindrop Precipitation Sensor Module<br />
-                            Heat Index, Dew Point, VPD &amp; Evapotranspiration (ET₀) Engine
+                            Temperature, Humidity, Gas &amp; Rain Sensors<br />
+                            Smart Risk Assessment &amp; Irrigation Advisory Engine
                         </p>
                     </div>
                 </div>
@@ -138,11 +123,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            Raspberry Pi Live Canopy Vision Feed<br />
-                            YOLO11 IP102 Insect Pest Model (best.pt — 102 Pest Classes)<br />
-                            Real-Time Bounding Box Localization &amp; Severity Scoring<br />
-                            Automated Integrated Pest Management (IPM) Advisories<br />
-                            USB Serial &amp; Wi-Fi Auto-Bridge + MongoDB Atlas &amp; Redis
+                            Raspberry Pi Live Camera + YOLO11 Pest AI<br />
+                            Early Pest Localization &amp; Organic Spray Advice
                         </p>
                     </div>
                 </div>
@@ -159,11 +141,8 @@ const Monitoring = () => {
                         </p>
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
-                            React 19 + Vite 8 + Refresh-Proof Chart.js Telemetry<br />
-                            Node.js Cloud Backend (Render) + Vercel Global Frontend<br />
-                            MongoDB Atlas + Redis Offline-First Sync Pipeline<br />
-                            English / Hindi / Marathi UI + Instant Neural Human Voice (/api/tts)<br />
-                            Ask IOTREX Voice Assistant, Multi-Crop Govt-Rate Kisan Khata &amp; 7 AM WhatsApp Brief
+                            React Web Dashboard + Offline-Resilient Sync<br />
+                            EN / HI / MR Voice Assistant, Kisan Khata &amp; WhatsApp/Email Alerts
                         </p>
                     </div>
                 </div>

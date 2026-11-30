@@ -25,11 +25,11 @@ const Contact = () => {
                 <h4>{t('contact.desc')}</h4>
                 <p>
                     <strong>{t('contact.emailLabel')}</strong><br />
-                    iotrex@gmail.com
+                    <a href="mailto:iotrex@gmail.com">iotrex@gmail.com</a>
                 </p>
                 <p>
                     <strong>{t('contact.phoneLabel')}</strong><br />
-                    +91 79001 53894
+                    <a href="tel:+917900153894">+91 79001 53894</a>
                 </p>
                 <p>
                     <strong>{t('contact.locationLabel')}</strong><br />
