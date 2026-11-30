@@ -571,9 +571,19 @@ def run_led_cloud_poller():
 
     WRITE_CHAR_UUID = "0000ffe1-0000-1000-8000-00805f9b34fb"
     DEFAULT_ADDR = "FF:FF:11:62:37:F2"
+    LED_PRESETS = {
+        "grow": (255, 0, 180, 255),
+        "veg": (80, 100, 255, 255),
+        "bloom": (255, 30, 60, 255),
+        "white": (255, 255, 255, 255),
+        "warm": (255, 180, 90, 220),
+        "red": (255, 0, 0, 255),
+        "green": (0, 255, 0, 255),
+        "blue": (0, 0, 255, 255),
+    }
 
     async def _loop():
-        logger.info("Starting Persistent SP621E BLE + Cloud MongoDB Poller...")
+        logger.info("Starting Persistent SP621E BLE + Cloud MongoDB Poller (0.2s)...")
         target_addr = DEFAULT_ADDR
 
         while True:
@@ -625,20 +635,53 @@ def run_led_cloud_poller():
                             if job:
                                 payload = job.get("payload") or {}
                                 power = payload.get("power")
+                                preset = str(payload.get("preset", "")).lower()
+                                rgb = payload.get("rgb")
+                                brightness = payload.get("brightness")
                                 now_iso = datetime.now(timezone.utc).isoformat()
+                                state_patch = {"ble_connected": True, "last_updated": now_iso}
+
+                                if preset in LED_PRESETS:
+                                    r, g, b, lvl = LED_PRESETS[preset]
+                                    power = True
+                                    rgb = [r, g, b]
+                                    if brightness is None:
+                                        brightness = lvl
+                                    state_patch["preset"] = preset
+
                                 try:
                                     if power is True:
                                         await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x62, 0x01, 0x01]), response=False)
+                                        state_patch["power"] = True
+                                        await asyncio.sleep(0.04)
                                     elif power is False:
                                         await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x62, 0x01, 0x00]), response=False)
-                                    logger.info(f"[SP621E BLE] Applied power={power} instantaneously!")
+                                        state_patch["power"] = False
+                                        await asyncio.sleep(0.04)
+
+                                    if isinstance(rgb, list) and len(rgb) == 3:
+                                        r = max(0, min(255, int(rgb[0])))
+                                        g = max(0, min(255, int(rgb[1])))
+                                        b = max(0, min(255, int(rgb[2])))
+                                        lvl = max(0, min(255, int(brightness if brightness is not None else 255)))
+                                        await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x63, 0x01, 0xBE]), response=False)
+                                        await asyncio.sleep(0.04)
+                                        await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x69, 0x04, r, g, b, lvl]), response=False)
+                                        state_patch["rgb"] = [r, g, b]
+                                        state_patch["brightness"] = lvl
+                                    elif brightness is not None:
+                                        lvl = max(0, min(255, int(brightness)))
+                                        await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x66, 0x01, lvl]), response=False)
+                                        state_patch["brightness"] = lvl
+
+                                    logger.info(f"[SP621E BLE] Applied {state_patch} instantaneously!")
                                     cmd_col.update_one(
                                         {"_id": job["_id"]},
                                         {"$set": {"status": "completed", "completed_at": now_iso}}
                                     )
                                     state_col.update_one(
                                         {"device_uid": "IOTREX-SP621E-01"},
-                                        {"$set": {"power": bool(power), "ble_connected": True, "last_updated": now_iso}},
+                                        {"$set": state_patch},
                                         upsert=True
                                     )
                                 except Exception as we:
@@ -648,7 +691,7 @@ def run_led_cloud_poller():
                                         {"$set": {"status": "failed", "error": str(we), "completed_at": now_iso}}
                                     )
                                     break
-                        await asyncio.sleep(0.8)
+                        await asyncio.sleep(0.2)
             except Exception as e:
                 logger.warning(f"[SP621E Persistent BLE Loop]: {e}")
                 await asyncio.sleep(3.0)
