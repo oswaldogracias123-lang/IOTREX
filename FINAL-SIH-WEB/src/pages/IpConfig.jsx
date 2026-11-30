@@ -191,10 +191,10 @@ const IpConfig = () => {
         setLedBusy(true);
         setLedFeedback(null);
         try {
-            const res = await fetch('/api/controls', {
+            const res = await fetch('/api/pi/led/control', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ actuator_type: 'grow_lights', action })
+                body: JSON.stringify({ action })
             });
             const data = await res.json();
             if (res.ok && data.success) {

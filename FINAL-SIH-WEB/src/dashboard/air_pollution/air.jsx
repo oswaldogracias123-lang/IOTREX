@@ -147,24 +147,18 @@ const AirPollutionDashboard = () => {
 
     const handleLightControl = async (targetAction) => {
         try {
-            const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
-            const headers = { 'Content-Type': 'application/json' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-            const res = await fetch('/api/controls', {
+            const res = await fetch('/api/pi/led/control', {
                 method: 'POST',
-                headers,
-                body: JSON.stringify({ actuator_type: 'grow_lights', action: targetAction })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: targetAction })
             });
             if (res.ok) {
                 const json = await res.json();
-                const updatedState = json.data?.find(a => a.actuator_type === 'grow_lights');
-                if (updatedState) {
-                    setTelemetry(prev => ({
-                        ...prev,
-                        growLightState: updatedState.current_state,
-                        growLightMode: updatedState.control_mode === 'AUTOMATIC' ? 'AUTO' : updatedState.current_state
-                    }));
-                }
+                setTelemetry(prev => ({
+                    ...prev,
+                    growLightState: json.state || (targetAction === 'ON' ? 'ON' : targetAction === 'OFF' ? 'OFF' : prev.growLightState),
+                    growLightMode: targetAction
+                }));
             }
         } catch (e) {
             console.warn('Grow light control command error:', e.message);

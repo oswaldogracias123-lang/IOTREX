@@ -2475,6 +2475,18 @@ export function createApiMiddleware() {
                 req.on('end', async () => {
                     try {
                         const parsed = JSON.parse(body || '{}');
+                        if (parsed.action && ['ON', 'OFF', 'AUTO'].includes(String(parsed.action).toUpperCase())) {
+                            const { setActuatorState } = await import('./actuatorService.js');
+                            const updated = await setActuatorState('grow_lights', String(parsed.action).toUpperCase());
+                            return sendJson(200, {
+                                success: true,
+                                queued: true,
+                                mode: 'cloud_mongodb',
+                                state: updated.current_state,
+                                control_mode: updated.control_mode,
+                                message: `Grow Light set to ${String(parsed.action).toUpperCase()} (${updated.current_state}).`
+                            });
+                        }
                         const cmdCol = await getCollection('led_commands');
                         if (!cmdCol) {
                             return sendJson(503, {
@@ -2495,7 +2507,7 @@ export function createApiMiddleware() {
                             queued: true,
                             mode: 'cloud_mongodb',
                             payload: parsed,
-                            message: 'Command queued in MongoDB Atlas — Raspberry Pi will trigger SP621E over Bluetooth within 2 seconds.'
+                            message: 'Command queued in MongoDB Atlas — Raspberry Pi will trigger SP621E over Bluetooth within 0.2s.'
                         });
                     } catch (e) {
                         return sendJson(400, { success: false, message: e.message });
