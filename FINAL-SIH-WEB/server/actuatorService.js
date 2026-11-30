@@ -10,7 +10,7 @@ export async function queueSp621ePower(isOn) {
         await cmdCol.insertOne({
             device_uid: 'IOTREX-SP621E-01',
             action: 'control',
-            payload: isOn ? { power: true, preset: 'grow' } : { power: false },
+            payload: isOn ? { power: true, preset: 'blue' } : { power: false },
             status: 'pending',
             created_at: new Date().toISOString()
         });
