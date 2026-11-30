@@ -2416,6 +2416,94 @@ export function createApiMiddleware() {
                 return;
             }
 
+            // SP621E Bluetooth LED Controller — Cloud MongoDB Atlas Polling (Works from ANY Wi-Fi / 4G)
+            if (pathname === '/api/pi/led/status' && req.method === 'GET') {
+                try {
+                    const stateCol = await getCollection('led_state');
+                    const cmdCol = await getCollection('led_commands');
+                    if (!stateCol || !cmdCol) {
+                        return sendJson(503, {
+                            success: false,
+                            message: 'MongoDB Atlas is temporarily unreachable from this network. Check internet/DNS or MongoDB IP allowlist.'
+                        });
+                    }
+                    const stateDoc = await stateCol.findOne({ device_uid: 'IOTREX-SP621E-01' });
+                    const lastCmd = await cmdCol.find({ device_uid: 'IOTREX-SP621E-01' }).sort({ created_at: -1 }).limit(1).toArray();
+                    return sendJson(200, {
+                        success: true,
+                        mode: 'cloud_mongodb',
+                        state: stateDoc || {},
+                        last_command: lastCmd[0] || null
+                    });
+                } catch (e) {
+                    return sendJson(500, { success: false, message: e.message });
+                }
+            }
+
+            if (pathname === '/api/pi/led/scan' && req.method === 'GET') {
+                try {
+                    const cmdCol = await getCollection('led_commands');
+                    if (!cmdCol) {
+                        return sendJson(503, {
+                            success: false,
+                            message: 'MongoDB Atlas is temporarily unreachable from this network.'
+                        });
+                    }
+                    const now = new Date().toISOString();
+                    const doc = {
+                        device_uid: 'IOTREX-SP621E-01',
+                        action: 'scan',
+                        payload: {},
+                        status: 'pending',
+                        created_at: now
+                    };
+                    await cmdCol.insertOne(doc);
+                    return sendJson(200, {
+                        success: true,
+                        queued: true,
+                        mode: 'cloud_mongodb',
+                        message: 'BLE scan requested via MongoDB Atlas. Raspberry Pi will scan and update devices within ~8 seconds.'
+                    });
+                } catch (e) {
+                    return sendJson(500, { success: false, message: e.message });
+                }
+            }
+
+            if (pathname === '/api/pi/led/control' && req.method === 'POST') {
+                let body = '';
+                req.on('data', c => { body += c; });
+                req.on('end', async () => {
+                    try {
+                        const parsed = JSON.parse(body || '{}');
+                        const cmdCol = await getCollection('led_commands');
+                        if (!cmdCol) {
+                            return sendJson(503, {
+                                success: false,
+                                message: 'MongoDB Atlas is temporarily unreachable from this network.'
+                            });
+                        }
+                        const now = new Date().toISOString();
+                        await cmdCol.insertOne({
+                            device_uid: 'IOTREX-SP621E-01',
+                            action: 'control',
+                            payload: parsed,
+                            status: 'pending',
+                            created_at: now
+                        });
+                        return sendJson(200, {
+                            success: true,
+                            queued: true,
+                            mode: 'cloud_mongodb',
+                            payload: parsed,
+                            message: 'Command queued in MongoDB Atlas — Raspberry Pi will trigger SP621E over Bluetooth within 2 seconds.'
+                        });
+                    } catch (e) {
+                        return sendJson(400, { success: false, message: e.message });
+                    }
+                });
+                return;
+            }
+
             if ((pathname === '/data' || pathname === '/api/sensor/data' || pathname === '/api/data/sensor') && req.method === 'GET') {
                 const { getDynamicTelemetry } = await import('./telemetryPipeline.js');
                 const telemetryResult = await getDynamicTelemetry();
