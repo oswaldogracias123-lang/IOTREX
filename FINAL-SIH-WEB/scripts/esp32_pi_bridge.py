@@ -509,6 +509,25 @@ def sync_mongodb(payload):
                 "grow_lights_active": bool(payload.get("light_active", lux < 300)),
                 "recorded_at": now_iso
             })
+            # AUTO Grow Light Mode: turn SP621E ON when lux < 300, OFF when lux >= 300
+            ctrl = mongo_db["device_controls"].find_one({"actuator_type": "grow_lights"})
+            if not ctrl or ctrl.get("control_mode", "AUTOMATIC") == "AUTOMATIC":
+                should_be_on = lux < 300
+                target_state = "ON" if should_be_on else "OFF"
+                if (ctrl or {}).get("current_state") != target_state:
+                    mongo_db["device_controls"].update_one(
+                        {"actuator_type": "grow_lights"},
+                        {"$set": {"current_state": target_state, "control_mode": "AUTOMATIC", "updated_at": now_iso}},
+                        upsert=True
+                    )
+                    mongo_db["led_commands"].insert_one({
+                        "device_uid": "IOTREX-SP621E-01",
+                        "action": "control",
+                        "payload": {"power": True, "preset": "grow"} if should_be_on else {"power": False},
+                        "status": "pending",
+                        "created_at": now_iso
+                    })
+                    logger.info(f"[AUTO Grow Light] Lux={lux} -> SP621E {target_state}")
     except Exception as e:
         logger.warning(f"MongoDB insert error: {e}")
 

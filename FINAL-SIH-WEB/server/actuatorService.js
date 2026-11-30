@@ -1,5 +1,56 @@
 import { getCollection } from './mongoDb.js';
 
+const LOW_LUX_THRESHOLD = 300;
+let lastAutoLedPower = null;
+
+export async function queueSp621ePower(isOn) {
+    try {
+        const cmdCol = await getCollection('led_commands');
+        if (!cmdCol) return false;
+        await cmdCol.insertOne({
+            device_uid: 'IOTREX-SP621E-01',
+            action: 'control',
+            payload: isOn ? { power: true, preset: 'grow' } : { power: false },
+            status: 'pending',
+            created_at: new Date().toISOString()
+        });
+        lastAutoLedPower = Boolean(isOn);
+        return true;
+    } catch (e) {
+        console.warn('[SP621E Cloud Queue Warning]:', e.message);
+        return false;
+    }
+}
+
+export async function evaluateAutoGrowLight(luxValue) {
+    if (luxValue === null || luxValue === undefined || isNaN(Number(luxValue))) return null;
+    try {
+        const col = await getCollection('device_controls');
+        if (!col) return null;
+        const ctrl = await col.findOne({ actuator_type: 'grow_lights' });
+        const mode = ctrl?.control_mode || 'AUTOMATIC';
+        if (mode !== 'AUTOMATIC') return null;
+
+        const shouldBeOn = Number(luxValue) < LOW_LUX_THRESHOLD;
+        const targetState = shouldBeOn ? 'ON' : 'OFF';
+        const prevState = ctrl?.current_state || 'OFF';
+
+        if (prevState !== targetState || lastAutoLedPower !== shouldBeOn) {
+            await col.updateOne(
+                { actuator_type: 'grow_lights' },
+                { $set: { current_state: targetState, control_mode: 'AUTOMATIC', updated_at: new Date() } },
+                { upsert: true }
+            );
+            await queueSp621ePower(shouldBeOn);
+            console.log(`💡 [AUTO Grow Light] Lux=${luxValue} (<${LOW_LUX_THRESHOLD}) ➔ SP621E ${targetState}`);
+        }
+        return targetState;
+    } catch (e) {
+        console.warn('[AUTO Grow Light Warning]:', e.message);
+        return null;
+    }
+}
+
 export const DEFAULT_ACTUATORS = [
     { actuator_type: 'grow_lights', name: '💡 Grow Light', current_state: 'OFF', control_mode: 'AUTOMATIC', pin: 11 },
     { actuator_type: 'water_pump', name: '💧 Water Pump', current_state: 'OFF', control_mode: 'AUTOMATIC', pin: 12 },
@@ -112,12 +163,35 @@ export async function setActuatorState(actuatorType, action = 'AUTO', options = 
         state = 'OFF';
         mode = 'MANUAL';
     } else {
-        if (esp32Result && (esp32Result.relay !== undefined || esp32Result.pump !== undefined)) {
+        if (actuatorType === 'grow_lights' || actuatorType === 'grow_light') {
+            // AUTO mode: turn Grow Light ON if latest lux is low (< LOW_LUX_THRESHOLD)
+            let latestLux = null;
+            try {
+                const { getLatestSensorData } = await import('./esp32SerialService.js');
+                const latest = getLatestSensorData();
+                if (latest && latest.lux_value !== null && latest.lux_value !== undefined) {
+                    latestLux = Number(latest.lux_value);
+                }
+            } catch (_e) {}
+            if (latestLux === null) {
+                try {
+                    const luxCol = await getCollection('light_intensity_logs');
+                    const doc = luxCol ? await luxCol.findOne({}, { sort: { recorded_at: -1 } }) : null;
+                    if (doc && doc.lux_value !== undefined) latestLux = Number(doc.lux_value);
+                } catch (_e) {}
+            }
+            state = (latestLux !== null && !isNaN(latestLux) && latestLux < LOW_LUX_THRESHOLD) ? 'ON' : 'OFF';
+        } else if (esp32Result && (esp32Result.relay !== undefined || esp32Result.pump !== undefined)) {
             state = (esp32Result.relay || esp32Result.pump) ? 'ON' : 'OFF';
         } else {
             state = (actuatorType === 'filter_unit' || actuatorType === 'exhaust_fan') ? 'ON' : 'OFF';
         }
         mode = 'AUTOMATIC';
+    }
+
+    // Trigger Raspberry Pi SP621E Bluetooth Grow Light via Cloud MongoDB Atlas
+    if (actuatorType === 'grow_lights' || actuatorType === 'grow_light') {
+        await queueSp621ePower(state === 'ON');
     }
 
     const updateDoc = {

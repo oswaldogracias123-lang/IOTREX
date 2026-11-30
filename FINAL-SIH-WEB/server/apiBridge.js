@@ -2558,6 +2558,10 @@ export function createApiMiddleware() {
                                 grow_lights_active: normalized.lux < 300,
                                 recorded_at: now
                             }).catch(e => console.warn('[Sensor Sync Lux Warning]:', e.message));
+
+                            import('./actuatorService.js')
+                                .then(({ evaluateAutoGrowLight }) => evaluateAutoGrowLight(normalized.lux))
+                                .catch(() => {});
                         }
 
                         if (normalized.soil_moisture !== undefined && normalized.soil_moisture !== null) {
