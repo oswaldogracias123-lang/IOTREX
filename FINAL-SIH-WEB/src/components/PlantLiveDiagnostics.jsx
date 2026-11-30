@@ -7,6 +7,7 @@ import './AiPanelsUnified.css';
  * Renders the pixel-accurate annotated frame directly with ZERO duplicate/overlapped HTML bounding boxes.
  */
 const PLANT_CACHE_KEY = 'iotrex_ai_plant_last_v1';
+const PLANT_FRAME_KEY = 'iotrex_ai_plant_frame_v1';
 
 const PlantLiveDiagnostics = ({
     scanMode,
@@ -17,7 +18,9 @@ const PlantLiveDiagnostics = ({
     manualAiResult = null,
     onLiveResult
 }) => {
-    const [liveFrameSrc, setLiveFrameSrc] = useState(null);
+    const [liveFrameSrc, setLiveFrameSrc] = useState(() => {
+        try { return localStorage.getItem(PLANT_FRAME_KEY) || '/api/camera/stream'; } catch { return '/api/camera/stream'; }
+    });
     const [liveMeta, setLiveMeta] = useState(() => {
         try {
             const raw = localStorage.getItem(PLANT_CACHE_KEY);
@@ -28,6 +31,7 @@ const PlantLiveDiagnostics = ({
     const [errorMsg, setErrorMsg] = useState(null);
 
     const isFetchingRef = useRef(false);
+    const firstFastDoneRef = useRef(false);
     const onLiveResultRef = useRef(onLiveResult);
 
     useEffect(() => {
@@ -37,17 +41,21 @@ const PlantLiveDiagnostics = ({
     const saveMeta = (data) => {
         setLiveMeta(data);
         try {
-            const { annotated_image: _img, ...light } = data || {};
+            const { annotated_image: img, ...light } = data || {};
             localStorage.setItem(PLANT_CACHE_KEY, JSON.stringify(light));
+            if (img && img.length < 350000) {
+                localStorage.setItem(PLANT_FRAME_KEY, img);
+            }
         } catch {}
     };
 
-    const runSingleFrameScan = async () => {
+    const runSingleFrameScan = async (fast = false) => {
         const cropParam = selectedCrop ? `&cropName=${encodeURIComponent(selectedCrop)}` : '';
+        const fastParam = fast ? '&fast=1' : '';
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 9000);
         const res = await fetch(
-            `/api/ai/live-frame-diagnose?mode=plant${cropParam}&t=${Date.now()}`,
+            `/api/ai/live-frame-diagnose?mode=plant${cropParam}${fastParam}&t=${Date.now()}`,
             { cache: 'no-store', signal: controller.signal }
         );
         clearTimeout(timer);
@@ -96,7 +104,9 @@ const PlantLiveDiagnostics = ({
             isFetchingRef.current = true;
             let hadError = false;
             try {
-                const data = await runSingleFrameScan();
+                const useFast = !firstFastDoneRef.current;
+                firstFastDoneRef.current = true;
+                const data = await runSingleFrameScan(useFast);
                 if (mounted && data) {
                     setErrorMsg(null);
                     if (data.annotated_image) setLiveFrameSrc(data.annotated_image);

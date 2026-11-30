@@ -1879,6 +1879,12 @@ export function createApiMiddleware() {
             if (pathname === '/api/ai/live-frame-diagnose' && req.method === 'GET') {
                 const mode = (url.searchParams.get('mode') || 'plant').toLowerCase() === 'pest' ? 'pest' : 'plant';
                 const cropName = url.searchParams.get('cropName') || null;
+                const wantFast = url.searchParams.get('fast') === '1';
+                globalThis._lastLiveAiResult = globalThis._lastLiveAiResult || {};
+                const cachedAi = globalThis._lastLiveAiResult[mode];
+                if (wantFast && cachedAi && (Date.now() - cachedAi._cachedAt < 30000)) {
+                    return sendJson(200, { ...cachedAi.payload, from_fast_cache: true });
+                }
                 try {
                     const { getESP32Status, markCameraOnline } = await import('./esp32SerialService.js');
                     const st = getESP32Status();
@@ -1991,7 +1997,7 @@ export function createApiMiddleware() {
                         }
                     }
 
-                    return sendJson(200, {
+                    const finalAiPayload = {
                         status: 'success',
                         mode,
                         source: 'live_yolo11',
@@ -2039,7 +2045,9 @@ export function createApiMiddleware() {
                         pipeline: {
                             last_inference_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
                         }
-                    });
+                    };
+                    globalThis._lastLiveAiResult[mode] = { _cachedAt: Date.now(), payload: finalAiPayload };
+                    return sendJson(200, finalAiPayload);
                 } catch (err) {
                     return sendJson(503, {
                         status: 'error',

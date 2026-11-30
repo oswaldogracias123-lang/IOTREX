@@ -51,14 +51,20 @@ const WaterQualityDashboard = () => {
         };
     });
 
-    const [stats, setStats] = useState({
-        avgTemp: 'N/A',
-        minTemp: 'N/A',
-        maxTemp: 'N/A',
-        avgPh: 'N/A',
-        minPh: 'N/A',
-        maxPh: 'N/A',
-        hasHistory: false
+    const [stats, setStats] = useState(() => {
+        try {
+            const raw = localStorage.getItem('iotrex_water_stats_v1');
+            if (raw) return JSON.parse(raw);
+        } catch {}
+        return {
+            avgTemp: 'N/A',
+            minTemp: 'N/A',
+            maxTemp: 'N/A',
+            avgPh: 'N/A',
+            minPh: 'N/A',
+            maxPh: 'N/A',
+            hasHistory: false
+        };
     });
 
     const fetchLiveData = async () => {
@@ -134,7 +140,7 @@ const WaterQualityDashboard = () => {
                     .map(d => Number(d.current_ph))
                     .filter(v => Number.isFinite(v));
 
-                setStats({
+                const nextStats = {
                     avgTemp: temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : 'N/A',
                     minTemp: temps.length ? Math.min(...temps).toFixed(1) : 'N/A',
                     maxTemp: temps.length ? Math.max(...temps).toFixed(1) : 'N/A',
@@ -142,7 +148,9 @@ const WaterQualityDashboard = () => {
                     minPh: phs.length ? Math.min(...phs).toFixed(2) : 'N/A',
                     maxPh: phs.length ? Math.max(...phs).toFixed(2) : 'N/A',
                     hasHistory: true
-                });
+                };
+                setStats(nextStats);
+                try { localStorage.setItem('iotrex_water_stats_v1', JSON.stringify(nextStats)); } catch {}
             } else {
                 setStats({
                     avgTemp: 'N/A',

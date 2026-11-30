@@ -50,13 +50,19 @@ const AirPollutionDashboard = () => {
         };
     });
 
-    const [stats, setStats] = useState({
-        avgTemp: 'N/A',
-        minTemp: 'N/A',
-        maxTemp: 'N/A',
-        avgHum: 'N/A',
-        minHum: 'N/A',
-        maxHum: 'N/A'
+    const [stats, setStats] = useState(() => {
+        try {
+            const raw = localStorage.getItem('iotrex_air_stats_v1');
+            if (raw) return JSON.parse(raw);
+        } catch {}
+        return {
+            avgTemp: 'N/A',
+            minTemp: 'N/A',
+            maxTemp: 'N/A',
+            avgHum: 'N/A',
+            minHum: 'N/A',
+            maxHum: 'N/A'
+        };
     });
 
     const fetchLiveData = async () => {
@@ -133,14 +139,16 @@ const AirPollutionDashboard = () => {
                     .map(d => Number(d.current_humidity))
                     .filter(v => Number.isFinite(v));
 
-                setStats({
+                const nextStats = {
                     avgTemp: temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : 'N/A',
                     minTemp: temps.length ? Math.min(...temps).toFixed(1) : 'N/A',
                     maxTemp: temps.length ? Math.max(...temps).toFixed(1) : 'N/A',
                     avgHum: hums.length ? (hums.reduce((a, b) => a + b, 0) / hums.length).toFixed(1) : 'N/A',
                     minHum: hums.length ? Math.min(...hums).toFixed(1) : 'N/A',
                     maxHum: hums.length ? Math.max(...hums).toFixed(1) : 'N/A'
-                });
+                };
+                setStats(nextStats);
+                try { localStorage.setItem('iotrex_air_stats_v1', JSON.stringify(nextStats)); } catch {}
             } else {
                 setStats({
                     avgTemp: 'N/A',
