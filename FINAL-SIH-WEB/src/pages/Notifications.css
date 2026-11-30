@@ -179,7 +179,7 @@
 }
 
 .sev-badge.sev-medium, .sev-badge.sev-warning {
-    background: #fffbebfb;
+    background: #fffbeb;
     color: #b45309;
     border: 1px solid #fde68a;
 }

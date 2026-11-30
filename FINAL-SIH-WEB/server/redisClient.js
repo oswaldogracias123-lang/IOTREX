@@ -8,25 +8,22 @@ let isConnected = false;
 let connectionAttempted = false;
 
 // Fallback in-memory cache store if Redis service is unreachable
+const MAX_MEMORY_CACHE_ENTRIES = 500;
 const memoryCacheStore = new Map();
 const memoryExpiryStore = new Map();
 
-function getRedisConfig() {
-    const uri = process.env.REDIS_URI || process.env.REDIS_URL;
-    if (uri) return uri;
-
+function getRedisOptions() {
     return {
-        host: process.env.REDIS_HOST || '127.0.0.1',
-        port: parseInt(process.env.REDIS_PORT || '6379', 10),
-        password: process.env.REDIS_PASSWORD || undefined,
+        connectTimeout: 1500,
+        commandTimeout: 1000,
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
         retryStrategy(times) {
             if (times > 3) {
                 return null; // Stop reconnecting after 3 attempts, switch to fast memory fallback
             }
             return Math.min(times * 200, 1000);
-        },
-        maxRetriesPerRequest: 3,
-        enableOfflineQueue: true
+        }
     };
 }
 
@@ -34,12 +31,28 @@ export function getRedisClient() {
     if (!redisClient && !connectionAttempted) {
         connectionAttempted = true;
         try {
-            const config = getRedisConfig();
-            redisClient = typeof config === 'string' ? new Redis(config) : new Redis(config);
+            const uri = process.env.REDIS_URI || process.env.REDIS_URL;
+            const options = getRedisOptions();
+            redisClient = uri
+                ? new Redis(uri, options)
+                : new Redis({
+                    host: process.env.REDIS_HOST || '127.0.0.1',
+                    port: parseInt(process.env.REDIS_PORT || '6379', 10),
+                    password: process.env.REDIS_PASSWORD || undefined,
+                    ...options
+                });
 
-            redisClient.on('connect', () => {
+            redisClient.on('ready', () => {
                 isConnected = true;
                 console.log('🔴 Connected to Redis Fast Cache Engine');
+            });
+
+            redisClient.on('close', () => {
+                isConnected = false;
+            });
+
+            redisClient.on('end', () => {
+                isConnected = false;
             });
 
             redisClient.on('error', (err) => {
@@ -74,7 +87,16 @@ export async function setCache(key, value, ttlSeconds = 300) {
         }
     }
 
-    // High-Availability Fallback Cache
+    // High-Availability Fallback Cache (LRU capped)
+    if (memoryCacheStore.has(key)) {
+        memoryCacheStore.delete(key);
+    } else if (memoryCacheStore.size >= MAX_MEMORY_CACHE_ENTRIES) {
+        const oldestKey = memoryCacheStore.keys().next().value;
+        if (oldestKey !== undefined) {
+            memoryCacheStore.delete(oldestKey);
+            memoryExpiryStore.delete(oldestKey);
+        }
+    }
     memoryCacheStore.set(key, stringVal);
     if (ttlSeconds > 0) {
         memoryExpiryStore.set(key, Date.now() + ttlSeconds * 1000);
@@ -112,6 +134,9 @@ export async function getCache(key) {
 
     const memVal = memoryCacheStore.get(key);
     if (memVal !== undefined && memVal !== null) {
+        // Refresh LRU order
+        memoryCacheStore.delete(key);
+        memoryCacheStore.set(key, memVal);
         try {
             return JSON.parse(memVal);
         } catch (_e) {

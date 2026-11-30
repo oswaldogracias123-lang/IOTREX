@@ -5,6 +5,7 @@
 
 let currentUtterance = null;
 let currentAudio = null;
+let resolveCurrentAudio = null;
 let currentAbortController = null;
 let isSpeakingState = false;
 let activeSpeakerId = null;
@@ -241,19 +242,48 @@ function playAudioUrl(url, sessionId) {
         audio.preload = 'auto';
         currentAudio = audio;
 
-        audio.onended = () => {
+        let settled = false;
+        const cleanup = () => {
+            audio.onended = null;
+            audio.onerror = null;
             if (currentAudio === audio) currentAudio = null;
+            if (resolveCurrentAudio === cancelPlayback) resolveCurrentAudio = null;
+        };
+
+        const cancelPlayback = () => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            try {
+                audio.pause();
+                audio.currentTime = 0;
+                audio.removeAttribute('src');
+                audio.load();
+            } catch (_e) { }
+            resolve('stopped');
+        };
+
+        resolveCurrentAudio = cancelPlayback;
+
+        audio.onended = () => {
+            if (settled) return;
+            settled = true;
+            cleanup();
             resolve('ended');
         };
         audio.onerror = (err) => {
-            if (currentAudio === audio) currentAudio = null;
+            if (settled) return;
+            settled = true;
+            cleanup();
             reject(err);
         };
 
         const p = audio.play();
         if (p && typeof p.catch === 'function') {
             p.catch((err) => {
-                if (currentAudio === audio) currentAudio = null;
+                if (settled) return;
+                settled = true;
+                cleanup();
                 reject(err);
             });
         }
@@ -317,10 +347,20 @@ export const stopSpeech = () => {
         currentAbortController = null;
     }
 
+    if (resolveCurrentAudio) {
+        const cancel = resolveCurrentAudio;
+        resolveCurrentAudio = null;
+        try { cancel(); } catch (_e) { }
+    }
+
     if (currentAudio) {
         try {
+            currentAudio.onended = null;
+            currentAudio.onerror = null;
             currentAudio.pause();
             currentAudio.currentTime = 0;
+            currentAudio.removeAttribute('src');
+            currentAudio.load();
         } catch (_e) { }
         currentAudio = null;
     }

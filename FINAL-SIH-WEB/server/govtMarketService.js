@@ -41,7 +41,10 @@ const OFFICIAL_INPUT_COSTS = [
 
 let cachedResponse = null;
 let cachedAt = 0;
+let cachedTtlMs = 15 * 60 * 1000;
+let inFlightPromise = null;
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const FALLBACK_CACHE_TTL_MS = 60 * 1000; // 60 seconds when live sync fails/unavailable
 
 async function fetchAgmarknetLive(apiKey) {
     const url = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}?api-key=${encodeURIComponent(apiKey)}&format=json&limit=200`;
@@ -59,61 +62,74 @@ async function fetchAgmarknetLive(apiKey) {
 }
 
 export async function getGovtMarketData() {
-    if (cachedResponse && (Date.now() - cachedAt) < CACHE_TTL_MS) {
+    if (cachedResponse && (Date.now() - cachedAt) < cachedTtlMs) {
         return cachedResponse;
     }
 
-    const apiKey = process.env.DATA_GOV_API_KEY || '';
-    let liveRecords = [];
-    let liveSynced = false;
-
-    if (apiKey) {
-        try {
-            liveRecords = await fetchAgmarknetLive(apiKey);
-            if (liveRecords.length > 0) liveSynced = true;
-        } catch (err) {
-            console.warn('[GovtMarket] AGMARKNET fetch notice:', err.message);
-        }
+    if (inFlightPromise) {
+        return inFlightPromise;
     }
 
-    // Merge live AGMARKNET modal prices (Rs/Quintal -> Rs/Kg) into our plant.pt + Indian crops list
-    const crops = OFFICIAL_CROP_BENCHMARKS.map((crop) => {
-        if (liveRecords.length > 0) {
-            const match = liveRecords.find((r) => {
-                const comm = String(r.commodity || '').trim().toLowerCase();
-                if (!comm) return false;
-                return comm.includes(crop.commodity.toLowerCase()) || crop.commodity.toLowerCase().includes(comm);
-            });
-            if (match && Number(match.modal_price) > 0) {
-                const modalKg = Math.max(1, Math.round(Number(match.modal_price) / 100));
-                return {
-                    ...crop,
-                    modalPriceKg: modalKg,
-                    market: `${match.market || crop.market}${match.state ? `, ${match.state}` : ''}`,
-                    arrivalDate: match.arrival_date || new Date().toISOString().slice(0, 10),
-                    isLiveAgmarknet: true
-                };
+    inFlightPromise = (async () => {
+        const apiKey = process.env.DATA_GOV_API_KEY || '';
+        let liveRecords = [];
+        let liveSynced = false;
+
+        if (apiKey) {
+            try {
+                liveRecords = await fetchAgmarknetLive(apiKey);
+                if (liveRecords.length > 0) liveSynced = true;
+            } catch (err) {
+                console.warn('[GovtMarket] AGMARKNET fetch notice:', err.message);
             }
         }
-        return {
-            ...crop,
-            arrivalDate: new Date().toISOString().slice(0, 10),
-            isLiveAgmarknet: false
+
+        // Merge live AGMARKNET modal prices (Rs/Quintal -> Rs/Kg) into our plant.pt + Indian crops list
+        const crops = OFFICIAL_CROP_BENCHMARKS.map((crop) => {
+            if (liveRecords.length > 0) {
+                const match = liveRecords.find((r) => {
+                    const comm = String(r.commodity || '').trim().toLowerCase();
+                    if (!comm) return false;
+                    return comm.includes(crop.commodity.toLowerCase()) || crop.commodity.toLowerCase().includes(comm);
+                });
+                if (match && Number(match.modal_price) > 0) {
+                    const modalKg = Math.max(1, Math.round(Number(match.modal_price) / 100));
+                    return {
+                        ...crop,
+                        modalPriceKg: modalKg,
+                        market: `${match.market || crop.market}${match.state ? `, ${match.state}` : ''}`,
+                        arrivalDate: match.arrival_date || new Date().toISOString().slice(0, 10),
+                        isLiveAgmarknet: true
+                    };
+                }
+            }
+            return {
+                ...crop,
+                arrivalDate: new Date().toISOString().slice(0, 10),
+                isLiveAgmarknet: false
+            };
+        });
+
+        const payload = {
+            status: 'ok',
+            source: liveSynced
+                ? 'Live AGMARKNET (data.gov.in) + CACP MSP + Dept. of Fertilizers (GoI)'
+                : 'Official Govt. Benchmarks (AGMARKNET / CACP MSP / Dept. of Fertilizers — add DATA_GOV_API_KEY for live APMC feed)',
+            liveSynced,
+            updatedAt: new Date().toISOString(),
+            crops,
+            inputs: OFFICIAL_INPUT_COSTS
         };
-    });
 
-    const payload = {
-        status: 'ok',
-        source: liveSynced
-            ? 'Live AGMARKNET (data.gov.in) + CACP MSP + Dept. of Fertilizers (GoI)'
-            : 'Official Govt. Benchmarks (AGMARKNET / CACP MSP / Dept. of Fertilizers — add DATA_GOV_API_KEY for live APMC feed)',
-        liveSynced,
-        updatedAt: new Date().toISOString(),
-        crops,
-        inputs: OFFICIAL_INPUT_COSTS
-    };
+        cachedResponse = payload;
+        cachedAt = Date.now();
+        cachedTtlMs = liveSynced ? CACHE_TTL_MS : FALLBACK_CACHE_TTL_MS;
+        return payload;
+    })();
 
-    cachedResponse = payload;
-    cachedAt = Date.now();
-    return payload;
+    try {
+        return await inFlightPromise;
+    } finally {
+        inFlightPromise = null;
+    }
 }

@@ -22,14 +22,61 @@ export const ALLOWED_TABLES = new Set([
 
 // Fast in-memory TTL cache + in-flight request deduplication (eliminates 1-2s repeated MongoDB round-trips)
 const MEM_CACHE_TTL_MS = 5000;
+const MAX_MEM_CACHE_ENTRIES = 200;
 const memCache = new Map();
 const inFlightQueries = new Map();
 const indexedTables = new Set();
+const tableWriteVersions = new Map();
+
+function getTableWriteVersion(tableName) {
+    return tableWriteVersions.get(tableName) || 0;
+}
+
+function bumpTableWriteVersion(tableName) {
+    tableWriteVersions.set(tableName, getTableWriteVersion(tableName) + 1);
+}
+
+function setMemCache(key, data) {
+    if (memCache.has(key)) {
+        memCache.delete(key);
+    } else if (memCache.size >= MAX_MEM_CACHE_ENTRIES) {
+        const oldestKey = memCache.keys().next().value;
+        if (oldestKey !== undefined) {
+            memCache.delete(oldestKey);
+        }
+    }
+    memCache.set(key, { data, ts: Date.now() });
+}
+
+function sanitizeFilters(rawFilters) {
+    const clean = {};
+    if (!rawFilters || typeof rawFilters !== 'object') return clean;
+    for (const [key, value] of Object.entries(rawFilters)) {
+        if (key.startsWith('$') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            continue;
+        }
+        if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
+            const nestedClean = sanitizeFilters(value);
+            if (Object.keys(nestedClean).length > 0) {
+                clean[key] = nestedClean;
+            }
+        } else {
+            clean[key] = value;
+        }
+    }
+    return clean;
+}
 
 function invalidateMemTable(tableName) {
+    const prefix = `cache:table:${tableName}:`;
     for (const key of memCache.keys()) {
-        if (key.startsWith(`cache:table:${tableName}:`)) {
+        if (key.startsWith(prefix)) {
             memCache.delete(key);
+        }
+    }
+    for (const key of inFlightQueries.keys()) {
+        if (key.startsWith(prefix)) {
+            inFlightQueries.delete(key);
         }
     }
 }
@@ -70,12 +117,17 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
     }
 
     const sortColumn = orderBy || getDefaultSortColumn(tableName);
-    const filterKey = JSON.stringify(filters);
-    const cacheKey = `cache:table:${tableName}:${limit}:${sortColumn}:${ascending}:${filterKey}`;
+    const mongoFilters = sanitizeFilters(filters);
+    const parsedLimit = parseInt(limit, 10);
+    const maxLimit = Math.max(1, Math.min(Number.isFinite(parsedLimit) ? parsedLimit : 50, 500));
+    const filterKey = JSON.stringify(mongoFilters);
+    const cacheKey = `cache:table:${tableName}:${maxLimit}:${sortColumn}:${ascending}:${filterKey}`;
 
     // 0. Instant in-memory TTL cache (<1ms)
     const memHit = memCache.get(cacheKey);
     if (memHit && (Date.now() - memHit.ts < MEM_CACHE_TTL_MS)) {
+        memCache.delete(cacheKey);
+        memCache.set(cacheKey, memHit);
         return {
             source: 'memory_fast_cache',
             data: memHit.data,
@@ -89,23 +141,27 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
         return inFlightQueries.get(cacheKey);
     }
 
-    const queryPromise = (async () => {
-        // 1. Try Redis Fast Cache first
-        try {
-            const cached = await getCache(cacheKey);
-            if (cached && Array.isArray(cached.data)) {
-                memCache.set(cacheKey, { data: cached.data, ts: Date.now() });
-                return {
-                    source: 'redis_cache',
-                    data: cached.data,
-                    count: cached.data.length,
-                    error: null
-                };
-            }
-        } catch (_cacheErr) { }
+    const startVersion = getTableWriteVersion(tableName);
 
-        // 2. Query Primary Database (MongoDB)
+    const queryPromise = (async () => {
         try {
+            // 1. Try Redis Fast Cache first
+            try {
+                const cached = await getCache(cacheKey);
+                if (cached && Array.isArray(cached.data)) {
+                    if (getTableWriteVersion(tableName) === startVersion) {
+                        setMemCache(cacheKey, cached.data);
+                    }
+                    return {
+                        source: 'redis_cache',
+                        data: cached.data,
+                        count: cached.data.length,
+                        error: null
+                    };
+                }
+            } catch (_cacheErr) { }
+
+            // 2. Query Primary Database (MongoDB)
             const col = await getCollection(tableName);
             if (!col) {
                 return {
@@ -116,14 +172,12 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
                 };
             }
             ensureTableIndex(col, tableName, sortColumn);
-            const mongoFilters = { ...filters };
 
             const sortOption = {};
             if (sortColumn) {
                 sortOption[sortColumn] = ascending ? 1 : -1;
             }
 
-            const maxLimit = Math.min(parseInt(limit, 10) || 50, 500);
             const docs = await col
                 .find(mongoFilters)
                 .sort(sortOption)
@@ -132,9 +186,11 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
 
             const resultData = docs || [];
 
-            // 3. Cache result in memory (5s) & Redis (10s)
-            memCache.set(cacheKey, { data: resultData, ts: Date.now() });
-            setCache(cacheKey, { data: resultData }, 10).catch(() => {});
+            // 3. Cache result in memory (5s) & Redis (10s) only if no write occurred while in-flight
+            if (getTableWriteVersion(tableName) === startVersion) {
+                setMemCache(cacheKey, resultData);
+                setCache(cacheKey, { data: resultData }, 10).catch(() => {});
+            }
 
             return {
                 source: 'mongodb_primary',
@@ -146,7 +202,9 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
             console.error(`[MongoDB Query Error] Table '${tableName}':`, mongoErr.message);
             throw new Error(`MongoDB query failed: ${mongoErr.message}`, { cause: mongoErr });
         } finally {
-            inFlightQueries.delete(cacheKey);
+            if (inFlightQueries.get(cacheKey) === queryPromise) {
+                inFlightQueries.delete(cacheKey);
+            }
         }
     })();
 
@@ -165,7 +223,8 @@ export async function insertAndSync(tableName, record) {
 
     const savedRecord = await syncRecordToMongo(tableName, record);
 
-    // Invalidate in-memory & Redis cache for this table
+    // Advance write version and invalidate in-memory & Redis cache for this table
+    bumpTableWriteVersion(tableName);
     invalidateMemTable(tableName);
     invalidateCachePattern(`cache:table:${tableName}`).catch(() => {});
 

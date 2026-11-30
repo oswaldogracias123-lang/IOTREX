@@ -30,6 +30,9 @@ import {
 } from '../../utils/agronomicAdvisor';
 import './pd.css';
 
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
 const PD = () => {
     const { language, t } = useLanguage();
     const {
@@ -41,6 +44,7 @@ const PD = () => {
 
     const [cameraConnected, setCameraConnected] = useState(true);
     const [uploadedImage, setUploadedImage] = useState(null);
+    const [uploadError, setUploadError] = useState(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [aiResult, setAiResult] = useState(null);
     const [alertDismissed, setAlertDismissed] = useState(false);
@@ -48,6 +52,9 @@ const PD = () => {
     const [recommendationsList, setRecommendationsList] = useState(pestRecommendations);
 
     const isFetchingCamRef = useRef(false);
+    const uploadIdRef = useRef(0);
+    const isMountedRef = useRef(true);
+    const uploadResultTimerRef = useRef(null);
 
     const STREAM_SOURCES = [
         '/api/camera/stream',
@@ -77,6 +84,7 @@ const PD = () => {
     };
 
     useEffect(() => {
+        isMountedRef.current = true;
         initCharts();
 
         let isMounted = true;
@@ -96,10 +104,18 @@ const PD = () => {
         };
 
         checkCamera();
-        const camInterval = setInterval(checkCamera, 5000);
+        const camInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            checkCamera();
+        }, 5000);
 
         return () => {
             isMounted = false;
+            isMountedRef.current = false;
+            if (uploadResultTimerRef.current) {
+                clearTimeout(uploadResultTimerRef.current);
+                uploadResultTimerRef.current = null;
+            }
             destroyCharts();
             clearInterval(camInterval);
         };
@@ -107,9 +123,27 @@ const PD = () => {
 
     const handleUpload = (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
 
+        if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+            setUploadError('Invalid file type. Please upload a JPG, PNG, or WEBP image.');
+            return;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+            setUploadError('File too large. Maximum allowed size is 15 MB.');
+            return;
+        }
+
+        setUploadError(null);
+        if (uploadResultTimerRef.current) {
+            clearTimeout(uploadResultTimerRef.current);
+            uploadResultTimerRef.current = null;
+        }
+        const currentUploadId = ++uploadIdRef.current;
+
         readImageFile(file, async (base64Img) => {
+            if (!isMountedRef.current || currentUploadId !== uploadIdRef.current) return;
             setUploadedImage(base64Img);
             setIsAnalyzing(true);
             setAiResult(null);
@@ -119,6 +153,7 @@ const PD = () => {
                 const result = await analyzePestImage({
                     image: base64Img
                 });
+                if (!isMountedRef.current || currentUploadId !== uploadIdRef.current) return;
 
                 if (result) {
                     const pestName = result.detected_pest || 'Pest Detected';
@@ -141,7 +176,9 @@ const PD = () => {
                     }
                 }
 
-                setTimeout(() => {
+                uploadResultTimerRef.current = setTimeout(() => {
+                    uploadResultTimerRef.current = null;
+                    if (!isMountedRef.current || currentUploadId !== uploadIdRef.current) return;
                     setIsAnalyzing(false);
                     setAiResult(result);
                     setAlertDismissed(false);
@@ -182,12 +219,20 @@ const PD = () => {
                 }, 700);
             } catch (err) {
                 console.error('Pest AI inference error:', err);
-                setIsAnalyzing(false);
+                if (isMountedRef.current && currentUploadId === uploadIdRef.current) {
+                    setIsAnalyzing(false);
+                }
             }
         });
     };
 
     const clearUpload = () => {
+        uploadIdRef.current++;
+        if (uploadResultTimerRef.current) {
+            clearTimeout(uploadResultTimerRef.current);
+            uploadResultTimerRef.current = null;
+        }
+        setUploadError(null);
         setUploadedImage(null);
         setIsAnalyzing(false);
         setAiResult(null);
@@ -351,11 +396,16 @@ const PD = () => {
                             )}
                             <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
                                 id="pestUpload"
                                 onChange={handleUpload}
                                 hidden
                             />
+                            {uploadError && (
+                                <p role="alert" style={{ color: '#dc2626', fontSize: '12px', fontWeight: 600, margin: '8px 0 0', textAlign: 'center' }}>
+                                    {uploadError}
+                                </p>
+                            )}
                         </div>
                         <div className="ai-panel-footer">
                             <label htmlFor="pestUpload" className={`ai-ctrl-btn ${uploadedImage ? '' : 'is-primary'}`}>
@@ -405,9 +455,11 @@ const PD = () => {
                                 {currentPestCount > 0 ? `${currentConfidence} Match` : 'Active Monitor'}
                             </span>
                             <button
+                                type="button"
                                 className="alert-close-btn"
                                 onClick={() => setAlertDismissed(true)}
                                 title="Dismiss notification"
+                                aria-label="Dismiss notification"
                             >
                                 ✕
                             </button>
@@ -615,9 +667,11 @@ const PD = () => {
                                 {currentPestCount > 0 ? `${currentConfidence} Match` : 'Active Monitor'}
                             </span>
                             <button
+                                type="button"
                                 className="alert-close-btn"
                                 onClick={() => setAlertDismissed(true)}
                                 title="Dismiss notification"
+                                aria-label="Dismiss notification"
                             >
                                 ✕
                             </button>

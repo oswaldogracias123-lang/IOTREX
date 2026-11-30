@@ -33,10 +33,21 @@ const PlantLiveDiagnostics = ({
     const isFetchingRef = useRef(false);
     const firstFastDoneRef = useRef(false);
     const onLiveResultRef = useRef(onLiveResult);
+    const isMountedRef = useRef(true);
+    const abortControllerRef = useRef(null);
 
     useEffect(() => {
         onLiveResultRef.current = onLiveResult;
     }, [onLiveResult]);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            abortControllerRef.current?.abort();
+            abortControllerRef.current = null;
+        };
+    }, []);
 
     const saveMeta = (data) => {
         setLiveMeta(data);
@@ -52,21 +63,29 @@ const PlantLiveDiagnostics = ({
     const runSingleFrameScan = async (fast = false) => {
         const cropParam = selectedCrop ? `&cropName=${encodeURIComponent(selectedCrop)}` : '';
         const fastParam = fast ? '&fast=1' : '';
+        abortControllerRef.current?.abort();
         const controller = new AbortController();
+        abortControllerRef.current = controller;
         const timer = setTimeout(() => controller.abort(), 9000);
-        const res = await fetch(
-            `/api/ai/live-frame-diagnose?mode=plant${cropParam}${fastParam}&t=${Date.now()}`,
-            { cache: 'no-store', signal: controller.signal }
-        );
-        clearTimeout(timer);
-        if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
+        try {
+            const res = await fetch(
+                `/api/ai/live-frame-diagnose?mode=plant${cropParam}${fastParam}&t=${Date.now()}`,
+                { cache: 'no-store', signal: controller.signal }
+            );
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
+            const data = await res.json();
+            if (data && data.status === 'success') {
+                return data;
+            }
+            return null;
+        } finally {
+            clearTimeout(timer);
+            if (abortControllerRef.current === controller) {
+                abortControllerRef.current = null;
+            }
         }
-        const data = await res.json();
-        if (data && data.status === 'success') {
-            return data;
-        }
-        return null;
     };
 
     const handleManualScan = async () => {
@@ -75,28 +94,39 @@ const PlantLiveDiagnostics = ({
         isFetchingRef.current = true;
         try {
             const data = await runSingleFrameScan();
-            if (data) {
+            if (isMountedRef.current && data) {
                 setErrorMsg(null);
                 if (data.annotated_image) setLiveFrameSrc(data.annotated_image);
                 saveMeta(data);
                 onLiveResultRef.current?.(data);
             }
         } catch (err) {
-            setErrorMsg(err?.message || 'Scan failed');
+            if (isMountedRef.current && err?.name !== 'AbortError') {
+                setErrorMsg(err?.message || 'Scan failed');
+            }
         } finally {
             isFetchingRef.current = false;
-            setIsManualScanning(false);
+            if (isMountedRef.current) {
+                setIsManualScanning(false);
+            }
         }
     };
 
     useEffect(() => {
-        if (scanMode !== 'auto' || uploadedImage) return;
+        if (scanMode !== 'auto' || uploadedImage) {
+            abortControllerRef.current?.abort();
+            return;
+        }
 
         let mounted = true;
         let timerId = null;
 
         const loop = async () => {
             if (!mounted || scanMode !== 'auto' || uploadedImage) return;
+            if (typeof document !== 'undefined' && document.hidden) {
+                timerId = setTimeout(loop, 1000);
+                return;
+            }
             if (isFetchingRef.current) {
                 timerId = setTimeout(loop, 250);
                 return;
@@ -115,7 +145,7 @@ const PlantLiveDiagnostics = ({
                 }
             } catch (err) {
                 hadError = true;
-                if (mounted) setErrorMsg(err?.message || 'Camera or AI unavailable');
+                if (mounted && err?.name !== 'AbortError') setErrorMsg(err?.message || 'Camera or AI unavailable');
             } finally {
                 isFetchingRef.current = false;
                 if (mounted && scanMode === 'auto' && !uploadedImage) {
@@ -128,6 +158,7 @@ const PlantLiveDiagnostics = ({
         return () => {
             mounted = false;
             if (timerId) clearTimeout(timerId);
+            abortControllerRef.current?.abort();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [scanMode, uploadedImage, selectedCrop]);

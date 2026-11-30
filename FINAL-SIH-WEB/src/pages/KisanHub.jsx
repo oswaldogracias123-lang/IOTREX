@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Header from '../components/Header';
 import Nav from '../components/Nav';
 import Footer from '../components/Footer';
@@ -78,19 +78,36 @@ const CATEGORY_COLORS = {
     Transport: '#0f766e'
 };
 
+function safeFiniteNum(val, fallback = 0, min = 0) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, n);
+}
+
+function escapeCsvCell(val) {
+    let str = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
+}
+
 function calcCropStats(crop) {
     const expenses = crop.expenses || [];
-    const totalSpent = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const totalSpent = expenses.reduce((s, e) => s + safeFiniteNum(e.amount, 0, 0), 0);
     const unpaidCredit = expenses
         .filter(e => e.mode === 'Credit')
-        .reduce((s, e) => s + Number(e.amount || 0), 0);
-    const harvestIncome = Number(crop.yieldKg || 0) * Number(crop.ratePerKg || 0);
-    const totalEarned = harvestIncome + Number(crop.subsidy || 0);
+        .reduce((s, e) => s + safeFiniteNum(e.amount, 0, 0), 0);
+    const yieldKg = safeFiniteNum(crop.yieldKg, 0, 0);
+    const ratePerKg = safeFiniteNum(crop.ratePerKg, 0, 0);
+    const subsidy = safeFiniteNum(crop.subsidy, 0, 0);
+    const harvestIncome = yieldKg * ratePerKg;
+    const totalEarned = harvestIncome + subsidy;
     const netProfit = totalEarned - totalSpent;
-    const acres = Math.max(0.1, Number(crop.acres || 1));
+    const acres = safeFiniteNum(crop.acres, 1, 0.1);
     const profitPerAcre = Math.round(netProfit / acres);
     const costPerAcre = Math.round(totalSpent / acres);
-    const minSellRate = Number(crop.yieldKg) > 0 ? (totalSpent / Number(crop.yieldKg)).toFixed(2) : '0.00';
+    const minSellRate = yieldKg > 0 ? (totalSpent / yieldKg).toFixed(2) : '0.00';
     const roi = totalSpent > 0 ? ((netProfit / totalSpent) * 100).toFixed(0) : '0';
     return { totalSpent, unpaidCredit, harvestIncome, totalEarned, netProfit, profitPerAcre, costPerAcre, minSellRate, roi };
 }
@@ -150,19 +167,23 @@ const KisanHub = () => {
     }, []);
 
     const activeCrop = crops.find(c => c.id === selectedCropId) || crops[0];
-    const activeStats = calcCropStats(activeCrop);
+    const activeStats = useMemo(() => calcCropStats(activeCrop), [activeCrop]);
 
-    const allFarmTotals = crops.reduce(
-        (acc, c) => {
-            const st = calcCropStats(c);
-            acc.spent += st.totalSpent;
-            acc.earned += st.totalEarned;
-            acc.profit += st.netProfit;
-            acc.credit += st.unpaidCredit;
-            acc.acres += Number(c.acres || 0);
-            return acc;
-        },
-        { spent: 0, earned: 0, profit: 0, credit: 0, acres: 0 }
+    const allFarmTotals = useMemo(
+        () =>
+            crops.reduce(
+                (acc, c) => {
+                    const st = calcCropStats(c);
+                    acc.spent += st.totalSpent;
+                    acc.earned += st.totalEarned;
+                    acc.profit += st.netProfit;
+                    acc.credit += st.unpaidCredit;
+                    acc.acres += safeFiniteNum(c.acres, 0, 0);
+                    return acc;
+                },
+                { spent: 0, earned: 0, profit: 0, credit: 0, acres: 0 }
+            ),
+        [crops]
     );
 
     const updateActiveCrop = (patch) => {
@@ -247,12 +268,12 @@ const KisanHub = () => {
         const rows = [['Crop', 'Season', 'Date', 'Category', 'Payment Mode', 'Details', 'Amount (INR)']];
         crops.forEach(c => {
             (c.expenses || []).forEach(e => {
-                rows.push([c.name, c.season, e.date || '', e.category, e.mode || 'Cash', `"${String(e.note || '').replace(/"/g, '""')}"`, e.amount]);
+                rows.push([c.name, c.season, e.date || '', e.category, e.mode || 'Cash', e.note || '', e.amount]);
             });
         });
         rows.push([]);
         rows.push(['TOTAL ALL CROPS', `Crops: ${crops.length}`, `Acres: ${allFarmTotals.acres.toFixed(1)}`, `Spent: ${allFarmTotals.spent}`, `Earned: ${allFarmTotals.earned}`, `Net Profit: ${allFarmTotals.profit}`, `Udhar: ${allFarmTotals.credit}`]);
-        const csv = rows.map(r => r.join(',')).join('\n');
+        const csv = rows.map(r => (r.length === 0 ? '' : r.map(escapeCsvCell).join(','))).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -262,11 +283,19 @@ const KisanHub = () => {
         URL.revokeObjectURL(url);
     };
 
-    const categoryTotals = Object.keys(CATEGORY_COLORS).map((cat) => {
-        const total = (activeCrop.expenses || []).filter(e => e.category === cat).reduce((s, e) => s + Number(e.amount || 0), 0);
-        const pct = activeStats.totalSpent > 0 ? Math.round((total / activeStats.totalSpent) * 100) : 0;
-        return { cat, total, pct, color: CATEGORY_COLORS[cat] };
-    }).filter(x => x.total > 0);
+    const categoryTotals = useMemo(
+        () =>
+            Object.keys(CATEGORY_COLORS)
+                .map((cat) => {
+                    const total = (activeCrop.expenses || [])
+                        .filter(e => e.category === cat)
+                        .reduce((s, e) => s + safeFiniteNum(e.amount, 0, 0), 0);
+                    const pct = activeStats.totalSpent > 0 ? Math.round((total / activeStats.totalSpent) * 100) : 0;
+                    return { cat, total, pct, color: CATEGORY_COLORS[cat] };
+                })
+                .filter(x => x.total > 0),
+        [activeCrop, activeStats.totalSpent]
+    );
 
     const voiceEn = `Welcome to Kisan Khata. Across your ${crops.length} crops, your total farm ${allFarmTotals.profit >= 0 ? 'profit' : 'loss'} is ${Math.abs(allFarmTotals.profit)} rupees. Right now you are viewing ${activeCrop.name}. You spent ${activeStats.totalSpent} rupees, you will earn ${activeStats.totalEarned} rupees, and your net ${activeStats.netProfit >= 0 ? 'profit' : 'loss'} is ${Math.abs(activeStats.netProfit)} rupees. Tap any crop or government fertilizer below to add it to your Khata with one click.`;
     const voiceHi = `किसान खाता में आपका स्वागत है। आपकी ${crops.length} फसलों में कुल ${allFarmTotals.profit >= 0 ? 'लाभ' : 'नुकसान'} ${Math.abs(allFarmTotals.profit)} रुपये है। अभी ${activeCrop.name} चुना है: आपका खर्च ${activeStats.totalSpent} रुपये, कमाई ${activeStats.totalEarned} रुपये, और शुद्ध ${activeStats.netProfit >= 0 ? 'लाभ' : 'नुकसान'} ${Math.abs(activeStats.netProfit)} रुपये है। नीचे किसी भी फसल या सरकारी खाद पर एक क्लिक करके खाते में जोड़ें।`;
@@ -474,33 +503,33 @@ const KisanHub = () => {
                         <div className="stepper-box">
                             <label>{L('FARM AREA (ACRES)', 'खेत (एकड़)', 'शेत (एकर)')}</label>
                             <div className="stepper-controls">
-                                <button type="button" onClick={() => updateActiveCrop({ acres: Math.max(0.5, Number((activeCrop.acres - 0.5).toFixed(1))) })}>−</button>
-                                <input type="number" step="0.5" value={activeCrop.acres} onChange={(e) => updateActiveCrop({ acres: Math.max(0.1, Number(e.target.value)) })} />
-                                <button type="button" onClick={() => updateActiveCrop({ acres: Number((activeCrop.acres + 0.5).toFixed(1)) })}>+</button>
+                                <button type="button" onClick={() => updateActiveCrop({ acres: Math.max(0.5, Number((safeFiniteNum(activeCrop.acres, 1, 0.1) - 0.5).toFixed(1))) })}>−</button>
+                                <input type="number" step="0.5" value={activeCrop.acres} onChange={(e) => updateActiveCrop({ acres: safeFiniteNum(e.target.value, 0.1, 0.1) })} />
+                                <button type="button" onClick={() => updateActiveCrop({ acres: Number((safeFiniteNum(activeCrop.acres, 1, 0.1) + 0.5).toFixed(1)) })}>+</button>
                             </div>
                         </div>
                         <div className="stepper-box">
                             <label>{L('HARVEST (KG)', 'कुल उपज (किलो)', 'एकूण उत्पादन (किलो)')}</label>
                             <div className="stepper-controls">
-                                <button type="button" onClick={() => updateActiveCrop({ yieldKg: Math.max(100, activeCrop.yieldKg - 100) })}>−</button>
-                                <input type="number" value={activeCrop.yieldKg} onChange={(e) => updateActiveCrop({ yieldKg: Math.max(0, Number(e.target.value)) })} />
-                                <button type="button" onClick={() => updateActiveCrop({ yieldKg: activeCrop.yieldKg + 100 })}>+</button>
+                                <button type="button" onClick={() => updateActiveCrop({ yieldKg: Math.max(100, safeFiniteNum(activeCrop.yieldKg, 0, 0) - 100) })}>−</button>
+                                <input type="number" value={activeCrop.yieldKg} onChange={(e) => updateActiveCrop({ yieldKg: safeFiniteNum(e.target.value, 0, 0) })} />
+                                <button type="button" onClick={() => updateActiveCrop({ yieldKg: safeFiniteNum(activeCrop.yieldKg, 0, 0) + 100 })}>+</button>
                             </div>
                         </div>
                         <div className="stepper-box">
                             <label>{L('SELLING RATE (₹/KG)', 'मंडी भाव (₹/किलो)', 'विक्री दर (₹/किलो)')}</label>
                             <div className="stepper-controls">
-                                <button type="button" onClick={() => updateActiveCrop({ ratePerKg: Math.max(1, activeCrop.ratePerKg - 2) })}>−</button>
-                                <input type="number" value={activeCrop.ratePerKg} onChange={(e) => updateActiveCrop({ ratePerKg: Math.max(0, Number(e.target.value)) })} />
-                                <button type="button" onClick={() => updateActiveCrop({ ratePerKg: activeCrop.ratePerKg + 2 })}>+</button>
+                                <button type="button" onClick={() => updateActiveCrop({ ratePerKg: Math.max(1, safeFiniteNum(activeCrop.ratePerKg, 1, 0) - 2) })}>−</button>
+                                <input type="number" value={activeCrop.ratePerKg} onChange={(e) => updateActiveCrop({ ratePerKg: safeFiniteNum(e.target.value, 0, 0) })} />
+                                <button type="button" onClick={() => updateActiveCrop({ ratePerKg: safeFiniteNum(activeCrop.ratePerKg, 0, 0) + 2 })}>+</button>
                             </div>
                         </div>
                         <div className="stepper-box">
                             <label>{L('GOVT. SUBSIDY (₹)', 'सरकारी सब्सिडी (₹)', 'सरकारी अनुदान (₹)')}</label>
                             <div className="stepper-controls">
-                                <button type="button" onClick={() => updateActiveCrop({ subsidy: Math.max(0, activeCrop.subsidy - 500) })}>−</button>
-                                <input type="number" value={activeCrop.subsidy} onChange={(e) => updateActiveCrop({ subsidy: Math.max(0, Number(e.target.value)) })} />
-                                <button type="button" onClick={() => updateActiveCrop({ subsidy: activeCrop.subsidy + 500 })}>+</button>
+                                <button type="button" onClick={() => updateActiveCrop({ subsidy: Math.max(0, safeFiniteNum(activeCrop.subsidy, 0, 0) - 500) })}>−</button>
+                                <input type="number" value={activeCrop.subsidy} onChange={(e) => updateActiveCrop({ subsidy: safeFiniteNum(e.target.value, 0, 0) })} />
+                                <button type="button" onClick={() => updateActiveCrop({ subsidy: safeFiniteNum(activeCrop.subsidy, 0, 0) + 500 })}>+</button>
                             </div>
                         </div>
                     </div>

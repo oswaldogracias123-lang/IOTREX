@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import http from 'http';
 import https from 'https';
+import { promisify } from 'util';
 import { queryTable, insertAndSync, getSystemHealth } from './syncEngine.js';
 import { getCollection } from './mongoDb.js';
 import {
@@ -52,19 +53,21 @@ function safeEqual(a, b) {
     return crypto.timingSafeEqual(bufA, bufB);
 }
 
-function hashPassword(password) {
+const scryptAsync = promisify(crypto.scrypt);
+
+async function hashPassword(password) {
     const salt = crypto.randomBytes(16).toString('hex');
-    const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+    const derived = (await scryptAsync(String(password), salt, 64)).toString('hex');
     return `scrypt:${salt}:${derived}`;
 }
 
-function verifyPassword(password, storedHash) {
+async function verifyPassword(password, storedHash) {
     if (!password || !storedHash || typeof storedHash !== 'string') return { valid: false, needsUpgrade: false };
     if (storedHash.startsWith('scrypt:')) {
         const parts = storedHash.split(':');
         if (parts.length !== 3) return { valid: false, needsUpgrade: false };
         const [, salt, keyHex] = parts;
-        const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+        const derived = (await scryptAsync(String(password), salt, 64)).toString('hex');
         return { valid: safeEqual(derived, keyHex), needsUpgrade: false };
     }
     // Legacy plaintext migration support: verify with timing-safe comparison and flag for immediate scrypt upgrade
@@ -132,10 +135,13 @@ export function verifyUserToken(tokenStr) {
         const parts = cleanToken.split('.');
         if (parts.length !== 3) return null;
         const [header, body, signature] = parts;
+        const parsedHeader = JSON.parse(Buffer.from(header, 'base64url').toString('utf8'));
+        if (!parsedHeader || parsedHeader.alg !== 'HS256') return null;
         const expectedSig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
         if (!safeEqual(signature, expectedSig)) return null;
         const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-        if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
+        if (!payload || typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return null;
+        if (payload.exp <= Math.floor(Date.now() / 1000)) return null;
         return payload;
     } catch (_e) {
         return null;
@@ -168,8 +174,22 @@ export function authenticateRequest(req, requiredRoles = null) {
 // Rate Limiter Storage
 const rateLimitMap = new Map();
 
+function pruneRateLimitMap(now = Date.now()) {
+    for (const [k, rec] of rateLimitMap.entries()) {
+        if (now > rec.resetTime) {
+            rateLimitMap.delete(k);
+        }
+    }
+}
+
+const rateLimitPruneTimer = setInterval(() => pruneRateLimitMap(), 60000);
+if (rateLimitPruneTimer.unref) rateLimitPruneTimer.unref();
+
 function checkRateLimit(ip, endpointKey, maxRequests, windowMs) {
     const now = Date.now();
+    if (rateLimitMap.size > 500) {
+        pruneRateLimitMap(now);
+    }
     const key = `${ip}:${endpointKey}`;
     let record = rateLimitMap.get(key);
     if (!record || now > record.resetTime) {
@@ -255,7 +275,14 @@ export function createApiMiddleware() {
     }
 
     return async (req, res, next) => {
-        const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        let url;
+        try {
+            url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        } catch (_urlErr) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ status: 'error', message: 'Bad Request: malformed URL or Host header' }));
+            return;
+        }
         const pathname = url.pathname;
 
         if (!pathname.startsWith('/api') && pathname !== '/data' && !pathname.startsWith('/data/')) {
@@ -380,7 +407,7 @@ export function createApiMiddleware() {
                     const userRecord = {
                         full_name: fullName || normalizedEmail.split('@')[0],
                         email: normalizedEmail,
-                        password_hash: hashPassword(password),
+                        password_hash: await hashPassword(password),
                         phone: phone || '',
                         role: 'operator',
                         created_at: new Date().toISOString()
@@ -442,14 +469,16 @@ export function createApiMiddleware() {
                         return sendJson(401, { status: 'error', message: 'Invalid email or password credentials.' });
                     }
 
-                    const pwCheck = verifyPassword(password, foundUser.password_hash);
+                    const pwCheck = await verifyPassword(password, foundUser.password_hash);
                     if (!pwCheck.valid) {
                         return sendJson(401, { status: 'error', message: 'Invalid email or password credentials.' });
                     }
 
                     // Transparently upgrade any legacy plaintext password to scrypt hash
                     if (pwCheck.needsUpgrade && usersCol && foundUser._id) {
-                        usersCol.updateOne({ _id: foundUser._id }, { $set: { password_hash: hashPassword(password) } }).catch(() => { });
+                        hashPassword(password)
+                            .then(hashed => usersCol.updateOne({ _id: foundUser._id }, { $set: { password_hash: hashed } }))
+                            .catch(() => { });
                     }
 
                     const loginPhone = foundUser.phone || process.env.DEFAULT_RECIPIENT_PHONE || '917900153894';
@@ -635,170 +664,6 @@ export function createApiMiddleware() {
                 } catch (err) {
                     return sendJson(err.statusCode || 500, { status: 'error', message: err.message });
                 }
-            }
-
-            if (pathname === '/api/auth/login' && req.method === 'POST') {
-                const clientIp = req.socket.remoteAddress || '127.0.0.1';
-                const rl = checkRateLimit(clientIp, 'auth_login', 20, 60000);
-                if (!rl.allowed) {
-                    return sendJson(429, { status: 'error', message: 'Too many login attempts. Please wait.' });
-                }
-
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { email, phone } = JSON.parse(body || '{}');
-                        const { normalizeIndianPhoneNumber } = await import('./notificationConfig.js');
-
-                        if (!email && !phone) {
-                            return sendJson(400, { status: 'error', message: 'Email or phone number is required.' });
-                        }
-
-                        const inputPhone = phone || (email && !email.includes('@') ? email : null);
-                        const normalizedPhone = normalizeIndianPhoneNumber(inputPhone);
-                        const cleanEmail = email && email.includes('@') ? email.trim() : (normalizedPhone ? `${normalizedPhone}@envirox.local` : 'user@envirox.local');
-
-                        let userDoc = null;
-                        try {
-                            const usersCol = await getCollection('users');
-                            if (usersCol) {
-                                if (normalizedPhone) {
-                                    userDoc = await usersCol.findOne({ $or: [{ phone: normalizedPhone }, { email: cleanEmail }] });
-                                } else {
-                                    userDoc = await usersCol.findOne({ email: cleanEmail });
-                                }
-
-                                if (!userDoc) {
-                                    userDoc = {
-                                        _id: 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
-                                        email: cleanEmail,
-                                        phone: normalizedPhone,
-                                        phoneVerified: Boolean(normalizedPhone),
-                                        notificationPreferences: {
-                                            smsEnabled: true,
-                                            emailEnabled: true
-                                        },
-                                        full_name: cleanEmail.split('@')[0],
-                                        role: 'operator',
-                                        active: true,
-                                        created_at: new Date(),
-                                        updated_at: new Date()
-                                    };
-                                    await usersCol.insertOne(userDoc);
-                                } else {
-                                    // Update existing user phone if newly supplied without overwriting preferences
-                                    const updates = { updated_at: new Date() };
-                                    if (normalizedPhone && !userDoc.phone) {
-                                        updates.phone = normalizedPhone;
-                                        updates.phoneVerified = true;
-                                    }
-                                    await usersCol.updateOne({ _id: userDoc._id }, { $set: updates });
-                                    if (updates.phone) {
-                                        userDoc.phone = updates.phone;
-                                        userDoc.phoneVerified = true;
-                                    }
-                                }
-                            }
-                        } catch (dbErr) {
-                            console.warn('[Auth Notice] Mongo User store fallback:', dbErr.message);
-                        }
-
-                        if (!userDoc) {
-                            userDoc = {
-                                _id: 'usr_' + Date.now(),
-                                email: cleanEmail,
-                                phone: normalizedPhone,
-                                phoneVerified: Boolean(normalizedPhone),
-                                notificationPreferences: { smsEnabled: true, emailEnabled: true },
-                                full_name: cleanEmail.split('@')[0],
-                                role: 'operator',
-                                active: true
-                            };
-                        }
-
-                        const token = generateUserToken(userDoc);
-                        return sendJson(200, {
-                            status: 'success',
-                            token,
-                            user: {
-                                id: userDoc._id,
-                                email: userDoc.email,
-                                full_name: userDoc.full_name,
-                                phone: userDoc.phone,
-                                phoneVerified: Boolean(userDoc.phoneVerified),
-                                notificationPreferences: userDoc.notificationPreferences || { smsEnabled: true, emailEnabled: true },
-                                role: userDoc.role || 'operator'
-                            }
-                        });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
-                    }
-                });
-                return;
-            }
-
-            if (pathname === '/api/auth/register' && req.method === 'POST') {
-                let body = '';
-                req.on('data', chunk => { body += chunk; });
-                req.on('end', async () => {
-                    try {
-                        const { email, fullName, phone } = JSON.parse(body || '{}');
-                        const { normalizeIndianPhoneNumber } = await import('./notificationConfig.js');
-
-                        if (!email) {
-                            return sendJson(400, { status: 'error', message: 'Email address is required.' });
-                        }
-
-                        const normalizedPhone = normalizeIndianPhoneNumber(phone);
-                        const userDoc = {
-                            _id: 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
-                            email: email.trim(),
-                            phone: normalizedPhone,
-                            phoneVerified: Boolean(normalizedPhone),
-                            notificationPreferences: {
-                                smsEnabled: true,
-                                emailEnabled: true
-                            },
-                            full_name: fullName || email.split('@')[0],
-                            role: 'operator',
-                            active: true,
-                            created_at: new Date(),
-                            updated_at: new Date()
-                        };
-
-                        try {
-                            const usersCol = await getCollection('users');
-                            if (usersCol) {
-                                await usersCol.updateOne(
-                                    { email: userDoc.email },
-                                    { $set: userDoc },
-                                    { upsert: true }
-                                );
-                            }
-                        } catch (dbErr) {
-                            console.warn('[Auth Notice] Mongo User register save warning:', dbErr.message);
-                        }
-
-                        const token = generateUserToken(userDoc);
-                        return sendJson(200, {
-                            status: 'success',
-                            token,
-                            user: {
-                                id: userDoc._id,
-                                email: userDoc.email,
-                                full_name: userDoc.full_name,
-                                phone: userDoc.phone,
-                                phoneVerified: Boolean(userDoc.phoneVerified),
-                                notificationPreferences: userDoc.notificationPreferences,
-                                role: userDoc.role
-                            }
-                        });
-                    } catch (err) {
-                        return sendJson(500, { status: 'error', message: err.message });
-                    }
-                });
-                return;
             }
 
             if (pathname === '/api/notifications/preferences' && req.method === 'GET') {
@@ -2403,20 +2268,9 @@ export function createApiMiddleware() {
             // Raspberry Pi Wi-Fi Status Proxy
             if (pathname === '/api/pi/wifi/status' && req.method === 'GET') {
                 try {
-                    const piReq = http.get('http://ossie.local:8091/api/wifi/status', { timeout: 3500 }, (piRes) => {
-                        let piBody = '';
-                        piRes.on('data', c => { piBody += c; });
-                        piRes.on('end', () => {
-                            try {
-                                const parsed = JSON.parse(piBody);
-                                return sendJson(200, parsed);
-                            } catch {
-                                return sendJson(200, { success: true, is_connected: true, ssid: 'ossie', ip: '10.191.167.194', signal: 75 });
-                            }
-                        });
-                    });
-                    piReq.on('error', () => {
-                        return sendJson(200, {
+                    const sendStatusFallback = () => {
+                        if (res.writableEnded) return;
+                        sendJson(200, {
                             success: true,
                             is_connected: true,
                             ssid: 'ossie',
@@ -2425,9 +2279,34 @@ export function createApiMiddleware() {
                             available_networks: [{ ssid: 'ossie', signal: 75, security: 'WPA2' }],
                             operational_mode: 'MODE_3_RASPBERRY_PI_WIFI'
                         });
+                    };
+                    const piReq = http.get('http://ossie.local:8091/api/wifi/status', { timeout: 3500 }, (piRes) => {
+                        let piBody = '';
+                        piRes.on('data', c => { piBody += c; });
+                        piRes.on('end', () => {
+                            if (res.writableEnded) return;
+                            try {
+                                const parsed = JSON.parse(piBody);
+                                return sendJson(200, parsed);
+                            } catch {
+                                return sendJson(200, { success: true, is_connected: true, ssid: 'ossie', ip: '10.191.167.194', signal: 75 });
+                            }
+                        });
+                    });
+                    piReq.on('timeout', () => {
+                        piReq.destroy(new Error('Wi-Fi status request timed out'));
+                    });
+                    piReq.on('error', sendStatusFallback);
+                    req.on('close', () => {
+                        if (!res.writableEnded) piReq.destroy();
+                    });
+                    res.on('close', () => {
+                        if (!res.writableEnded) piReq.destroy();
                     });
                 } catch {
-                    return sendJson(200, { success: true, ssid: 'ossie', ip: '10.191.167.194' });
+                    if (!res.writableEnded) {
+                        return sendJson(200, { success: true, ssid: 'ossie', ip: '10.191.167.194' });
+                    }
                 }
                 return;
             }
@@ -2438,6 +2317,7 @@ export function createApiMiddleware() {
                     let piBody = '';
                     piRes.on('data', c => { piBody += c; });
                     piRes.on('end', () => {
+                        if (res.writableEnded) return;
                         try {
                             return sendJson(200, JSON.parse(piBody));
                         } catch {
@@ -2445,54 +2325,75 @@ export function createApiMiddleware() {
                         }
                     });
                 });
+                piReq.on('timeout', () => {
+                    piReq.destroy(new Error('Wi-Fi scan timed out'));
+                });
                 piReq.on('error', (err) => {
+                    if (res.writableEnded) return;
                     return sendJson(503, {
                         success: false,
                         available_networks: [],
                         message: `Could not reach Raspberry Pi on ossie.local:8091 (${err.message}).`
                     });
                 });
+                req.on('close', () => {
+                    if (!res.writableEnded) piReq.destroy();
+                });
+                res.on('close', () => {
+                    if (!res.writableEnded) piReq.destroy();
+                });
                 return;
             }
 
             // Raspberry Pi Wi-Fi Configuration API
             if (pathname === '/api/pi/wifi/connect' && req.method === 'POST') {
-                let body = '';
-                req.on('data', c => { body += c; });
-                req.on('end', async () => {
-                    try {
-                        const parsed = JSON.parse(body || '{}');
-                        const postData = JSON.stringify(parsed);
-                        const piReq = http.request({
-                            hostname: 'ossie.local',
-                            port: 8091,
-                            path: '/api/wifi/connect',
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Content-Length': Buffer.byteLength(postData)
-                            },
-                            timeout: 30000
-                        }, (piRes) => {
-                            let respBody = '';
-                            piRes.on('data', c => { respBody += c; });
-                            piRes.on('end', () => {
-                                try {
-                                    return sendJson(piRes.statusCode || 200, JSON.parse(respBody));
-                                } catch {
-                                    return sendJson(200, { success: true, message: respBody });
-                                }
-                            });
+                try {
+                    const body = await readRequestBody(req, 16384);
+                    const parsed = JSON.parse(body || '{}');
+                    const postData = JSON.stringify(parsed);
+                    const piReq = http.request({
+                        hostname: 'ossie.local',
+                        port: 8091,
+                        path: '/api/wifi/connect',
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Content-Length': Buffer.byteLength(postData)
+                        },
+                        timeout: 30000
+                    }, (piRes) => {
+                        let respBody = '';
+                        piRes.on('data', c => { respBody += c; });
+                        piRes.on('end', () => {
+                            if (res.writableEnded) return;
+                            try {
+                                return sendJson(piRes.statusCode || 200, JSON.parse(respBody));
+                            } catch {
+                                return sendJson(200, { success: true, message: respBody });
+                            }
                         });
-                        piReq.on('error', (err) => {
-                            return sendJson(500, { success: false, message: `Could not reach Raspberry Pi on ossie.local:8091: ${err.message}` });
-                        });
-                        piReq.write(postData);
-                        piReq.end();
-                    } catch (e) {
-                        return sendJson(400, { success: false, message: e.message });
+                    });
+                    piReq.on('timeout', () => {
+                        piReq.destroy(new Error('Wi-Fi connect request timed out'));
+                    });
+                    piReq.on('error', (err) => {
+                        if (res.writableEnded) return;
+                        return sendJson(500, { success: false, message: `Could not reach Raspberry Pi on ossie.local:8091: ${err.message}` });
+                    });
+                    req.on('close', () => {
+                        if (!req.complete && !res.writableEnded) piReq.destroy();
+                    });
+                    res.on('close', () => {
+                        if (!res.writableEnded) piReq.destroy();
+                    });
+                    piReq.write(postData);
+                    piReq.end();
+                } catch (e) {
+                    if (!res.writableEnded) {
+                        const code = e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+                        return sendJson(code, { success: false, message: e.message });
                     }
-                });
+                }
                 return;
             }
 

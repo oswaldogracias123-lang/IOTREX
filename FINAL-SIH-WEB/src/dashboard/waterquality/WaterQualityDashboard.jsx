@@ -23,6 +23,22 @@ import {
 
 import './water.css';
 
+const toFiniteNumber = (v) => {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+};
+
+const DEFAULT_WATER_STATS = {
+    avgTemp: 'N/A',
+    minTemp: 'N/A',
+    maxTemp: 'N/A',
+    avgPh: 'N/A',
+    minPh: 'N/A',
+    maxPh: 'N/A',
+    hasHistory: false
+};
+
 const WaterQualityDashboard = () => {
     const { language, t } = useLanguage();
     const [alertDismissed, setAlertDismissed] = useState(false);
@@ -30,22 +46,21 @@ const WaterQualityDashboard = () => {
     const [telemetry, setTelemetry] = useState(() => {
         const c = getCachedSensorData();
         const n2 = c?.node2 || {};
-        const safeNum = (v) => v !== null && v !== undefined && Number.isFinite(Number(v));
-        const phV = n2.ph ?? c?.ph ?? null;
-        const tdsV = n2.tds_ppm ?? c?.tds_ppm ?? null;
-        const turbV = n2.turbidity_ntu ?? c?.turbidity_ntu ?? null;
-        const wtV = n2.water_temperature ?? c?.water_temperature ?? null;
-        const smV = n2.soil_moisture ?? c?.soil_moisture ?? null;
+        const phV = toFiniteNumber(n2.ph ?? c?.ph);
+        const tdsV = toFiniteNumber(n2.tds_ppm ?? c?.tds_ppm);
+        const turbV = toFiniteNumber(n2.turbidity_ntu ?? c?.turbidity_ntu);
+        const wtV = toFiniteNumber(n2.water_temperature ?? c?.water_temperature);
+        const smV = toFiniteNumber(n2.soil_moisture ?? c?.soil_moisture);
         return {
             device: 'ESP32-S3-01',
             node2Online: Boolean(n2.online),
-            isPreviousData: Boolean(c && (safeNum(phV) || safeNum(smV))),
+            isPreviousData: Boolean(c && (phV !== null || smV !== null)),
             lastSeenTime: (n2.lastSeen || c?.timestamp) ? new Date(n2.lastSeen || c.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null,
-            ph: safeNum(phV) ? Number(phV).toFixed(2) : null,
-            tds: safeNum(tdsV) ? Number(tdsV).toFixed(1) : null,
-            turbidity: safeNum(turbV) ? Number(turbV).toFixed(2) : null,
-            waterTemp: safeNum(wtV) ? Number(wtV).toFixed(1) : null,
-            soilMoisture: safeNum(smV) ? Math.round(Number(smV)) : null,
+            ph: phV !== null ? phV.toFixed(2) : null,
+            tds: tdsV !== null ? tdsV.toFixed(1) : null,
+            turbidity: turbV !== null ? turbV.toFixed(2) : null,
+            waterTemp: wtV !== null ? wtV.toFixed(1) : null,
+            soilMoisture: smV !== null ? Math.round(smV) : null,
             pumpState: 'OFF',
             pumpMode: 'AUTO'
         };
@@ -54,17 +69,12 @@ const WaterQualityDashboard = () => {
     const [stats, setStats] = useState(() => {
         try {
             const raw = localStorage.getItem('iotrex_water_stats_v1');
-            if (raw) return JSON.parse(raw);
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                return { ...DEFAULT_WATER_STATS, ...parsed };
+            }
         } catch {}
-        return {
-            avgTemp: 'N/A',
-            minTemp: 'N/A',
-            maxTemp: 'N/A',
-            avgPh: 'N/A',
-            minPh: 'N/A',
-            maxPh: 'N/A',
-            hasHistory: false
-        };
+        return { ...DEFAULT_WATER_STATS };
     });
 
     const fetchLiveData = async () => {
@@ -104,17 +114,21 @@ const WaterQualityDashboard = () => {
                     } catch (_err) {}
                 }
 
-                const safeNum = (v) => v !== null && v !== undefined && Number.isFinite(Number(v));
+                const phNum = toFiniteNumber(phVal);
+                const tdsNum = toFiniteNumber(tdsVal);
+                const turbNum = toFiniteNumber(turbVal);
+                const wTempNum = toFiniteNumber(wTempVal);
+                const soilNum = toFiniteNumber(soilVal);
                 setTelemetry({
                     device: 'ESP32-S3-02',
                     node2Online: online,
                     isPreviousData,
                     lastSeenTime: lastSeenTime ? new Date(lastSeenTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null,
-                    ph: (online || isPreviousData) && safeNum(phVal) ? Number(phVal).toFixed(2) : null,
-                    tds: (online || isPreviousData) && safeNum(tdsVal) ? Number(tdsVal).toFixed(1) : null,
-                    turbidity: (online || isPreviousData) && safeNum(turbVal) ? Number(turbVal).toFixed(2) : null,
-                    waterTemp: (online || isPreviousData) && safeNum(wTempVal) ? Number(wTempVal).toFixed(1) : null,
-                    soilMoisture: (online || isPreviousData) && safeNum(soilVal) ? Math.round(Number(soilVal)) : null,
+                    ph: (online || isPreviousData) && phNum !== null ? phNum.toFixed(2) : null,
+                    tds: (online || isPreviousData) && tdsNum !== null ? tdsNum.toFixed(1) : null,
+                    turbidity: (online || isPreviousData) && turbNum !== null ? turbNum.toFixed(2) : null,
+                    waterTemp: (online || isPreviousData) && wTempNum !== null ? wTempNum.toFixed(1) : null,
+                    soilMoisture: (online || isPreviousData) && soilNum !== null ? Math.round(soilNum) : null,
                     pumpState: pumpActuator ? pumpActuator.current_state : (data.water_pump || 'OFF'),
                     pumpMode: pumpActuator ? (pumpActuator.control_mode === 'AUTOMATIC' ? 'AUTO' : pumpActuator.current_state) : 'AUTO'
                 });
@@ -199,10 +213,12 @@ const WaterQualityDashboard = () => {
         });
 
         const liveInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
             fetchLiveData();
         }, 2500);
 
         const statsInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
             fetchHistoricalStats();
         }, 10000);
 
@@ -213,22 +229,23 @@ const WaterQualityDashboard = () => {
         };
     }, []);
 
-    const calculateWaterQualityScore = () => {
-        if (telemetry.ph === null && telemetry.tds === null) return null;
-        let score = 100;
-        const ph = telemetry.ph !== null ? Number(telemetry.ph) : null;
-        const tds = telemetry.tds !== null ? Number(telemetry.tds) : null;
-        const turb = telemetry.turbidity !== null ? Number(telemetry.turbidity) : null;
+    const phNum = toFiniteNumber(telemetry.ph);
+    const tdsNum = toFiniteNumber(telemetry.tds);
+    const turbNum = toFiniteNumber(telemetry.turbidity);
 
-        if (ph !== null) {
-            if (ph < 6.0 || ph > 8.0) score -= 25;
-            else if (ph < 6.5 || ph > 7.5) score -= 10;
+    const calculateWaterQualityScore = () => {
+        if (phNum === null && tdsNum === null) return null;
+        let score = 100;
+
+        if (phNum !== null) {
+            if (phNum < 6.0 || phNum > 8.0) score -= 25;
+            else if (phNum < 6.5 || phNum > 7.5) score -= 10;
         }
-        if (tds !== null) {
-            if (tds > 1000) score -= 25;
-            else if (tds > 800 || tds < 300) score -= 10;
+        if (tdsNum !== null) {
+            if (tdsNum > 1000) score -= 25;
+            else if (tdsNum > 800 || tdsNum < 300) score -= 10;
         }
-        if (turb !== null && turb > 5.0) score -= 15;
+        if (turbNum !== null && turbNum > 5.0) score -= 15;
 
         return Math.max(0, Math.min(100, Math.round(score)));
     };
@@ -518,7 +535,7 @@ const WaterQualityDashboard = () => {
                                         ? 'NODE 2 SENSOR CONNECTION LOST'
                                         : telemetry.isPreviousData
                                             ? 'DISPLAYING PREVIOUS DATABASE TELEMETRY'
-                                            : telemetry.ph !== null && (Number(telemetry.ph) < 6.0 || Number(telemetry.ph) > 8.0)
+                                            : phNum !== null && (phNum < 6.0 || phNum > 8.0)
                                                 ? 'CHEMICAL ADVISORY: PH OUTSIDE SAFE OPERATING RANGE'
                                                 : 'SYSTEM HEALTH ALERT: WATER PARAMETERS OPTIMAL'}
                                 </h3>
@@ -527,7 +544,7 @@ const WaterQualityDashboard = () => {
                                         ? 'Node 2 (Hydroponics & Substrate) is offline. Check hardware power and Wi-Fi connection.'
                                         : telemetry.isPreviousData
                                             ? `Hardware is currently offline. Displaying previous stored telemetry recorded at ${telemetry.lastSeenTime || 'latest sync'}.`
-                                            : telemetry.ph !== null && (Number(telemetry.ph) < 6.0 || Number(telemetry.ph) > 8.0)
+                                            : phNum !== null && (phNum < 6.0 || phNum > 8.0)
                                                 ? `Water pH is ${telemetry.ph}. Adjust pH buffer solution to restore optimal nutrient absorption.`
                                                 : 'Water quality & irrigation parameters are streaming within agronomic safety bounds.'}
                                 </p>
@@ -549,9 +566,11 @@ const WaterQualityDashboard = () => {
                                 OVERALL SCORE: {waterQualityScore !== null ? `${waterQualityScore}/100` : '--'} ({waterStatus.rating})
                             </span>
                             <button
+                                type="button"
                                 className="alert-close-btn"
                                 onClick={() => setAlertDismissed(true)}
                                 title="Dismiss notification"
+                                aria-label="Dismiss notification"
                             >
                                 ✕
                             </button>

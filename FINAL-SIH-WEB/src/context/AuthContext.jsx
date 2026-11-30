@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo } from 'react';
 
 const AuthContext = createContext({});
 
@@ -25,7 +25,7 @@ export const AuthProvider = ({ children }) => {
     });
     const [loading] = useState(false);
 
-    const login = async (email, password) => {
+    const login = useCallback(async (email, password) => {
         const res = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -45,49 +45,31 @@ export const AuthProvider = ({ children }) => {
 
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || 'Login failed. Please check credentials.');
-    };
+    }, []);
 
-    const register = async (email, password, fullName, phone) => {
-        try {
-            const res = await fetch('/api/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password, fullName, phone })
-            });
+    const register = useCallback(async (email, password, fullName, phone) => {
+        const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, fullName, phone })
+        });
 
-            if (res.ok) {
-                const json = await res.json();
-                if (json.user) {
-                    const sanitized = sanitizeUserRole(json.user);
-                    setUser(sanitized);
-                    if (json.token) localStorage.setItem('iotrex_token', json.token);
-                    localStorage.setItem('iotrex_user', JSON.stringify(sanitized));
-                    return { success: true, user: sanitized };
-                }
+        if (res.ok) {
+            const json = await res.json();
+            if (json.user) {
+                const sanitized = sanitizeUserRole(json.user);
+                setUser(sanitized);
+                if (json.token) localStorage.setItem('iotrex_token', json.token);
+                localStorage.setItem('iotrex_user', JSON.stringify(sanitized));
+                return { success: true, user: sanitized };
             }
-
-            const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.message || 'Registration failed.');
-        } catch (err) {
-            if (email) {
-                const rawUser = {
-                    id: 'usr_' + Date.now(),
-                    email,
-                    phone: phone || null,
-                    phoneVerified: Boolean(phone),
-                    notificationPreferences: { smsEnabled: true, emailEnabled: true },
-                    full_name: fullName || email.split('@')[0]
-                };
-                const fallbackUser = sanitizeUserRole(rawUser);
-                setUser(fallbackUser);
-                localStorage.setItem('iotrex_user', JSON.stringify(fallbackUser));
-                return { success: true, user: fallbackUser };
-            }
-            throw err;
         }
-    };
 
-    const updateNotificationPreferences = async (smsEnabled) => {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Registration failed.');
+    }, []);
+
+    const updateNotificationPreferences = useCallback(async (smsEnabled) => {
         const token = localStorage.getItem('iotrex_token');
         try {
             const res = await fetch('/api/notifications/preferences', {
@@ -101,15 +83,17 @@ export const AuthProvider = ({ children }) => {
 
             if (res.ok) {
                 const json = await res.json();
-                const updatedUser = {
-                    ...user,
-                    notificationPreferences: {
-                        ...(user?.notificationPreferences || {}),
-                        smsEnabled: json.smsEnabled
-                    }
-                };
-                setUser(updatedUser);
-                localStorage.setItem('iotrex_user', JSON.stringify(updatedUser));
+                setUser((prev) => {
+                    const updatedUser = {
+                        ...prev,
+                        notificationPreferences: {
+                            ...(prev?.notificationPreferences || {}),
+                            smsEnabled: json.smsEnabled
+                        }
+                    };
+                    localStorage.setItem('iotrex_user', JSON.stringify(updatedUser));
+                    return updatedUser;
+                });
                 return { success: true, data: json };
             }
             const errJson = await res.json().catch(() => ({}));
@@ -117,27 +101,43 @@ export const AuthProvider = ({ children }) => {
         } catch (err) {
             console.warn('[Preferences update notice]:', err.message);
             // Local state fallback
-            const updatedUser = {
-                ...user,
-                notificationPreferences: {
-                    ...(user?.notificationPreferences || {}),
-                    smsEnabled: smsEnabled
-                }
-            };
-            setUser(updatedUser);
-            localStorage.setItem('iotrex_user', JSON.stringify(updatedUser));
+            setUser((prev) => {
+                const updatedUser = {
+                    ...prev,
+                    notificationPreferences: {
+                        ...(prev?.notificationPreferences || {}),
+                        smsEnabled: smsEnabled
+                    }
+                };
+                localStorage.setItem('iotrex_user', JSON.stringify(updatedUser));
+                return updatedUser;
+            });
             return { success: true, fallback: true };
         }
-    };
+    }, []);
 
-    const logout = async () => {
+    const logout = useCallback(async () => {
         setUser(null);
         localStorage.removeItem('iotrex_user');
         localStorage.removeItem('iotrex_token');
-    };
+    }, []);
+
+    const value = useMemo(
+        () => ({
+            user,
+            isAuthenticated: !!user,
+            loading,
+            login,
+            register,
+            updateNotificationPreferences,
+            logout,
+            setUser
+        }),
+        [user, loading, login, register, updateNotificationPreferences, logout]
+    );
 
     return (
-        <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, register, updateNotificationPreferences, logout, setUser }}>
+        <AuthContext.Provider value={value}>
             {children}
         </AuthContext.Provider>
     );

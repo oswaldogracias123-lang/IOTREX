@@ -96,6 +96,7 @@ const safeDestroy = (canvasEl) => {
 };
 
 let livePollingInterval = null;
+let initGen = 0;
 
 export const syncPlantDataFromSupabase = async () => {
     try {
@@ -261,6 +262,7 @@ export const recordLivePlantDetection = (pred) => {
 };
 
 export const initCharts = async () => {
+    const gen = ++initGen;
     const cached = loadLocalChartSeries('plant');
     if (cached && cached.labels?.length > 0 && cached.datasets?.soil?.length) {
         soilMoistureData.daily = { labels: [...cached.labels], values: [...cached.datasets.soil] };
@@ -270,6 +272,7 @@ export const initCharts = async () => {
         fetchServerChartHistory(),
         syncPlantDataFromSupabase()
     ]);
+    if (gen !== initGen) return;
 
     if (serverPts && serverPts.length > 0) {
         const labels = serverPts.map(p => p.label);
@@ -281,33 +284,34 @@ export const initCharts = async () => {
 
     renderCharts(currentFilter);
 
-    if (!livePollingInterval) {
-        livePollingInterval = setInterval(() => {
-            fetchLatestSensorData().then(sensor => {
-                if (sensor) {
-                    const sm = sensor.soil_moisture ?? sensor.telemetry?.soil_moisture;
-                    if (sm !== undefined && sm !== null && Number.isFinite(Number(sm))) {
-                        const val = Number(sm);
-                        const el = document.getElementById('soilMoisture');
-                        if (el) el.innerText = `${val.toFixed(1)}%`;
-                        if (soilMoistureChart) {
-                            const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                            soilMoistureChart.data.labels.push(label);
-                            if (soilMoistureChart.data.labels.length > 40) soilMoistureChart.data.labels.shift();
-                            if (soilMoistureChart.data.datasets[0]) {
-                                soilMoistureChart.data.datasets[0].data.push(val);
-                                if (soilMoistureChart.data.datasets[0].data.length > 40) soilMoistureChart.data.datasets[0].data.shift();
-                            }
-                            soilMoistureChart.update('none');
-                            saveLocalChartSeries('plant', soilMoistureChart.data.labels, {
-                                soil: soilMoistureChart.data.datasets[0]?.data || []
-                            });
+    if (livePollingInterval) clearInterval(livePollingInterval);
+    livePollingInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        fetchLatestSensorData().then(sensor => {
+            if (gen !== initGen) return;
+            if (sensor) {
+                const sm = sensor.soil_moisture ?? sensor.telemetry?.soil_moisture;
+                if (sm !== undefined && sm !== null && Number.isFinite(Number(sm))) {
+                    const val = Number(sm);
+                    const el = document.getElementById('soilMoisture');
+                    if (el) el.innerText = `${val.toFixed(1)}%`;
+                    if (soilMoistureChart) {
+                        const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                        soilMoistureChart.data.labels.push(label);
+                        if (soilMoistureChart.data.labels.length > 40) soilMoistureChart.data.labels.shift();
+                        if (soilMoistureChart.data.datasets[0]) {
+                            soilMoistureChart.data.datasets[0].data.push(val);
+                            if (soilMoistureChart.data.datasets[0].data.length > 40) soilMoistureChart.data.datasets[0].data.shift();
                         }
+                        soilMoistureChart.update('none');
+                        saveLocalChartSeries('plant', soilMoistureChart.data.labels, {
+                            soil: soilMoistureChart.data.datasets[0]?.data || []
+                        });
                     }
                 }
-            }).catch(() => {});
-        }, 2000);
-    }
+            }
+        }).catch(() => {});
+    }, 2000);
 };
 
 const renderCharts = (filter = 'daily') => {
@@ -438,6 +442,7 @@ export const applyGraphFilter = (filter) => {
 };
 
 export const destroyCharts = () => {
+    initGen++;
     if (livePollingInterval) {
         clearInterval(livePollingInterval);
         livePollingInterval = null;

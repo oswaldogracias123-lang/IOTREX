@@ -32,6 +32,9 @@ import {
 } from '../../utils/agronomicAdvisor';
 import './plant.css';
 
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
 const PlantHealthDashboard = () => {
     const { language, t } = useLanguage();
     const {
@@ -48,6 +51,7 @@ const PlantHealthDashboard = () => {
     const [selectedCrop] = useState('');
     const [cameraConnected, setCameraConnected] = useState(true);
     const [uploadedImage, setUploadedImage] = useState(null);
+    const [uploadError, setUploadError] = useState(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [manualAiResult, setManualAiResult] = useState(null);
     const [sensorData, setSensorData] = useState(null);
@@ -58,6 +62,8 @@ const PlantHealthDashboard = () => {
     const [activeNutrientModal, setActiveNutrientModal] = useState(null);
 
     const isFetchingCamRef = useRef(false);
+    const uploadIdRef = useRef(0);
+    const isMountedRef = useRef(true);
     const STREAM_SOURCES = [
         '/api/camera/stream',
         'http://ossie.local:8080/?action=stream',
@@ -86,6 +92,7 @@ const PlantHealthDashboard = () => {
     };
 
     useEffect(() => {
+        isMountedRef.current = true;
         initCharts();
 
         let isMounted = true;
@@ -125,11 +132,18 @@ const PlantHealthDashboard = () => {
             }
         }).catch(() => {});
 
-        const cameraInterval = setInterval(checkCamera, 5000);
-        const syncInterval = setInterval(updateSensors, 3000);
+        const cameraInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            checkCamera();
+        }, 5000);
+        const syncInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            updateSensors();
+        }, 3000);
 
         return () => {
             isMounted = false;
+            isMountedRef.current = false;
             destroyCharts();
             clearInterval(cameraInterval);
             clearInterval(syncInterval);
@@ -138,9 +152,23 @@ const PlantHealthDashboard = () => {
 
     const handleUpload = (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
 
+        if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+            setUploadError('Invalid file type. Please upload a JPG, PNG, or WEBP image.');
+            return;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+            setUploadError('File too large. Maximum allowed size is 15 MB.');
+            return;
+        }
+
+        setUploadError(null);
+        const currentUploadId = ++uploadIdRef.current;
+
         readImageFile(file, async (base64Img) => {
+            if (!isMountedRef.current || currentUploadId !== uploadIdRef.current) return;
             setUploadedImage(base64Img);
             setIsAnalyzing(true);
             setManualAiResult(null);
@@ -150,6 +178,7 @@ const PlantHealthDashboard = () => {
                     image: base64Img,
                     cropName: selectedCrop
                 });
+                if (!isMountedRef.current || currentUploadId !== uploadIdRef.current) return;
                 const pred = result?.prediction || result;
                 if (pred) {
                     setManualAiResult(pred);
@@ -159,14 +188,20 @@ const PlantHealthDashboard = () => {
                 }
             } catch (err) {
                 console.error('Plant AI inference error:', err);
-                setManualAiResult(null);
+                if (isMountedRef.current && currentUploadId === uploadIdRef.current) {
+                    setManualAiResult(null);
+                }
             } finally {
-                setIsAnalyzing(false);
+                if (isMountedRef.current && currentUploadId === uploadIdRef.current) {
+                    setIsAnalyzing(false);
+                }
             }
         });
     };
 
     const clearUpload = () => {
+        uploadIdRef.current++;
+        setUploadError(null);
         setUploadedImage(null);
         setIsAnalyzing(false);
         setManualAiResult(null);
@@ -358,11 +393,16 @@ const PlantHealthDashboard = () => {
                             )}
                             <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
                                 id="plantUpload"
                                 onChange={handleUpload}
                                 hidden
                             />
+                            {uploadError && (
+                                <p role="alert" style={{ color: '#dc2626', fontSize: '12px', fontWeight: 600, margin: '8px 0 0', textAlign: 'center' }}>
+                                    {uploadError}
+                                </p>
+                            )}
                         </div>
                         <div className="ai-panel-footer">
                             <label htmlFor="plantUpload" className={`ai-ctrl-btn ${uploadedImage ? '' : 'is-primary'}`}>
@@ -641,9 +681,11 @@ const PlantHealthDashboard = () => {
                                 {aiResult ? `${aiResult.confidence_score}% Match` : 'Active Monitor'}
                             </span>
                             <button
+                                type="button"
                                 className="alert-close-btn"
                                 onClick={() => setAlertDismissed(true)}
                                 title="Dismiss notification"
+                                aria-label="Dismiss notification"
                             >
                                 ✕
                             </button>
@@ -830,7 +872,7 @@ const PlantHealthDashboard = () => {
                                     <span className="nutrient-cat">{activeNutrientModal.category}</span>
                                 </div>
                             </div>
-                            <button className="modal-close-btn" onClick={() => setActiveNutrientModal(null)}>✕</button>
+                            <button type="button" className="modal-close-btn" onClick={() => setActiveNutrientModal(null)} aria-label="Close">✕</button>
                         </div>
 
                         <div className="nutrient-modal-body">
@@ -869,7 +911,7 @@ const PlantHealthDashboard = () => {
                         </div>
 
                         <div className="nutrient-modal-footer">
-                            <button className="btn-modal-close" onClick={() => setActiveNutrientModal(null)}>Close Diagnostic Guide</button>
+                            <button type="button" className="btn-modal-close" onClick={() => setActiveNutrientModal(null)}>Close Diagnostic Guide</button>
                         </div>
                     </div>
                 </div>

@@ -23,7 +23,7 @@ const Monitoring = () => {
             <section className="section">
                 <div className="card1">
                     <div className="image1">
-                        <img src="/Photos/WaterPump.jpg" alt="Soil Moisture & Automatic Irrigation" />
+                        <img src="/Photos/WaterPump.jpg" alt="Soil Moisture & Automatic Irrigation" loading="lazy" decoding="async" />
                     </div>
                     <div className="content1">
                         <h2>{t('monitoring.card1Title')}</h2>
@@ -41,7 +41,7 @@ const Monitoring = () => {
 
                 <div className="card2">
                     <div className="image2">
-                        <img src="/Photos/WtaerTank.jpg" alt="Water Quality & Chemistry Monitoring" />
+                        <img src="/Photos/WtaerTank.jpg" alt="Water Quality & Chemistry Monitoring" loading="lazy" decoding="async" />
                     </div>
                     <div className="content2">
                         <h2>{t('monitoring.card2Title')}</h2>
@@ -59,7 +59,7 @@ const Monitoring = () => {
 
                 <div className="card3">
                     <div className="image3">
-                        <img src="/Photos/Lighttube.jpg" alt="Light Intensity & Automated Grow Lights" />
+                        <img src="/Photos/Lighttube.jpg" alt="Light Intensity & Automated Grow Lights" loading="lazy" decoding="async" />
                     </div>
                     <div className="content3">
                         <h2>{t('monitoring.card3Title')}</h2>
@@ -77,7 +77,7 @@ const Monitoring = () => {
 
                 <div className="card4">
                     <div className="image4">
-                        <img src="/Photos/Leaf1.jpg" alt="Unified YOLO11 Plant Disease & Endangered Flora AI" />
+                        <img src="/Photos/Leaf1.jpg" alt="Unified YOLO11 Plant Disease & Endangered Flora AI" loading="lazy" decoding="async" />
                     </div>
                     <div className="content4">
                         <h2>{t('monitoring.card4Title')}</h2>
@@ -95,7 +95,7 @@ const Monitoring = () => {
 
                 <div className="card5">
                     <div className="image5">
-                        <img src="/Photos/Sensors1.jpg" alt="Atmospheric Climate, Gas & Rainfall Node" />
+                        <img src="/Photos/Sensors1.jpg" alt="Atmospheric Climate, Gas & Rainfall Node" loading="lazy" decoding="async" />
                     </div>
                     <div className="content5">
                         <h2>{t('monitoring.card5Title')}</h2>
@@ -113,7 +113,7 @@ const Monitoring = () => {
 
                 <div className="card6">
                     <div className="image6">
-                        <img src="/Photos/crop4.jpg" alt="YOLO11 102-Class Pest Detection AI" />
+                        <img src="/Photos/crop4.jpg" alt="YOLO11 102-Class Pest Detection AI" loading="lazy" decoding="async" />
                     </div>
                     <div className="content6">
                         <h2>{t('monitoring.card6Title')}</h2>
@@ -131,7 +131,7 @@ const Monitoring = () => {
 
                 <div className="card7">
                     <div className="image7">
-                        <img src="/Photos/Laptop8.jpg" alt="IOTREX Full-Stack Web, Neural Voice & Kisan Khata" />
+                        <img src="/Photos/Laptop8.jpg" alt="IOTREX Full-Stack Web, Neural Voice & Kisan Khata" loading="lazy" decoding="async" />
                     </div>
                     <div className="content7">
                         <h2>{t('monitoring.card7Title')}</h2>

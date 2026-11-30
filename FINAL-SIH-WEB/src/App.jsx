@@ -1,26 +1,27 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AiScanProvider } from './context/AiScanContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import Home from './pages/Home';
-import About from './pages/About';
-import Monitoring from './pages/Monitoring';
-import Contact from './pages/Contact';
-import DashboardLanding from './pages/DashboardLanding';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import AirPollutionDashboard from './dashboard/air_pollution/air';
-import WaterQualityDashboard from './dashboard/waterquality/WaterQualityDashboard';
-import PlantHealthDashboard from './dashboard/plantgrowth_disease/plant';
-import PestDetectionDashboard from './dashboard/pest_detection/pd';
-
-import Notifications from './pages/Notifications';
-import Profile from './pages/Profile';
-import KisanHub from './pages/KisanHub';
-import IpConfig from './pages/IpConfig';
 import AskIotrexVoice from './components/AskIotrexVoice';
 import OfflineLiteBanner from './components/OfflineLiteBanner';
+
+const Home = lazy(() => import('./pages/Home'));
+const About = lazy(() => import('./pages/About'));
+const Monitoring = lazy(() => import('./pages/Monitoring'));
+const Contact = lazy(() => import('./pages/Contact'));
+const DashboardLanding = lazy(() => import('./pages/DashboardLanding'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const AirPollutionDashboard = lazy(() => import('./dashboard/air_pollution/air'));
+const WaterQualityDashboard = lazy(() => import('./dashboard/waterquality/WaterQualityDashboard'));
+const PlantHealthDashboard = lazy(() => import('./dashboard/plantgrowth_disease/plant'));
+const PestDetectionDashboard = lazy(() => import('./dashboard/pest_detection/pd'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Profile = lazy(() => import('./pages/Profile'));
+const KisanHub = lazy(() => import('./pages/KisanHub'));
+const IpConfig = lazy(() => import('./pages/IpConfig'));
 
 function App() {
     return (
@@ -29,7 +30,8 @@ function App() {
                 <AiScanProvider>
                     <BrowserRouter>
                         <OfflineLiteBanner />
-                        <Routes>
+                        <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#14532d', fontWeight: 600 }}>Loading IOTREX...</div>}>
+                            <Routes>
                             <Route path="/" element={<Home />} />
                             <Route path="/about" element={<About />} />
                             <Route path="/monitoring" element={<Monitoring />} />
@@ -119,7 +121,8 @@ function App() {
                             />
 
                             <Route path="*" element={<Navigate to="/" replace />} />
-                        </Routes>
+                            </Routes>
+                        </Suspense>
                         <AskIotrexVoice />
                     </BrowserRouter>
                 </AiScanProvider>

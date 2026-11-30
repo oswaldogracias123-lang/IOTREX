@@ -27,7 +27,9 @@ const Login = () => {
                 err?.message ||
                 (language === 'hi'
                     ? 'अमान्य ईमेल या पासवर्ड। कृपया पुनः प्रयास करें।'
-                    : 'Invalid email or password. Please check your credentials.')
+                    : language === 'mr'
+                        ? 'अवैध ईमेल किंवा पासवर्ड. कृपया पुन्हा प्रयत्न करा.'
+                        : 'Invalid email or password. Please check your credentials.')
             );
         } finally {
             setLoading(false);
@@ -72,9 +74,9 @@ const Login = () => {
 
                     {errorMessage && (
                         <div style={{
-                            background: 'rgba(239, 68, 68, 0.15)',
-                            border: '1px solid #ef4444',
-                            color: '#fca5a5',
+                            background: '#fef2f2',
+                            border: '1px solid #fecaca',
+                            color: '#991b1b',
                             padding: '10px',
                             borderRadius: '6px',
                             marginBottom: '15px',

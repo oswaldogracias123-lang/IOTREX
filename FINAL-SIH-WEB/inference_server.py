@@ -149,7 +149,11 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     Returns NULL / empty detections when no real plant foliage is in view.
     """
     start = time.time()
-    rgb = np.array(image)
+    work_img = image
+    if max(image.size) > 640:
+        work_img = image.copy()
+        work_img.thumbnail((640, 640), Image.Resampling.LANCZOS)
+    rgb = np.array(work_img)
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     img_h, img_w = bgr.shape[:2]
     total_px = float(max(1, img_h * img_w))
@@ -752,7 +756,7 @@ def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_ty
 
     pest_count = len(detections)
 
-    annotated_b64 = _draw_clean_boxes(image, detections, mode="pest" if ai_type == "pest" else "plant") if pest_count > 0 else None
+    annotated_b64 = _draw_clean_boxes(image, detections, mode="pest") if pest_count > 0 else None
     if annotated_b64 is None:
         try:
             bgr_raw = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
@@ -764,78 +768,37 @@ def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_ty
 
     inference_ms = round((time.time() - start) * 1000, 1)
 
-    if ai_type == "pest":
-        if pest_count > 0:
-            top = detections[0]
-            unique_pests = list(dict.fromkeys(d["class_name"] for d in detections))
-            detected_pest = ", ".join(unique_pests[:3])
-            confidence = top["confidence_pct"]
-            severity_level = "HIGH" if pest_count >= 3 or confidence > 85 else "MEDIUM"
-            agronomy = generate_agronomic_analysis(detected_pest, confidence, pest_count, None)
-            treatment_action = agronomy["treatment"]
-        else:
-            detected_pest = None
-            confidence = None
-            severity_level = "LOW"
-            treatment_action = "No pests detected. Maintain regular canopy inspection."
+    if pest_count > 0:
+        top = detections[0]
+        unique_pests = list(dict.fromkeys(d["class_name"] for d in detections))
+        detected_pest = ", ".join(unique_pests[:3])
+        confidence = top["confidence_pct"]
+        severity_level = "HIGH" if pest_count >= 3 or confidence > 85 else "MEDIUM"
+        agronomy = generate_agronomic_analysis(detected_pest, confidence, pest_count, None)
+        treatment_action = agronomy["treatment"]
+    else:
+        detected_pest = None
+        confidence = None
+        severity_level = "LOW"
+        treatment_action = "No pests detected. Maintain regular canopy inspection."
 
-        return {
-            "success": True,
-            "inference_ms": inference_ms,
-            "target_crop": crop_name,
-            "detected_pest": detected_pest,
-            "pest_count": pest_count,
-            "ai_confidence": confidence,
-            "severity_level": severity_level,
-            "recommended_action": treatment_action,
-            "bounding_boxes": bounding_boxes,
-            "boxes": bounding_boxes,
-            "detections": detections,
-            "annotated_image": annotated_b64,
-            "detected_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "isMock": False,
-            "model_ready": True
-        }
-    else: # plant / disease
-        if pest_count > 0:
-            top = detections[0]
-            primary_disease = top["class_name"]
-            confidence = top["confidence_pct"]
-            health_index = max(20, min(95, round(100 - (pest_count * 12 + (confidence / 100.0) * 20))))
-            disease_risk = "HIGH" if confidence > 75 or pest_count >= 2 else "MEDIUM"
-            severity_level = "HIGH" if pest_count >= 3 or confidence > 85 else "MEDIUM"
-            agronomy = generate_agronomic_analysis(primary_disease, confidence, pest_count, health_index)
-            treatment_advice = agronomy["treatment"]
-        else:
-            primary_disease = None
-            confidence = None
-            health_index = None
-            disease_risk = None
-            severity_level = None
-            agronomy = generate_agronomic_analysis("", 0.0, 0, None)
-            treatment_advice = agronomy["treatment"]
-
-        return {
-            "success": True,
-            "inference_ms": inference_ms,
-            "crop_name": crop_name,
-            "disease": primary_disease,
-            "disease_name": primary_disease,
-            "confidence": confidence,
-            "confidence_score": confidence,
-            "health_index": health_index,
-            "health_score": f"{health_index}/100" if health_index is not None else None,
-            "disease_risk": disease_risk,
-            "severity_level": severity_level,
-            "diagnosis": agronomy["diagnosis"],
-            "analysis": agronomy["analysis"],
-            "treatment_advice": treatment_advice,
-            "lesions": lesions,
-            "bounding_boxes": bounding_boxes,
-            "annotated_image": annotated_b64,
-            "isMock": False,
-            "model_ready": True
-        }
+    return {
+        "success": True,
+        "inference_ms": inference_ms,
+        "target_crop": crop_name,
+        "detected_pest": detected_pest,
+        "pest_count": pest_count,
+        "ai_confidence": confidence,
+        "severity_level": severity_level,
+        "recommended_action": treatment_action,
+        "bounding_boxes": bounding_boxes,
+        "boxes": bounding_boxes,
+        "detections": detections,
+        "annotated_image": annotated_b64,
+        "detected_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "isMock": False,
+        "model_ready": True
+    }
 
 
 @app.get("/health")
@@ -882,6 +845,21 @@ def _run_locked_inference(image: Image.Image, crop_name: Optional[str] = None, a
             pass
 
 
+def _decode_and_infer_bytes(image_bytes: bytes, crop_name: Optional[str] = None, ai_type: str = "pest"):
+    image = _decode_safe_image(image_bytes)
+    return _run_locked_inference(image, crop_name=crop_name, ai_type=ai_type)
+
+
+def _decode_and_infer_base64(b64_str: str, crop_name: Optional[str] = None, ai_type: str = "pest"):
+    if "," in b64_str:
+        b64_str = b64_str.split(",", 1)[1]
+    try:
+        image_bytes = base64.b64decode(b64_str, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Malformed base64 image payload")
+    return _decode_and_infer_bytes(image_bytes, crop_name=crop_name, ai_type=ai_type)
+
+
 @app.post("/predict")
 async def predict(file: UploadFile = File(...), x_ai_key: Optional[str] = Header(default=None)):
     verify_ai_key(x_ai_key)
@@ -889,8 +867,7 @@ async def predict(file: UploadFile = File(...), x_ai_key: Optional[str] = Header
         image_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     finally:
         await file.close()
-    image = _decode_safe_image(image_bytes)
-    return await anyio.to_thread.run_sync(_run_locked_inference, image, None, "pest")
+    return await anyio.to_thread.run_sync(_decode_and_infer_bytes, image_bytes, None, "pest")
 
 
 @app.post("/predict/base64")
@@ -899,15 +876,8 @@ async def predict_base64(payload: Base64PredictRequest, x_ai_key: Optional[str] 
     b64_str = payload.image or ""
     if len(b64_str) > 14_000_000:
         raise HTTPException(status_code=413, detail="Base64 image exceeds maximum allowed size")
-    if "," in b64_str:
-        b64_str = b64_str.split(",", 1)[1]
-    try:
-        image_bytes = base64.b64decode(b64_str, validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(status_code=400, detail="Malformed base64 image payload")
-    image = _decode_safe_image(image_bytes)
     return await anyio.to_thread.run_sync(
-        _run_locked_inference, image, payload.cropName or None, payload.ai_type or "pest"
+        _decode_and_infer_base64, b64_str, payload.cropName or None, payload.ai_type or "pest"
     )
 
 

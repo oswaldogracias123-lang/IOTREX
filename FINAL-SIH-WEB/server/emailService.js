@@ -13,47 +13,60 @@ dotenv.config();
 
 const SENDGRID_API_URL = 'https://api.sendgrid.com/v3/mail/send';
 
+function escapeHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 async function postJson(urlStr, headers, payloadObj) {
     const dataStr = JSON.stringify(payloadObj);
     return new Promise((resolve, reject) => {
         const urlObj = new URL(urlStr);
         dns.lookup(urlObj.hostname, { family: 4 }, (dnsErr, ip) => {
             if (dnsErr) return reject(dnsErr);
-            const reqLib = urlObj.protocol === 'https:' ? https : http;
-            const options = {
-                hostname: ip,
-                port: urlObj.port || (urlObj.protocol === 'https:' ? 443 : 80),
-                path: urlObj.pathname + urlObj.search,
-                method: 'POST',
-                headers: {
-                    ...headers,
-                    'Host': urlObj.hostname,
-                    'Content-Type': 'application/json',
-                    'Content-Length': Buffer.byteLength(dataStr)
-                },
-                servername: urlObj.hostname,
-                timeout: 10000
-            };
-            const req = reqLib.request(options, (res) => {
-                let body = '';
-                res.on('data', chunk => { body += chunk; });
-                res.on('end', () => {
-                    resolve({
-                        ok: res.statusCode >= 200 && res.statusCode < 300,
-                        status: res.statusCode,
-                        headers: res.headers,
-                        text: body
+            try {
+                const reqLib = urlObj.protocol === 'https:' ? https : http;
+                const options = {
+                    hostname: ip,
+                    port: urlObj.port || (urlObj.protocol === 'https:' ? 443 : 80),
+                    path: urlObj.pathname + urlObj.search,
+                    method: 'POST',
+                    headers: {
+                        ...headers,
+                        'Host': urlObj.hostname,
+                        'Content-Type': 'application/json',
+                        'Content-Length': Buffer.byteLength(dataStr)
+                    },
+                    servername: urlObj.hostname,
+                    timeout: 10000
+                };
+                const req = reqLib.request(options, (res) => {
+                    let body = '';
+                    res.on('data', chunk => { body += chunk; });
+                    res.on('end', () => {
+                        resolve({
+                            ok: res.statusCode >= 200 && res.statusCode < 300,
+                            status: res.statusCode,
+                            headers: res.headers,
+                            text: body
+                        });
                     });
                 });
-            });
-            req.on('timeout', () => {
-                req.destroy(new Error(`HTTPS connection timeout (10000ms) connecting to ${urlObj.hostname} (${ip})`));
-            });
-            req.on('error', (err) => {
+                req.on('timeout', () => {
+                    req.destroy(new Error(`HTTPS connection timeout (10000ms) connecting to ${urlObj.hostname} (${ip})`));
+                });
+                req.on('error', (err) => {
+                    reject(err);
+                });
+                req.write(dataStr);
+                req.end();
+            } catch (err) {
                 reject(err);
-            });
-            req.write(dataStr);
-            req.end();
+            }
         });
     });
 }
@@ -209,13 +222,13 @@ Device Status: ${status}
 <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px;">
     <h2 style="color: #d9534f; margin-top: 0;">🚨 [EnviroX] Critical Sensor Alert</h2>
     <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
-        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Device:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${device}</td></tr>
-        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Sensor:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${sensor}</td></tr>
-        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Current Value:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee; color: #d9534f; font-weight: bold;">${value}</td></tr>
-        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Threshold:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${threshold}</td></tr>
-        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Severity:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;"><span style="background: #d9534f; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">${severity}</span></td></tr>
-        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Timestamp (UTC):</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${timestamp}</td></tr>
-        <tr><td style="padding: 8px;"><strong>Device Status:</strong></td><td style="padding: 8px;">${status}</td></tr>
+        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Device:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(device)}</td></tr>
+        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Sensor:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(sensor)}</td></tr>
+        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Current Value:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee; color: #d9534f; font-weight: bold;">${escapeHtml(value)}</td></tr>
+        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Threshold:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(threshold)}</td></tr>
+        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Severity:</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;"><span style="background: #d9534f; color: white; padding: 3px 8px; border-radius: 4px; font-weight: bold;">${escapeHtml(severity)}</span></td></tr>
+        <tr><td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Timestamp (UTC):</strong></td><td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHtml(timestamp)}</td></tr>
+        <tr><td style="padding: 8px;"><strong>Device Status:</strong></td><td style="padding: 8px;">${escapeHtml(status)}</td></tr>
     </table>
     <p style="color: #888; font-size: 12px; margin-top: 20px;">EnviroX Autonomous Agricultural Gateway</p>
 </div>
@@ -223,8 +236,8 @@ Device Status: ${status}
 
     const res = await sendEmail({ to: recipient, subject, text, html });
 
-    // Set 15-minute cooldown in Redis & Memory if dispatch attempted
-    if (res.success || res.status === 403 || res.status === 202) {
+    // Set 15-minute cooldown in Redis & Memory only on successful dispatch
+    if (res.success) {
         await setCooldown(alertKey, 900); // 900s = 15 minutes
     }
 
@@ -247,13 +260,9 @@ export async function sendPestAlertEmail(pestData) {
     const { pestName = 'Unknown Pest', confidence = 0.9, device = 'Camera Node 1', imageUrl = null, recipient = null } = pestData;
     const alertKey = `email:cooldown:pest:${pestName}`;
 
-    try {
-        const redis = await getRedisClient();
-        if (redis) {
-            const exists = await redis.get(alertKey);
-            if (exists) return { success: false, suppressed: true, message: 'Pest alert cooldown active' };
-        }
-    } catch (_e) {}
+    if (await isCooldownActive(alertKey)) {
+        return { success: false, suppressed: true, message: 'Pest alert cooldown active' };
+    }
 
     const timestamp = new Date().toISOString();
     const subject = `[EnviroX] Pest Detection Alert: ${pestName}`;
@@ -261,20 +270,17 @@ export async function sendPestAlertEmail(pestData) {
     const html = `
 <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px;">
     <h2 style="color: #f0ad4e; margin-top: 0;">🐛 [EnviroX] Pest Detection Alert</h2>
-    <p><strong>Pest Name:</strong> ${pestName}</p>
+    <p><strong>Pest Name:</strong> ${escapeHtml(pestName)}</p>
     <p><strong>Confidence:</strong> ${(confidence * 100).toFixed(1)}%</p>
-    <p><strong>Device:</strong> ${device}</p>
-    <p><strong>Detection Timestamp (UTC):</strong> ${timestamp}</p>
-    ${imageUrl ? `<img src="${imageUrl}" style="max-width: 100%; border-radius: 6px; margin-top: 10px;" alt="Pest Detection" />` : ''}
+    <p><strong>Device:</strong> ${escapeHtml(device)}</p>
+    <p><strong>Detection Timestamp (UTC):</strong> ${escapeHtml(timestamp)}</p>
+    ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" style="max-width: 100%; border-radius: 6px; margin-top: 10px;" alt="Pest Detection" />` : ''}
 </div>
     `.trim();
 
     const res = await sendEmail({ to: recipient, subject, text, html });
     if (res.success) {
-        try {
-            const redis = await getRedisClient();
-            if (redis) await redis.set(alertKey, 'active', 'EX', 1800); // 30-min cooldown
-        } catch (_e) {}
+        await setCooldown(alertKey, 1800); // 30-min cooldown
     }
     return res;
 }
@@ -284,13 +290,9 @@ export async function sendPestAlertEmail(pestData) {
  */
 export async function sendDeviceOfflineEmail(device, lastSeen, lastIp = 'Unknown', recipient = null) {
     const alertKey = `email:cooldown:offline:${device}`;
-    try {
-        const redis = await getRedisClient();
-        if (redis) {
-            const exists = await redis.get(alertKey);
-            if (exists) return { success: false, suppressed: true, message: 'Offline alert cooldown active' };
-        }
-    } catch (_e) {}
+    if (await isCooldownActive(alertKey)) {
+        return { success: false, suppressed: true, message: 'Offline alert cooldown active' };
+    }
 
     const timestamp = new Date().toISOString();
     const subject = `[EnviroX] Device Offline: ${device}`;
@@ -298,19 +300,16 @@ export async function sendDeviceOfflineEmail(device, lastSeen, lastIp = 'Unknown
     const html = `
 <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px;">
     <h2 style="color: #d9534f; margin-top: 0;">📡 [EnviroX] Device Offline Alert</h2>
-    <p><strong>Device:</strong> ${device}</p>
-    <p><strong>Last Seen:</strong> ${lastSeen || 'Unknown'}</p>
-    <p><strong>Last Known IP:</strong> ${lastIp}</p>
-    <p><strong>Offline Detection Time (UTC):</strong> ${timestamp}</p>
+    <p><strong>Device:</strong> ${escapeHtml(device)}</p>
+    <p><strong>Last Seen:</strong> ${escapeHtml(lastSeen || 'Unknown')}</p>
+    <p><strong>Last Known IP:</strong> ${escapeHtml(lastIp)}</p>
+    <p><strong>Offline Detection Time (UTC):</strong> ${escapeHtml(timestamp)}</p>
 </div>
     `.trim();
 
     const res = await sendEmail({ to: recipient, subject, text, html });
     if (res.success) {
-        try {
-            const redis = await getRedisClient();
-            if (redis) await redis.set(alertKey, 'offline_notified', 'EX', 3600); // 1-hour cooldown
-        } catch (_e) {}
+        await setCooldown(alertKey, 3600); // 1-hour cooldown
     }
     return res;
 }
@@ -320,14 +319,11 @@ export async function sendDeviceOfflineEmail(device, lastSeen, lastIp = 'Unknown
  */
 export async function sendDeviceRecoveryEmail(device, recipient = null) {
     const alertKey = `email:cooldown:offline:${device}`;
-    try {
-        const redis = await getRedisClient();
-        if (redis) {
-            const wasOffline = await redis.get(alertKey);
-            if (!wasOffline) return { success: false, message: 'Device was not flagged offline in Redis cooldown' };
-            await redis.del(alertKey);
-        }
-    } catch (_e) {}
+    const wasOffline = await isCooldownActive(alertKey);
+    if (!wasOffline) {
+        return { success: false, message: 'Device was not flagged offline in cooldown' };
+    }
+    await clearCooldown(alertKey);
 
     const timestamp = new Date().toISOString();
     const subject = `[EnviroX] Device Reconnected: ${device}`;
@@ -335,9 +331,9 @@ export async function sendDeviceRecoveryEmail(device, recipient = null) {
     const html = `
 <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #5cb85c; border-radius: 8px; max-width: 600px;">
     <h2 style="color: #5cb85c; margin-top: 0;">✅ [EnviroX] Device Reconnected</h2>
-    <p><strong>Device:</strong> ${device}</p>
+    <p><strong>Device:</strong> ${escapeHtml(device)}</p>
     <p><strong>Status:</strong> <span style="color: #5cb85c; font-weight: bold;">RECONNECTED & ONLINE</span></p>
-    <p><strong>Recovery Time (UTC):</strong> ${timestamp}</p>
+    <p><strong>Recovery Time (UTC):</strong> ${escapeHtml(timestamp)}</p>
 </div>
     `.trim();
 
@@ -354,12 +350,12 @@ export async function sendActuatorAlertEmail({ actuator, requestedState, actualS
     const html = `
 <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px; max-width: 600px;">
     <h2 style="color: #f0ad4e; margin-top: 0;">🎛️ [EnviroX] Actuator Alert</h2>
-    <p><strong>Actuator:</strong> ${actuator}</p>
-    <p><strong>Requested State:</strong> ${requestedState}</p>
-    <p><strong>Actual State:</strong> ${actualState}</p>
-    <p><strong>Device:</strong> ${device}</p>
-    <p><strong>Timestamp (UTC):</strong> ${timestamp}</p>
-    ${error ? `<p style="color: #d9534f;"><strong>Warning/Error:</strong> ${error}</p>` : ''}
+    <p><strong>Actuator:</strong> ${escapeHtml(actuator)}</p>
+    <p><strong>Requested State:</strong> ${escapeHtml(requestedState)}</p>
+    <p><strong>Actual State:</strong> ${escapeHtml(actualState)}</p>
+    <p><strong>Device:</strong> ${escapeHtml(device)}</p>
+    <p><strong>Timestamp (UTC):</strong> ${escapeHtml(timestamp)}</p>
+    ${error ? `<p style="color: #d9534f;"><strong>Warning/Error:</strong> ${escapeHtml(error)}</p>` : ''}
 </div>
     `.trim();
 

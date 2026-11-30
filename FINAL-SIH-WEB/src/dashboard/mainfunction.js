@@ -355,6 +355,7 @@ const updateAirOverviewDOM = (latest, stats = {}) => {
 };
 
 let airLiveChartInterval = null;
+let initGen = 0;
 
 const pushChartPoint = (chart, label, value, datasetIndex = 0, maxPoints = 20) => {
     if (!chart || value === null || value === undefined || !Number.isFinite(Number(value))) return;
@@ -371,6 +372,7 @@ const pushChartPoint = (chart, label, value, datasetIndex = 0, maxPoints = 20) =
 };
 
 export const initCharts = async () => {
+    const gen = ++initGen;
     // 1. Hydrate immediately from localStorage cache so there is zero blank flash on refresh
     const cached = loadLocalChartSeries('air');
     if (cached && cached.labels?.length > 0) {
@@ -381,6 +383,7 @@ export const initCharts = async () => {
 
     // 2. Hydrate from server-side auto-recording ring buffer (starts on server boot even with no browser open)
     const serverPts = await fetchServerChartHistory();
+    if (gen !== initGen) return;
     if (serverPts && serverPts.length > 0) {
         const labels = serverPts.map(p => p.label);
         const temps = serverPts.map(p => p.temperature ?? null);
@@ -391,16 +394,19 @@ export const initCharts = async () => {
         if (luxes.some(v => v !== null)) lightData.daily = { labels: [...labels], values: luxes.map(v => v ?? 0) };
     } else {
         await syncAirDataFromSupabase();
+        if (gen !== initGen) return;
     }
 
     renderCharts(currentFilter);
 
     if (airLiveChartInterval) clearInterval(airLiveChartInterval);
     airLiveChartInterval = setInterval(async () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         try {
             const res = await fetch('/api/sensor/data');
-            if (!res.ok) return;
+            if (gen !== initGen || !res.ok) return;
             const d = await res.json();
+            if (gen !== initGen) return;
             const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             const temp = d.temperature ?? d.telemetry?.temperature ?? null;
             const hum = d.humidity ?? d.telemetry?.humidity ?? null;
@@ -749,6 +755,7 @@ export const applyGraphFilter = (timeframe) => {
 };
 
 export const destroyCharts = () => {
+    initGen++;
     if (airLiveChartInterval) { clearInterval(airLiveChartInterval); airLiveChartInterval = null; }
     if (temperatureChart) { temperatureChart.destroy(); temperatureChart = null; }
     if (humidityChart) { humidityChart.destroy(); humidityChart = null; }

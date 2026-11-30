@@ -31,35 +31,52 @@ export async function sendNtfyAlert({
     }
 
     if (cooldownKey && cooldownMs > 0) {
-        const lastSent = lastAlertMap.get(cooldownKey) || 0;
-        if (Date.now() - lastSent < cooldownMs) {
+        const expiresAt = lastAlertMap.get(cooldownKey) || 0;
+        if (Date.now() < expiresAt) {
             return { success: true, skipped: true, reason: 'cooldown' };
         }
-        lastAlertMap.set(cooldownKey, Date.now());
     }
 
     const url = `${NTFY_SERVER}/${encodeURIComponent(targetTopic)}`;
+    const safeTitle = String(title || 'IOTREX Farm Alert')
+        .replace(/[^\x20-\x7E]/g, '')
+        .trim() || 'IOTREX Farm Alert';
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
 
     try {
         const res = await fetch(url, {
             method: 'POST',
             headers: {
-                'Title': title,
+                'Title': safeTitle,
                 'Priority': priority,
                 'Tags': Array.isArray(tags) ? tags.join(',') : String(tags),
                 'Click': clickUrl
             },
-            body: message
+            body: message,
+            signal: controller.signal
         });
 
         if (res.ok) {
-            console.log(`[ntfy.sh] Push alert sent to topic "${targetTopic}": ${title}`);
-            return { success: true, topic: targetTopic, url, title, message };
+            if (cooldownKey && cooldownMs > 0) {
+                const now = Date.now();
+                lastAlertMap.set(cooldownKey, now + cooldownMs);
+                if (lastAlertMap.size > 200) {
+                    for (const [k, exp] of lastAlertMap) {
+                        if (now >= exp) lastAlertMap.delete(k);
+                    }
+                }
+            }
+            console.log(`[ntfy.sh] Push alert sent to topic "${targetTopic}": ${safeTitle}`);
+            return { success: true, topic: targetTopic, url, title: safeTitle, message };
         }
         const errText = await res.text();
         return { success: false, topic: targetTopic, status: res.status, error: errText };
     } catch (err) {
         console.warn(`[ntfy.sh Warning]: ${err.message}`);
         return { success: false, topic: targetTopic, error: err.message };
+    } finally {
+        clearTimeout(timeout);
     }
 }

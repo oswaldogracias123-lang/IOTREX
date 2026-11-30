@@ -183,14 +183,7 @@ export async function handleTelegramMessage(chatId, userText = '', userMeta = {}
     const cmd = parts[0].toLowerCase();
     const arg = parts.slice(1).join(' ').toUpperCase().trim();
 
-    // 1. Menu & Help triggers
-    if (['/start', '/help', 'help', 'menu', 'hi', 'hello', 'namaste'].includes(cmd)) {
-        return await sendTelegram(buildWelcomeMessage(senderName, lang), chatId, {
-            reply_markup: getMainKeyboard(lang)
-        });
-    }
-
-    // 2. Language shortcuts
+    // 1. Language shortcuts (checked before greetings so 'hi' switches to Hindi)
     if (['hindi', '/hindi', 'hi'].includes(cmd)) {
         await setUserLang(chatId, 'hi');
         return await sendTelegram(buildWelcomeMessage(senderName, 'hi'), chatId, { reply_markup: getMainKeyboard('hi') });
@@ -202,6 +195,13 @@ export async function handleTelegramMessage(chatId, userText = '', userMeta = {}
     if (['english', '/english', 'en'].includes(cmd)) {
         await setUserLang(chatId, 'en');
         return await sendTelegram(buildWelcomeMessage(senderName, 'en'), chatId, { reply_markup: getMainKeyboard('en') });
+    }
+
+    // 2. Menu & Help triggers
+    if (['/start', '/help', 'help', 'menu', 'hello', 'namaste'].includes(cmd)) {
+        return await sendTelegram(buildWelcomeMessage(senderName, lang), chatId, {
+            reply_markup: getMainKeyboard(lang)
+        });
     }
 
     // 3. Sensor telemetry
@@ -437,7 +437,7 @@ async function generateWaterDetails(lang = 'en') {
 }
 
 async function generatePestDetails(lang = 'en') {
-    const pest = (await fetchLatestDoc('pest_detections', 'detected_at')) || {};
+    const pest = (await fetchLatestDoc('pest_detection_logs', 'detected_at')) || {};
     const pestName = pest.pest_detected || L(lang, 'No Pest Detected', 'कोई कीट नहीं मिला', 'कोणतीही कीड आढळली नाही');
     const level = pest.threat_level || L(lang, 'Safe', 'सुरक्षित', 'सुरक्षित');
 
@@ -452,23 +452,24 @@ async function generatePestDetails(lang = 'en') {
 async function generateDailyReport() {
     let air = {}, water = {}, soil = {};
     try {
+        const queryOpts = { limit: 1, orderBy: 'recorded_at', ascending: false };
         const [a, w, s] = await Promise.all([
-            queryTable('air_quality_logs', 1),
-            queryTable('water_quality_logs', 1),
-            queryTable('soil_moisture_logs', 1)
+            queryTable('air_quality_logs', queryOpts),
+            queryTable('water_quality_logs', queryOpts),
+            queryTable('soil_moisture_logs', queryOpts)
         ]);
-        air = a?.[0] || {};
-        water = w?.[0] || {};
-        soil = s?.[0] || {};
+        air = a?.data?.[0] || {};
+        water = w?.data?.[0] || {};
+        soil = s?.data?.[0] || {};
     } catch {
         // Fallback defaults
     }
 
     return (
         `📅 <b>IOTREX 24-Hour Farm Summary</b>\n\n` +
-        `• <b>Climate:</b> ${air.temperature_celsius || air.current_temperature || 26.5}°C / ${air.humidity_percentage || air.current_humidity || 62}%\n` +
-        `• <b>Soil Moisture:</b> ${soil.moisture_percentage || 58}%\n` +
-        `• <b>Water Quality:</b> pH ${water.ph_level || 6.8} | TDS ${water.tds_ppm || 320} ppm\n` +
+        `• <b>Climate:</b> ${air.temperature_celsius ?? air.current_temperature ?? 26.5}°C / ${air.humidity_percentage ?? air.current_humidity ?? 62}%\n` +
+        `• <b>Soil Moisture:</b> ${soil.moisture_percentage ?? soil.moisture_level ?? 58}%\n` +
+        `• <b>Water Quality:</b> pH ${water.ph_level ?? 6.8} | TDS ${water.tds_ppm ?? 320} ppm\n` +
         `• <b>Automation:</b> Grow Light & Pump Auto-Protection Active`
     );
 }

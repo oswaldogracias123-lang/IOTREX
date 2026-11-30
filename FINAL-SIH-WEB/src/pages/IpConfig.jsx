@@ -10,11 +10,11 @@ const IpConfig = () => {
 
     // Raspberry Pi Wi-Fi State
     const [wifiStatus, setWifiStatus] = useState({
-        is_connected: true,
-        ssid: 'ossie',
-        ip: '10.191.167.194',
-        signal: 75,
-        security: 'WPA2',
+        is_connected: false,
+        ssid: '',
+        ip: '',
+        signal: 0,
+        security: '',
         available_networks: []
     });
     const [loadingWifi, setLoadingWifi] = useState(true);
@@ -65,10 +65,11 @@ const IpConfig = () => {
                     const data = await resWifi.json();
                     setWifiStatus(data);
                     setNewSsid(prev => prev || data.ssid || '');
-                    setLoadingWifi(false);
                 }
             } catch {
                 // Ignore transient network errors
+            } finally {
+                if (isMounted) setLoadingWifi(false);
             }
         };
 
@@ -424,11 +425,11 @@ const IpConfig = () => {
                             </div>
                             <div className="wifi-info-item">
                                 <span className="label">Raspberry Pi IP</span>
-                                <span className="value">{wifiStatus.ip || '10.191.167.194'}</span>
+                                <span className="value">{wifiStatus.ip || 'Not available'}</span>
                             </div>
                             <div className="wifi-info-item">
                                 <span className="label">Signal</span>
-                                <span className="value">{wifiStatus.signal || 75}%</span>
+                                <span className="value">{wifiStatus.signal ?? 0}%</span>
                             </div>
                         </div>
 

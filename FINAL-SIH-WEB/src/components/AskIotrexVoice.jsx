@@ -424,6 +424,7 @@ const AskIotrexVoice = () => {
             if (recognitionRef.current) {
                 try { recognitionRef.current.stop(); } catch (_e) { }
             }
+            stopSpeech();
         };
     }, []);
 
@@ -516,7 +517,12 @@ const AskIotrexVoice = () => {
         };
 
         recognitionRef.current = rec;
-        rec.start();
+        try {
+            rec.start();
+        } catch (_err) {
+            setListening(false);
+            setInterimText('');
+        }
     };
 
     const title = language === 'hi' ? 'IOTREX AI सहायक' : language === 'mr' ? 'IOTREX AI सहाय्यक' : 'IOTREX AI Copilot';
@@ -527,7 +533,7 @@ const AskIotrexVoice = () => {
     return (
         <div className="ask-iotrex-root" data-no-translate="true">
             {open && (
-                <div className="ask-iotrex-panel">
+                <div className="ask-iotrex-panel" role="dialog" aria-label={title}>
                     {/* Header */}
                     <div className="ask-iotrex-header">
                         <div className="ask-header-brand">

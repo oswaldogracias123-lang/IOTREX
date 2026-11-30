@@ -50,6 +50,14 @@ export async function getMongoClient() {
         } catch (err) {
             isConnected = false;
             connectionPromise = null;
+            const failedClient = client;
+            client = null;
+            dbInstance = null;
+            if (failedClient) {
+                try {
+                    await failedClient.close();
+                } catch (_closeErr) { }
+            }
             const now = Date.now();
             if (now - lastWarningTime > 60000) {
                 console.warn(`[MongoDB Notice] Could not connect to database: ${err.message}`);

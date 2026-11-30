@@ -6,7 +6,7 @@ import './Register.css';
 
 const Register = () => {
     const navigate = useNavigate();
-    const { register, setUser } = useAuth();
+    const { register } = useAuth();
     const { language, toggleLanguage, t } = useLanguage();
 
     const [fullName, setFullName] = useState('');
@@ -25,7 +25,9 @@ const Register = () => {
             setErrorMessage(
                 language === 'hi'
                     ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।'
-                    : 'Password must be at least 6 characters.'
+                    : language === 'mr'
+                        ? 'पासवर्ड किमान ६ अक्षरांचा असावा.'
+                        : 'Password must be at least 6 characters.'
             );
             setLoading(false);
             return;
@@ -35,15 +37,14 @@ const Register = () => {
             await register(email, password, fullName, phone);
             navigate('/dashboard/air');
         } catch (err) {
-            console.warn('Register notice:', err?.message || err);
-            const demoUser = {
-                id: 'usr_' + Date.now(),
-                email: email,
-                user_metadata: { full_name: fullName, phone: phone }
-            };
-            setUser(demoUser);
-            localStorage.setItem('iotrex_user', JSON.stringify(demoUser));
-            navigate('/dashboard/air');
+            setErrorMessage(
+                err?.message ||
+                (language === 'hi'
+                    ? 'पंजीकरण विफल रहा। कृपया अपना विवरण जाँचें और पुनः प्रयास करें।'
+                    : language === 'mr'
+                        ? 'नोंदणी अयशस्वी झाली. कृपया तुमचा तपशील तपासा आणि पुन्हा प्रयत्न करा.'
+                        : 'Registration failed. Please check your details and try again.')
+            );
         } finally {
             setLoading(false);
         }
@@ -87,9 +88,9 @@ const Register = () => {
 
                     {errorMessage && (
                         <div style={{
-                            background: 'rgba(239, 68, 68, 0.15)',
-                            border: '1px solid #ef4444',
-                            color: '#fca5a5',
+                            background: '#fef2f2',
+                            border: '1px solid #fecaca',
+                            color: '#991b1b',
                             padding: '10px',
                             borderRadius: '6px',
                             marginBottom: '15px',

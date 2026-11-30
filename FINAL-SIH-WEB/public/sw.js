@@ -1,5 +1,7 @@
-const CACHE_NAME = 'iotrex-farm-v4';
+const CACHE_NAME = 'iotrex-farm-v5';
 const STATIC_ASSETS = [
+    '/',
+    '/index.html',
     '/manifest.json',
     '/favicon.svg'
 ];
@@ -25,13 +27,33 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
 
-    // Never intercept non-GET, API calls, streams, or hashed Vite assets (/assets/*)
+    // Never intercept non-GET, cross-origin requests, API/telemetry/upload endpoints, or streams
     if (
         event.request.method !== 'GET' ||
+        url.origin !== self.location.origin ||
         url.pathname.startsWith('/api/') ||
-        url.pathname.startsWith('/assets/') ||
+        url.pathname === '/data' ||
+        url.pathname.startsWith('/data/') ||
+        url.pathname.startsWith('/uploads/') ||
         url.pathname.includes('/stream')
     ) {
+        return;
+    }
+
+    // Cache-first for content-hashed Vite bundles (/assets/*)
+    if (url.pathname.startsWith('/assets/')) {
+        event.respondWith(
+            caches.match(event.request).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((response) => {
+                    if (response && response.status === 200) {
+                        const clone = response.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                    }
+                    return response;
+                });
+            })
+        );
         return;
     }
 
@@ -46,7 +68,7 @@ self.addEventListener('fetch', (event) => {
                     }
                     return response;
                 })
-                .catch(() => caches.match('/index.html'))
+                .catch(() => caches.match('/index.html').then((res) => res || caches.match('/')))
         );
         return;
     }

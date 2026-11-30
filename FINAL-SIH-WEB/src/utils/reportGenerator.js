@@ -730,8 +730,9 @@ export const generateExecutiveReport = ({
     const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
     const blobUrl = URL.createObjectURL(blob);
     try {
-        const reportWindow = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        const reportWindow = window.open(blobUrl, '_blank');
         if (reportWindow) {
+            try { reportWindow.opener = null; } catch (_e) { }
             setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
             return true;
         }
@@ -746,6 +747,6 @@ export const generateExecutiveReport = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(blobUrl);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     return true;
 };

@@ -8,17 +8,20 @@ import './Profile.css';
 const Profile = () => {
     const { user, logout } = useAuth();
 
-    const [recipientEmail, setRecipientEmail] = useState('oswaldogracias456@gmail.com');
-    const [recipientPhone, setRecipientPhone] = useState('917900153894');
-    const [recipientName, setRecipientName] = useState('Oswaldo Gracias');
+    const [recipientEmail, setRecipientEmail] = useState('');
+    const [recipientPhone, setRecipientPhone] = useState('');
+    const [recipientName, setRecipientName] = useState('');
     const [saveStatus, setSaveStatus] = useState('');
 
     useEffect(() => {
         if (user) {
             const timer = setTimeout(() => {
-                if (user.email) setRecipientEmail(user.email);
-                if (user.full_name) setRecipientName(user.full_name);
-                if (user.phone) setRecipientPhone(user.phone);
+                const email = user?.email || '';
+                const name = user?.full_name || user?.user_metadata?.full_name || '';
+                const phone = user?.phone || user?.user_metadata?.phone || '';
+                if (email) setRecipientEmail(email);
+                if (name) setRecipientName(name);
+                if (phone) setRecipientPhone(phone);
             }, 0);
             return () => clearTimeout(timer);
         }
@@ -100,7 +103,7 @@ const Profile = () => {
                                 type="email"
                                 value={recipientEmail}
                                 onChange={(e) => setRecipientEmail(e.target.value)}
-                                placeholder="oswaldogracias456@gmail.com"
+                                placeholder="name@example.com"
                                 required
                             />
                             <span className="field-hint">All system alerts & daily reports are sent to this Gmail address.</span>
@@ -112,7 +115,7 @@ const Profile = () => {
                                 type="text"
                                 value={recipientPhone}
                                 onChange={(e) => setRecipientPhone(e.target.value)}
-                                placeholder="917900153894"
+                                placeholder="91XXXXXXXXXX"
                                 required
                             />
                             <span className="field-hint">Indian 10-digit number with 91 prefix for WhatsApp alerts.</span>

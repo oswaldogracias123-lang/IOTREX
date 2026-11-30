@@ -47,17 +47,20 @@ export async function getTableData(table, { limit = 50, orderBy = 'recorded_at',
     }
 
     const promise = (async () => {
+        let timer;
         try {
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 7000);
+            timer = setTimeout(() => controller.abort(), 7000);
             const res = await fetch(`${API_BASE}/data/${table}?${queryParams.toString()}`, {
                 signal: controller.signal
             });
-            clearTimeout(timer);
             if (res.ok) {
                 const json = await res.json();
                 if (json.data && Array.isArray(json.data)) {
-                    writeLocalCache(`table:${table}`, json.data);
+                    writeLocalCache(reqKey, json.data);
+                    if (Object.keys(filters).length === 0 && limit >= 10) {
+                        writeLocalCache(`table:${table}`, json.data);
+                    }
                     return {
                         data: json.data,
                         source: json.source || 'mongodb_primary',
@@ -68,13 +71,14 @@ export async function getTableData(table, { limit = 50, orderBy = 'recorded_at',
             throw new Error(`API responded with status ${res.status}`);
         } catch (err) {
             console.warn(`[DataService Notice] Data query for '${table}':`, err.message);
-            const cached = readLocalCache(`table:${table}`);
+            const cached = readLocalCache(reqKey) ?? (Object.keys(filters).length === 0 ? readLocalCache(`table:${table}`) : null);
             return {
                 data: Array.isArray(cached) ? cached : [],
                 source: 'offline_cache',
                 error: err.message
             };
         } finally {
+            if (timer) clearTimeout(timer);
             inFlightFetches.delete(reqKey);
         }
     })();
@@ -165,11 +169,11 @@ export async function fetchLatestSensorData() {
     }
 
     const promise = (async () => {
+        let timer;
         try {
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 4500);
+            timer = setTimeout(() => controller.abort(), 4500);
             const res = await fetch('/data', { signal: controller.signal });
-            clearTimeout(timer);
             const ct = res.headers.get('content-type') || '';
             if (res.ok && ct.includes('application/json')) {
                 const json = await res.json();
@@ -237,6 +241,7 @@ export async function fetchLatestSensorData() {
             }
             return fallbackPayload;
         } finally {
+            if (timer) clearTimeout(timer);
             inFlightFetches.delete(reqKey);
         }
     })();
@@ -561,12 +566,14 @@ export async function fetchPiAiResults() {
             return await res.json();
         }
     } catch (_e) {}
-    try {
-        const fallbackRes = await fetch(`${PI_AI_BASE}/api/ai/results`, { cache: 'no-store' });
-        if (fallbackRes.ok) {
-            return await fallbackRes.json();
-        }
-    } catch (_err) {}
+    if (import.meta.env.DEV) {
+        try {
+            const fallbackRes = await fetch(`${PI_AI_BASE}/api/ai/results`, { cache: 'no-store' });
+            if (fallbackRes.ok) {
+                return await fallbackRes.json();
+            }
+        } catch (_err) {}
+    }
     return null;
 }
 
@@ -577,12 +584,14 @@ export async function fetchPiAiHealth() {
             return await res.json();
         }
     } catch (_e) {}
-    try {
-        const fallbackRes = await fetch(`${PI_AI_BASE}/api/ai/health`, { cache: 'no-store' });
-        if (fallbackRes.ok) {
-            return await fallbackRes.json();
-        }
-    } catch (_err) {}
+    if (import.meta.env.DEV) {
+        try {
+            const fallbackRes = await fetch(`${PI_AI_BASE}/api/ai/health`, { cache: 'no-store' });
+            if (fallbackRes.ok) {
+                return await fallbackRes.json();
+            }
+        } catch (_err) {}
+    }
     return { status: 'offline', message: 'Raspberry Pi AI unreachable' };
 }
 
@@ -593,12 +602,14 @@ export async function fetchPiAiStatus() {
             return await res.json();
         }
     } catch (_e) {}
-    try {
-        const fallbackRes = await fetch(`${PI_AI_BASE}/api/ai/status`, { cache: 'no-store' });
-        if (fallbackRes.ok) {
-            return await fallbackRes.json();
-        }
-    } catch (_err) {}
+    if (import.meta.env.DEV) {
+        try {
+            const fallbackRes = await fetch(`${PI_AI_BASE}/api/ai/status`, { cache: 'no-store' });
+            if (fallbackRes.ok) {
+                return await fallbackRes.json();
+            }
+        } catch (_err) {}
+    }
     return { pipeline: 'offline', mode: 'none' };
 }
 

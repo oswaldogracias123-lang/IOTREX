@@ -34,6 +34,12 @@ export function pickLang(obj, lang = 'en') {
     return obj[lang] || obj.en || '';
 }
 
+function toFiniteNum(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : null;
+}
+
 export function formatRecommendationSpeech(items, lang = 'en') {
     return items
         .map((item) => {
@@ -103,11 +109,11 @@ export function buildAirIntelligence(telemetry, heatIndex, etData) {
         };
     }
 
-    const temp = telemetry.temperature !== null ? Number(telemetry.temperature) : null;
-    const hum = telemetry.humidity !== null ? Number(telemetry.humidity) : null;
-    const lux = telemetry.lux !== null ? Number(telemetry.lux) : null;
-    const hiVal = heatIndex !== null ? Number(heatIndex) : null;
-    const et0 = etData?.et0 ? Number(etData.et0) : null;
+    const temp = toFiniteNum(telemetry.temperature);
+    const hum = toFiniteNum(telemetry.humidity);
+    const lux = toFiniteNum(telemetry.lux);
+    const hiVal = toFiniteNum(heatIndex);
+    const et0 = toFiniteNum(etData?.et0);
 
     const events = [];
     const recs = [];
@@ -402,9 +408,9 @@ export function buildWaterIntelligence(telemetry) {
         };
     }
 
-    const ph = telemetry.ph !== null ? Number(telemetry.ph) : null;
-    const tds = telemetry.tds !== null ? Number(telemetry.tds) : null;
-    const turb = telemetry.turbidity !== null ? Number(telemetry.turbidity) : null;
+    const ph = toFiniteNum(telemetry.ph);
+    const tds = toFiniteNum(telemetry.tds);
+    const turb = toFiniteNum(telemetry.turbidity);
 
     const events = [];
     const recs = [];
@@ -606,7 +612,8 @@ export function buildWaterIntelligence(telemetry) {
 export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const moist = sensorData?.soil_moisture ?? sensorData?.moisture ?? null;
-    const moistNum = moist !== null ? Number(moist) : null;
+    const moistNum = toFiniteNum(moist);
+    const wlMoistNum = toFiniteNum(waterloggingData?.soil_moisture_percent);
     const isRaining = Boolean(sensorData?.rain_detected || sensorData?.rainDetected);
 
     const events = [];
@@ -623,9 +630,9 @@ export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
                 mr: `${waterloggingData.flood_risk_level === 'CRITICAL' ? 'तातडीचा' : 'मध्यम'} पाणी साचण्याचा आणि मूळकुजव्याचा धोका`
             },
             details: {
-                en: [`Soil Moisture: ${moistNum ?? waterloggingData.soil_moisture_percent}% | Rain: ${isRaining ? 'Active' : 'None'}`],
-                hi: [`मिट्टी की नमी: ${moistNum ?? waterloggingData.soil_moisture_percent}% | वर्षा: ${isRaining ? 'सक्रिय' : 'नहीं'}`],
-                mr: [`मातीतील ओलावा: ${moistNum ?? waterloggingData.soil_moisture_percent}% | पाऊस: ${isRaining ? 'सुरू' : 'नाही'}`]
+                en: [`Soil Moisture: ${(moistNum ?? wlMoistNum) !== null ? `${moistNum ?? wlMoistNum}%` : 'N/A'} | Rain: ${isRaining ? 'Active' : 'None'}`],
+                hi: [`मिट्टी की नमी: ${(moistNum ?? wlMoistNum) !== null ? `${moistNum ?? wlMoistNum}%` : 'N/A'} | वर्षा: ${isRaining ? 'सक्रिय' : 'नहीं'}`],
+                mr: [`मातीतील ओलावा: ${(moistNum ?? wlMoistNum) !== null ? `${moistNum ?? wlMoistNum}%` : 'उपलब्ध नाही'} | पाऊस: ${isRaining ? 'सुरू' : 'नाही'}`]
             },
             actionHint: {
                 en: 'Halt irrigation, open drainage trenches, and apply Trichoderma drench after draining.',
@@ -745,7 +752,7 @@ export function buildPlantIntelligence(sensorData, aiResult, waterloggingData) {
  */
 export function buildPestIntelligence(pestName, pestCount, severity, confidence) {
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const count = Number(pestCount || 0);
+    const count = toFiniteNum(pestCount) ?? 0;
     const sev = (severity || 'LOW').toUpperCase();
     const events = [];
     const recs = [];

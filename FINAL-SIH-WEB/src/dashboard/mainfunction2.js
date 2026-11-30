@@ -1,8 +1,6 @@
 import { Chart, registerables } from 'chart.js';
 import {
     fetchWaterQualityLogs,
-    fetchSoilMoistureLogs,
-    fetchLightIntensityLogs,
     fetchSystemEvents,
     fetchRecommendations
 } from '../api/dataService';
@@ -194,10 +192,8 @@ const safeFormatTime = (ts) => {
 
 export const syncWaterDataFromSupabase = async () => {
     try {
-        const [waterRes, _soilRes, _lightRes, eventsRes, recsRes] = await Promise.allSettled([
+        const [waterRes, eventsRes, recsRes] = await Promise.allSettled([
             fetchWaterQualityLogs(50),
-            fetchSoilMoistureLogs(50),
-            fetchLightIntensityLogs(50),
             fetchSystemEvents('water_quality', 5),
             fetchRecommendations('water_quality', 6)
         ]);
@@ -295,6 +291,7 @@ const updateWaterOverviewDOM = (latest) => {
 };
 
 let waterLiveChartInterval = null;
+let initGen = 0;
 
 const pushWaterChartPoint = (chart, label, value, maxPoints = 20) => {
     if (!chart || value === null || value === undefined || !Number.isFinite(Number(value))) return;
@@ -308,6 +305,7 @@ const pushWaterChartPoint = (chart, label, value, maxPoints = 20) => {
 };
 
 export const initCharts = async () => {
+    const gen = ++initGen;
     const cached = loadLocalChartSeries('water');
     if (cached && cached.labels?.length > 0) {
         if (cached.datasets?.ph?.length) phData.daily = { labels: [...cached.labels], values: [...cached.datasets.ph] };
@@ -316,6 +314,7 @@ export const initCharts = async () => {
     }
 
     const serverPts = await fetchServerChartHistory();
+    if (gen !== initGen) return;
     if (serverPts && serverPts.length > 0) {
         const labels = serverPts.map(p => p.label);
         const phs = serverPts.map(p => p.ph ?? null);
@@ -326,16 +325,19 @@ export const initCharts = async () => {
         if (turbs.some(v => v !== null)) turbidityData.daily = { labels: [...labels], values: turbs.map(v => v ?? 0) };
     } else {
         await syncWaterDataFromSupabase();
+        if (gen !== initGen) return;
     }
 
     renderCharts(currentFilter);
 
     if (waterLiveChartInterval) clearInterval(waterLiveChartInterval);
     waterLiveChartInterval = setInterval(async () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         try {
             const res = await fetch('/api/sensor/data');
-            if (!res.ok) return;
+            if (gen !== initGen || !res.ok) return;
             const d = await res.json();
+            if (gen !== initGen) return;
             const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             const ph = d.ph ?? d.telemetry?.ph ?? null;
             const tds = d.tds_ppm ?? d.telemetry?.tds_ppm ?? null;
@@ -493,6 +495,7 @@ export const applyGraphFilter = (timeframe) => {
 };
 
 export const destroyCharts = () => {
+    initGen++;
     if (waterLiveChartInterval) { clearInterval(waterLiveChartInterval); waterLiveChartInterval = null; }
     if (phChart) { phChart.destroy(); phChart = null; }
     if (tdsChart) { tdsChart.destroy(); tdsChart = null; }

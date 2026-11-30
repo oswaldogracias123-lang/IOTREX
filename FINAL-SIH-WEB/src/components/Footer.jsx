@@ -21,10 +21,10 @@ const Footer = () => {
                 <p>{t('footer.email')}</p>
             </div>
             <div className="social-links">
-                <a href="#">f</a>
-                <a href="#">in</a>
-                <a href="#">𝕏</a>
-                <a href="#">◎</a>
+                <a href="#" aria-label="Facebook">f</a>
+                <a href="#" aria-label="LinkedIn">in</a>
+                <a href="#" aria-label="X (Twitter)">𝕏</a>
+                <a href="#" aria-label="Instagram">◎</a>
             </div>
         </footer>
     );

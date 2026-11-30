@@ -25,6 +25,21 @@ import {
 
 import './air.css';
 
+const toFiniteNumber = (v) => {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+};
+
+const DEFAULT_AIR_STATS = {
+    avgTemp: 'N/A',
+    minTemp: 'N/A',
+    maxTemp: 'N/A',
+    avgHum: 'N/A',
+    minHum: 'N/A',
+    maxHum: 'N/A'
+};
+
 const AirPollutionDashboard = () => {
     const { language, t } = useLanguage();
     const [alertDismissed, setAlertDismissed] = useState(false);
@@ -32,17 +47,17 @@ const AirPollutionDashboard = () => {
     const [telemetry, setTelemetry] = useState(() => {
         const c = getCachedSensorData();
         const n1 = c?.node1 || {};
-        const tVal = n1.temperature ?? c?.temperature ?? null;
-        const hVal = n1.humidity ?? c?.humidity ?? null;
-        const lVal = n1.lux ?? c?.lux ?? null;
+        const tVal = toFiniteNumber(n1.temperature ?? c?.temperature);
+        const hVal = toFiniteNumber(n1.humidity ?? c?.humidity);
+        const lVal = toFiniteNumber(n1.lux ?? c?.lux);
         return {
             device: 'ESP32-S3-01',
             node1Online: Boolean(n1.online),
             isPreviousData: Boolean(c && tVal !== null),
             lastSeenTime: (n1.lastSeen || c?.timestamp) ? new Date(n1.lastSeen || c.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null,
-            temperature: tVal !== null ? Number(tVal).toFixed(1) : null,
-            humidity: hVal !== null ? Number(hVal).toFixed(1) : null,
-            lux: lVal !== null ? Number(lVal).toFixed(2) : null,
+            temperature: tVal !== null ? tVal.toFixed(1) : null,
+            humidity: hVal !== null ? hVal.toFixed(1) : null,
+            lux: lVal !== null ? lVal.toFixed(2) : null,
             gasDetected: n1.gasDetected ?? c?.gasDetected ?? null,
             rainDetected: n1.rainDetected ?? c?.rainDetected ?? null,
             growLightState: 'OFF',
@@ -53,16 +68,12 @@ const AirPollutionDashboard = () => {
     const [stats, setStats] = useState(() => {
         try {
             const raw = localStorage.getItem('iotrex_air_stats_v1');
-            if (raw) return JSON.parse(raw);
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                return { ...DEFAULT_AIR_STATS, ...parsed };
+            }
         } catch {}
-        return {
-            avgTemp: 'N/A',
-            minTemp: 'N/A',
-            maxTemp: 'N/A',
-            avgHum: 'N/A',
-            minHum: 'N/A',
-            maxHum: 'N/A'
-        };
+        return { ...DEFAULT_AIR_STATS };
     });
 
     const fetchLiveData = async () => {
@@ -102,14 +113,18 @@ const AirPollutionDashboard = () => {
                     } catch (_err) {}
                 }
 
+                const tempNum = toFiniteNumber(tempVal);
+                const humNum = toFiniteNumber(humVal);
+                const luxNum = toFiniteNumber(luxVal);
+
                 setTelemetry({
                     device: 'ESP32-S3-01',
                     node1Online: online,
                     isPreviousData,
                     lastSeenTime: lastSeenTime ? new Date(lastSeenTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null,
-                    temperature: (online || isPreviousData) && tempVal !== null ? Number(tempVal).toFixed(1) : null,
-                    humidity: (online || isPreviousData) && humVal !== null ? Number(humVal).toFixed(1) : null,
-                    lux: (online || isPreviousData) && luxVal !== null ? Number(luxVal).toFixed(2) : null,
+                    temperature: (online || isPreviousData) && tempNum !== null ? tempNum.toFixed(1) : null,
+                    humidity: (online || isPreviousData) && humNum !== null ? humNum.toFixed(1) : null,
+                    lux: (online || isPreviousData) && luxNum !== null ? luxNum.toFixed(2) : null,
                     gasDetected: (online || isPreviousData) && gasVal !== null ? Boolean(gasVal) : null,
                     rainDetected: (online || isPreviousData) && rainVal !== null ? Boolean(rainVal) : null,
                     growLightState: growLightActuator
@@ -190,10 +205,12 @@ const AirPollutionDashboard = () => {
         });
 
         const liveInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
             fetchLiveData();
         }, 2500);
 
         const statsInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
             fetchHistoricalStats();
         }, 10000);
 
@@ -204,34 +221,38 @@ const AirPollutionDashboard = () => {
         };
     }, []);
 
-    const heatIndex = ((telemetry.node1Online || telemetry.isPreviousData) && telemetry.temperature !== null && telemetry.humidity !== null)
-        ? calculateHeatIndex(Number(telemetry.temperature), Number(telemetry.humidity))
+    const tempNum = toFiniteNumber(telemetry.temperature);
+    const humNum = toFiniteNumber(telemetry.humidity);
+    const luxNum = toFiniteNumber(telemetry.lux);
+    const minTempNum = toFiniteNumber(stats.minTemp);
+    const maxTempNum = toFiniteNumber(stats.maxTemp);
+
+    const heatIndex = ((telemetry.node1Online || telemetry.isPreviousData) && tempNum !== null && humNum !== null)
+        ? toFiniteNumber(calculateHeatIndex(tempNum, humNum))
         : null;
 
-    const hasValidEtData = (telemetry.node1Online || telemetry.isPreviousData) && telemetry.temperature !== null && telemetry.humidity !== null;
+    const hasValidEtData = (telemetry.node1Online || telemetry.isPreviousData) && tempNum !== null && humNum !== null;
     const etData = hasValidEtData
         ? calculateEvapotranspiration(
-            Number(telemetry.temperature),
-            Number(telemetry.humidity),
-            telemetry.lux !== null ? Number(telemetry.lux) : 1500,
-            stats.minTemp !== 'N/A' ? Number(stats.minTemp) : 24,
-            stats.maxTemp !== 'N/A' ? Number(stats.maxTemp) : 34
+            tempNum,
+            humNum,
+            luxNum !== null ? luxNum : 1500,
+            minTempNum !== null ? minTempNum : 24,
+            maxTempNum !== null ? maxTempNum : 34
         )
         : null;
 
     const calculateAirQualityScore = () => {
-        if (telemetry.temperature === null && telemetry.humidity === null && telemetry.gasDetected === null) return null;
+        if (tempNum === null && humNum === null && telemetry.gasDetected === null) return null;
         let score = 100;
-        const temp = telemetry.temperature !== null ? Number(telemetry.temperature) : null;
-        const hum = telemetry.humidity !== null ? Number(telemetry.humidity) : null;
 
-        if (temp !== null) {
-            if (temp < 15 || temp > 38) score -= 30;
-            else if (temp < 20 || temp > 32) score -= 15;
+        if (tempNum !== null) {
+            if (tempNum < 15 || tempNum > 38) score -= 30;
+            else if (tempNum < 20 || tempNum > 32) score -= 15;
         }
-        if (hum !== null) {
-            if (hum < 30 || hum > 85) score -= 25;
-            else if (hum < 45 || hum > 75) score -= 10;
+        if (humNum !== null) {
+            if (humNum < 30 || humNum > 85) score -= 25;
+            else if (humNum < 45 || humNum > 75) score -= 10;
         }
         if (telemetry.gasDetected) {
             score -= 50;
@@ -791,7 +812,7 @@ const AirPollutionDashboard = () => {
                                             ? 'CRITICAL ALERT: GAS / SMOKE LEVEL ABOVE THRESHOLD'
                                             : telemetry.rainDetected
                                                 ? 'METEOROLOGICAL ADVISORY: PRECIPITATION DETECTED'
-                                                : Number(telemetry.temperature) > 35
+                                                : tempNum !== null && tempNum > 35
                                                     ? 'THERMAL WATCH: ELEVATED CANOPY TEMPERATURE'
                                                     : 'SYSTEM HEALTH ALERT: ATMOSPHERIC PARAMETERS NOMINAL'}
                                 </h3>
@@ -802,7 +823,7 @@ const AirPollutionDashboard = () => {
                                             ? 'Gas/smoke level is above the configured threshold. Inspect growing area immediately.'
                                             : telemetry.rainDetected
                                                 ? 'Active rainfall detected. Review greenhouse louvers and irrigation requirements.'
-                                                : Number(telemetry.temperature) > 35
+                                                : tempNum !== null && tempNum > 35
                                                     ? `Canopy temperature is ${telemetry.temperature}°C. High heat condition detected.`
                                                     : 'Sensors are streaming nominal telemetry within agronomic targets.'}
                                 </p>
@@ -824,9 +845,11 @@ const AirPollutionDashboard = () => {
                                 OVERALL SCORE: {envScore !== null ? `${envScore}/100` : '--'} ({envStatus.rating})
                             </span>
                             <button
+                                type="button"
                                 className="alert-close-btn"
                                 onClick={() => setAlertDismissed(true)}
                                 title="Dismiss notification"
+                                aria-label="Dismiss notification"
                             >
                                 ✕
                             </button>

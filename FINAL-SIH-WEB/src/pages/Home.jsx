@@ -156,7 +156,7 @@ const Home = () => {
                 {/* Feature 1: Soil Moisture & Irrigation */}
                 <div className="feature-row">
                     <div className="feature-image-col">
-                        <img src="/Photos/WaterPump.jpg" alt="Autonomous Irrigation Pump Relay" />
+                        <img src="/Photos/WaterPump.jpg" alt="Autonomous Irrigation Pump Relay" loading="lazy" decoding="async" />
                     </div>
                     <div className="feature-content-col">
                         <span className="feature-tag">
@@ -192,7 +192,7 @@ const Home = () => {
                 {/* Feature 2: Computer Vision & Pest AI (Green Accent Band) */}
                 <div className="feature-row green-feature-row">
                     <div className="feature-image-col">
-                        <img src="/Photos/Leaf1.jpg" alt="YOLO11 AI Crop Disease Detection" />
+                        <img src="/Photos/Leaf1.jpg" alt="YOLO11 AI Crop Disease Detection" loading="lazy" decoding="async" />
                     </div>
                     <div className="feature-content-col">
                         <span className="feature-tag light">
@@ -228,7 +228,7 @@ const Home = () => {
                 {/* Feature 3: Water Quality & Chemistry Probes */}
                 <div className="feature-row">
                     <div className="feature-image-col">
-                        <img src="/Photos/WtaerTank.jpg" alt="Water Chemistry pH TDS Turbidity Probes" />
+                        <img src="/Photos/WtaerTank.jpg" alt="Water Chemistry pH TDS Turbidity Probes" loading="lazy" decoding="async" />
                     </div>
                     <div className="feature-content-col">
                         <span className="feature-tag">
@@ -304,7 +304,7 @@ const Home = () => {
                     </div>
 
                     <div className="farmer-tools-visual">
-                        <img src="/Photos/Laptop8.jpg" alt="IOTREX Dashboard on Laptop and Mobile" />
+                        <img src="/Photos/Laptop8.jpg" alt="IOTREX Dashboard on Laptop and Mobile" loading="lazy" decoding="async" />
                     </div>
                 </div>
             </section>

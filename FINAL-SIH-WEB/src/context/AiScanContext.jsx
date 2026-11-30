@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useRef } from 'react';
+import { createContext, useContext, useState, useRef, useMemo } from 'react';
 
 const AiScanContext = createContext();
 
@@ -27,26 +27,36 @@ export const AiScanProvider = ({ children }) => {
     });
     const cropLastProcessedCycleRef = useRef(null);
 
-    return (
-        <AiScanContext.Provider
-            value={{
-                pestScanMode,
-                setPestScanMode,
-                pestContinuousResults,
-                setPestContinuousResults,
-                pestLiveFrameUrl,
-                setPestLiveFrameUrl,
-                pestLastProcessedCycleRef,
+    const value = useMemo(
+        () => ({
+            pestScanMode,
+            setPestScanMode,
+            pestContinuousResults,
+            setPestContinuousResults,
+            pestLiveFrameUrl,
+            setPestLiveFrameUrl,
+            pestLastProcessedCycleRef,
 
-                cropScanMode,
-                setCropScanMode,
-                cropContinuousResult,
-                setCropContinuousResult,
-                cropLiveFrameUrl,
-                setCropLiveFrameUrl,
-                cropLastProcessedCycleRef
-            }}
-        >
+            cropScanMode,
+            setCropScanMode,
+            cropContinuousResult,
+            setCropContinuousResult,
+            cropLiveFrameUrl,
+            setCropLiveFrameUrl,
+            cropLastProcessedCycleRef
+        }),
+        [
+            pestScanMode,
+            pestContinuousResults,
+            pestLiveFrameUrl,
+            cropScanMode,
+            cropContinuousResult,
+            cropLiveFrameUrl
+        ]
+    );
+
+    return (
+        <AiScanContext.Provider value={value}>
             {children}
         </AiScanContext.Provider>
     );

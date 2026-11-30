@@ -190,6 +190,7 @@ const safeDestroy = (canvasEl) => {
 };
 
 let livePestPollingInterval = null;
+let initGen = 0;
 
 export const syncPestDataFromSupabase = async () => {
     try {
@@ -375,26 +376,29 @@ export const recordLivePestDetection = (result) => {
 };
 
 export const initCharts = async () => {
+    const gen = ++initGen;
     await syncPestDataFromSupabase();
+    if (gen !== initGen) return;
     renderCharts(currentFilter);
 
-    if (!livePestPollingInterval) {
-        livePestPollingInterval = setInterval(() => {
-            fetchAgriculturalDiagnosis().then(diag => {
-                if (diag && pestActivityTimeChart) {
-                    const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                    const count = Number(diag?.diagnosis?.pest?.count ?? 0);
-                    pestActivityTimeChart.data.labels.push(label);
-                    if (pestActivityTimeChart.data.labels.length > 20) pestActivityTimeChart.data.labels.shift();
-                    if (pestActivityTimeChart.data.datasets[0]) {
-                        pestActivityTimeChart.data.datasets[0].data.push(count);
-                        if (pestActivityTimeChart.data.datasets[0].data.length > 20) pestActivityTimeChart.data.datasets[0].data.shift();
-                    }
-                    pestActivityTimeChart.update('none');
+    if (livePestPollingInterval) clearInterval(livePestPollingInterval);
+    livePestPollingInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        fetchAgriculturalDiagnosis().then(diag => {
+            if (gen !== initGen) return;
+            if (diag && pestActivityTimeChart) {
+                const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                const count = Number(diag?.diagnosis?.pest?.count ?? 0);
+                pestActivityTimeChart.data.labels.push(label);
+                if (pestActivityTimeChart.data.labels.length > 20) pestActivityTimeChart.data.labels.shift();
+                if (pestActivityTimeChart.data.datasets[0]) {
+                    pestActivityTimeChart.data.datasets[0].data.push(count);
+                    if (pestActivityTimeChart.data.datasets[0].data.length > 20) pestActivityTimeChart.data.datasets[0].data.shift();
                 }
-            }).catch(() => {});
-        }, 1000);
-    }
+                pestActivityTimeChart.update('none');
+            }
+        }).catch(() => {});
+    }, 1000);
 };
 
 const renderCharts = (filter = 'daily') => {
@@ -652,6 +656,7 @@ export const applyGraphFilter = (filter) => {
 };
 
 export const destroyCharts = () => {
+    initGen++;
     if (livePestPollingInterval) {
         clearInterval(livePestPollingInterval);
         livePestPollingInterval = null;

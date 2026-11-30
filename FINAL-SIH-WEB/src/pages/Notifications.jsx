@@ -67,7 +67,8 @@ const Notifications = () => {
 
     const markAllAsRead = async () => {
         try {
-            await fetch('/api/alerts/read-all', { method: 'POST' });
+            const res = await fetch('/api/alerts/read-all', { method: 'POST' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             setAlertsList(prev => prev.map(a => ({ ...a, is_read: true })));
         } catch (err) {
             console.error('Failed to mark alerts as read:', err);
@@ -75,8 +76,10 @@ const Notifications = () => {
     };
 
     const markAsRead = async (id) => {
+        if (!id) return;
         try {
-            await fetch(`/api/alerts/${id}/read`, { method: 'POST' });
+            const res = await fetch(`/api/alerts/${encodeURIComponent(id)}/read`, { method: 'POST' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             setAlertsList(prev => prev.map(a => a._id === id ? { ...a, is_read: true } : a));
         } catch (err) {
             console.error('Failed to mark alert as read:', err);

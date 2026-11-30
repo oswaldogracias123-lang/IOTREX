@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Chart } from 'chart.js';
 import { translations } from '../locales/translations';
 import { translateTextToHindi, toDevanagariDigits, registerHindiChartPlugin } from '../utils/hindiTranslator';
@@ -111,20 +111,20 @@ export const LanguageProvider = ({ children }) => {
         };
     }, [language]);
 
-    const setLanguage = (lang) => {
+    const setLanguage = useCallback((lang) => {
         if (SUPPORTED_LANGUAGES.includes(lang)) {
             setLanguageState(lang);
         }
-    };
+    }, []);
 
-    const toggleLanguage = () => {
+    const toggleLanguage = useCallback(() => {
         setLanguageState((prev) => {
             const idx = SUPPORTED_LANGUAGES.indexOf(prev);
             return SUPPORTED_LANGUAGES[(idx + 1) % SUPPORTED_LANGUAGES.length];
         });
-    };
+    }, []);
 
-    const t = (path, fallback = '') => {
+    const t = useCallback((path, fallback = '') => {
         if (!path) return fallback;
         const keys = path.split('.');
 
@@ -159,10 +159,15 @@ export const LanguageProvider = ({ children }) => {
         if (language === 'hi') return translateTextToHindi(resolved, true);
         if (language === 'mr') return translateTextToMarathi(resolved, true);
         return resolved;
-    };
+    }, [language]);
+
+    const value = useMemo(
+        () => ({ language, setLanguage, toggleLanguage, t }),
+        [language, setLanguage, toggleLanguage, t]
+    );
 
     return (
-        <LanguageContext.Provider value={{ language, setLanguage, toggleLanguage, t }}>
+        <LanguageContext.Provider value={value}>
             {children}
         </LanguageContext.Provider>
     );
