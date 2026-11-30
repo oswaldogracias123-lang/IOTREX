@@ -52,7 +52,7 @@ const Monitoring = () => {
                         <p>
                             <b>{t('monitoring.techLabel')}</b><br />
                             pH, TDS &amp; Turbidity Water Probes<br />
-                            Ultrasonic Tank-Level Safety Guard
+                            Real-Time Irrigation Water Quality Scoring
                         </p>
                     </div>
                 </div>

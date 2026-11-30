@@ -171,7 +171,7 @@ const Home = () => {
                         </h2>
                         <p>
                             {L(
-                                'Traditional agriculture frequently suffers from either drought stress or over-watering. IOTrex monitors root-zone moisture in real time, automatically triggering the irrigation pump relay only when crops require hydration, backed by ultrasonic reservoir protection.',
+                                'Traditional agriculture frequently suffers from either drought stress or over-watering. IOTrex monitors root-zone moisture in real time, automatically triggering the irrigation pump relay only when crops require hydration.',
                                 'पारंपरिक खेती में अक्सर कम या अधिक पानी से फसलें प्रभावित होती हैं। IOTrex मिट्टी की नमी की लगातार निगरानी करता है और केवल जरूरत पड़ने पर ही स्वचालित पंप चलाता है।',
                                 'पारंपारिक शेतीत कमी किंवा जास्त पाण्यामुळे पिकांचे नुकसान होते. IOTrex मातीतील ओलावा सतत तपासून केवळ गरजेनुसारच स्वयंचलित पंप सुरू करते.'
                             )}
@@ -182,8 +182,8 @@ const Home = () => {
                                 <span>{L('Auto-shuts pump when soil moisture reaches optimal field capacity.', 'इष्टतम नमी स्तर पर पहुंचते ही पंप स्वतः बंद हो जाता है।', 'ओलावा योग्य पातळीवर येताच पंप आपोआप बंद होतो.')}</span>
                             </div>
                             <div className="f-point">
-                                <b>{L('Reservoir Dry-Run Safety:', 'सूखा-रन सुरक्षा:', 'ड्राय-रन सुरक्षा:')}</b>
-                                <span>{L('Ultrasonic level guard halts the pump if storage tank water falls below 15%.', 'पानी की टंकी 15% से कम होने पर पंप स्वतः रुक जाता है।', 'टाकीतील पाणी १५% पेक्षा कमी असल्यास पंप सुरक्षितपणे थांबतो.')}</span>
+                                <b>{L('Auto & Manual Override:', 'ऑटो और मैनुअल नियंत्रण:', 'ऑटो व मॅन्युअल नियंत्रण:')}</b>
+                                <span>{L('Switch seamlessly between automatic soil-based irrigation and instant manual pump control from the dashboard.', 'डैशबोर्ड से स्वचालित सिंचाई या तुरंत मैनुअल पंप नियंत्रण के बीच आसानी से स्विच करें।', 'डॅशबोर्डवरून स्वयंचलित सिंचन किंवा थेट मॅन्युअल पंप नियंत्रणामध्ये सहज बदल करा.')}</span>
                             </div>
                         </div>
                     </div>

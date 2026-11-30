@@ -347,7 +347,6 @@ async function generateSensorsReport() {
     const ph = water.ph_level ?? 6.8;
     const turbidity = water.turbidity_ntu ?? 2.5;
     const tds = water.tds_ppm ?? 650;
-    const tank = water.water_tank_level_percent ?? 78;
 
     const moisture = soil.moisture_level || soil.moisture_percentage || 68;
     const soilTemp = soil.soil_temperature_celsius || soil.temperature_c || 26.5;
@@ -362,10 +361,9 @@ async function generateSensorsReport() {
         `• AQI: <b>${aqi}</b> (<code>${airStatus}</code>)\n` +
         `• Temp / Humidity: <b>${temp}°C</b> / <b>${humidity}%</b>\n` +
         `• CO2: <b>${co2} ppm</b> | Light: <b>${lux} lux</b>\n\n` +
-        `💧 <b>WATER & RESERVOIR</b>\n` +
+        `💧 <b>WATER QUALITY</b>\n` +
         `• pH Level: <b>${ph}</b> (Nominal 6.5–7.5)\n` +
-        `• Turbidity: <b>${turbidity} NTU</b> | TDS: <b>${tds} ppm</b>\n` +
-        `• Reservoir Level: <b>${tank}%</b>\n\n` +
+        `• Turbidity: <b>${turbidity} NTU</b> | TDS: <b>${tds} ppm</b>\n\n` +
         `🌱 <b>SOIL & RHIZOSPHERE</b>\n` +
         `• Soil Moisture: <b>${moisture}%</b>\n` +
         `• Soil Temperature: <b>${soilTemp}°C</b>\n` +
@@ -488,12 +486,10 @@ async function generateWaterDetails() {
     const water = (await fetchLatestDoc('water_quality_logs')) || {};
 
     return (
-        `💧 <b>Water Quality & Hydroponic Telemetry</b>\n\n` +
-        `• <b>Reservoir Status:</b> Optimal\n` +
+        `💧 <b>Water Quality & Irrigation Telemetry</b>\n\n` +
         `• <b>pH Level:</b> ${water.ph_level ?? 6.8} (Target: 6.5–7.5)\n` +
         `• <b>TDS (Salinity):</b> ${water.tds_ppm ?? 650} ppm\n` +
         `• <b>Turbidity:</b> ${water.turbidity_ntu ?? 2.5} NTU\n` +
-        `• <b>Tank Level:</b> ${water.water_tank_level_percent ?? 78}%\n` +
         `• <b>Water Score:</b> 92 / 100\n` +
         `• <b>Main Pump:</b> Standby / Auto Ready`
     );

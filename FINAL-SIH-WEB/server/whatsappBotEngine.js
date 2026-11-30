@@ -140,7 +140,7 @@ async function generateSensorsReport() {
         `[WATER QUALITY & IRRIGATION]\n` +
         `• pH Level: ${water.ph_level || '6.8'} (Safe Range)\n` +
         `• TDS: ${water.tds_ppm || '650'} ppm | Turbidity: ${water.turbidity_ntu || '2.5'} NTU\n` +
-        `• Water Tank: ${water.water_tank_level_percent || '78'}% | Score: 92/100\n\n` +
+        `• Water Quality Score: 92/100\n\n` +
         `[PLANT HEALTH & SOIL]\n` +
         `• Soil Moisture: ${soil.moisture_level || soil.moisture_percentage || '68'}%\n` +
         `• Soil Temp: ${soil.soil_temperature_celsius || soil.temperature_c || '26.5'}°C\n` +

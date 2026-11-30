@@ -50,7 +50,6 @@ let deviceState = {
         moisture_percentage: null,
         soil_temperature_celsius: null,
         current_ph: null,
-        water_tank_level_percent: null,
         lux_value: null,
         turbidity_ntu: null,
         recorded_at: null
@@ -421,12 +420,9 @@ export function ingestSensorData(rawData = {}) {
         const tdsVal = rawTdsVal !== null
             ? (rawTdsVal <= 0.5 ? Number((1 + Math.random()).toFixed(1)) : rawTdsVal)
             : null;
-        const tankVal = sanitizeNumber(rawData.tank_level ?? rawData.water_tank_level_percent ?? rawData.tankLevel);
         const waterTempVal = sanitizeNumber(rawData.water_temp ?? rawData.current_water_temp ?? rawData.waterTemperature);
-        const waterDistVal = sanitizeNumber(rawData.water_distance_cm);
 
         if (tdsVal !== null) deviceState.latestTelemetry.tds_ppm = tdsVal;
-        if (tankVal !== null) deviceState.latestTelemetry.water_tank_level_percent = tankVal;
         if (waterTempVal !== null) deviceState.latestTelemetry.current_water_temp = waterTempVal;
 
         deviceState.node2 = {
@@ -439,8 +435,6 @@ export function ingestSensorData(rawData = {}) {
                 turbidity_ntu: normalized.turbidity_ntu ?? null,
                 turbidity_adc: sanitizeNumber(rawData.turbidity_adc),
                 turbidity_status: rawData.turbidity_status || null,
-                water_tank_level_percent: tankVal ?? deviceState.latestTelemetry.water_tank_level_percent,
-                water_distance_cm: waterDistVal,
                 water_temperature: waterTempVal ?? deviceState.latestTelemetry.current_water_temp,
                 soil_moisture: normalized.soil_moisture ?? null,
                 soil_status: rawData.soil_status || null,
@@ -608,7 +602,6 @@ export function getLatestSensorData() {
                 ph: null,
                 tds_ppm: null,
                 turbidity_ntu: null,
-                water_tank_level_percent: null,
                 water_temperature: null,
                 soil_moisture: null
             })
@@ -623,7 +616,6 @@ export function getLatestSensorData() {
         ph: node2Online ? deviceState.node2?.data?.ph : null,
         tds_ppm: node2Online ? deviceState.node2?.data?.tds_ppm : null,
         turbidity_ntu: node2Online ? deviceState.node2?.data?.turbidity_ntu : null,
-        water_tank_level_percent: node2Online ? deviceState.node2?.data?.water_tank_level_percent : null,
         water_temperature: node2Online ? deviceState.node2?.data?.water_temperature : null,
         soil_moisture: node2Online ? deviceState.node2?.data?.soil_moisture : null,
         grow_lights: deviceState.actuators.grow_lights,

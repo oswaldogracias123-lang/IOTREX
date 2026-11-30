@@ -121,23 +121,6 @@ export async function setActuatorState(actuatorType, action = 'AUTO', options = 
         targetBaseUrl = 'http://node2.local';
     }
 
-    // Safety Lockout 1: Check water tank level if commanding Water Pump ON
-    if ((actuatorType === 'water_pump' || actuatorType === 'pump') && commandStr === 'MANUAL_ON' && !options.force) {
-        try {
-            const { getUnifiedSensorData } = await import('./esp32SerialService.js');
-            const data = getUnifiedSensorData();
-            const tankLevel = data.node2?.data?.water_tank_level_percent ?? data.water_tank_level_percent;
-            const waterDist = data.node2?.data?.water_distance_cm;
-            if (tankLevel !== null && tankLevel <= 0 && waterDist !== undefined && waterDist > 50) {
-                throw new Error('Safety Lockout: Water tank is EMPTY (0%). Water pump operation blocked to prevent motor burnout.');
-            }
-        } catch (safetyErr) {
-            if (safetyErr.message.includes('Safety Lockout')) {
-                throw safetyErr;
-            }
-        }
-    }
-
     let esp32Result = null;
     try {
         const { sendHardwareControl } = await import('./esp32SerialService.js');
