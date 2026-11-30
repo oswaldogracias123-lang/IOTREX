@@ -146,6 +146,8 @@ const PestLiveDiagnostics = ({
         })
         .filter(Boolean);
 
+    const hasBakedAnnotatedImage = Boolean(activeData?.annotated_image);
+
     const displaySrc = uploadedImage
         ? (manualAiResult?.annotated_image || uploadedImage)
         : liveFrameSrc;
@@ -198,9 +200,9 @@ const PestLiveDiagnostics = ({
                                 <img
                                     src={displaySrc}
                                     alt="Live YOLO11 Pest AI Diagnostics"
-                                    className="output-image"
+                                    className={`output-image ${uploadedImage ? 'is-upload' : ''}`}
                                 />
-                                {normalizedBoxes.length > 0 && (
+                                {!hasBakedAnnotatedImage && normalizedBoxes.length > 0 && (
                                     <div className="ai-bbox-overlay" aria-label="Pest AI Bounding Boxes">
                                         {normalizedBoxes.map((box, idx) => (
                                             <div

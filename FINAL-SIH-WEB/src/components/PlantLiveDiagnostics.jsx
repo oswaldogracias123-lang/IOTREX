@@ -149,6 +149,8 @@ const PlantLiveDiagnostics = ({
         })
         .filter(Boolean);
 
+    const hasBakedAnnotatedImage = Boolean(activeData?.annotated_image);
+
     const displaySrc = uploadedImage
         ? (manualAiResult?.annotated_image || uploadedImage)
         : liveFrameSrc;
@@ -191,9 +193,9 @@ const PlantLiveDiagnostics = ({
                                 <img
                                     src={displaySrc}
                                     alt="Live Plant AI Diagnostics"
-                                    className="output-image"
+                                    className={`output-image ${uploadedImage ? 'is-upload' : ''}`}
                                 />
-                                {normalizedBoxes.length > 0 && (
+                                {!hasBakedAnnotatedImage && normalizedBoxes.length > 0 && (
                                     <div className="ai-bbox-overlay" aria-label="Plant AI Bounding Boxes">
                                         {normalizedBoxes.map((box, idx) => (
                                             <div

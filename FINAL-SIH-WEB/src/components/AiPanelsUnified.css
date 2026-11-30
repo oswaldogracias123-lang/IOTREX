@@ -176,6 +176,11 @@
     background: #0b1120 !important;
 }
 
+.plant-health-page .output-image.is-upload,
+.pest-detection-page .output-image.is-upload {
+    object-fit: contain !important;
+}
+
 /* Floating HUD Pill inside AI Diagnostics */
 .ai-unified-hud-pill {
     position: absolute;

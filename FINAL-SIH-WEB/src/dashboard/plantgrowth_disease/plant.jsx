@@ -21,7 +21,7 @@ import {
     evaluateWaterloggingRisk
 } from '../mainfunction3';
 
-import { analyzePlantDiseaseImage, fetchLatestSensorData, fetchPiCameraStatus } from '../../api/dataService';
+import { analyzePlantDiseaseImage, fetchLatestSensorData, fetchPiCameraStatus, fetchPestLogs } from '../../api/dataService';
 import { useAiScan } from '../../context/AiScanContext';
 import {
     PRIORITY_META,
@@ -38,8 +38,12 @@ const PlantHealthDashboard = () => {
         cropScanMode: scanMode,
         setCropScanMode: setScanMode,
         cropContinuousResult: continuousPiResult,
-        setCropContinuousResult: setContinuousPiResult
+        setCropContinuousResult: setContinuousPiResult,
+        pestContinuousResults
     } = useAiScan();
+
+    const [latestDbPestCount, setLatestDbPestCount] = useState(0);
+    const [latestDbPestName, setLatestDbPestName] = useState(null);
 
     const [selectedCrop] = useState('');
     const [cameraConnected, setCameraConnected] = useState(true);
@@ -114,6 +118,12 @@ const PlantHealthDashboard = () => {
 
         checkCamera();
         updateSensors();
+        fetchPestLogs(1).then(({ data }) => {
+            if (isMounted && data?.[0]) {
+                setLatestDbPestCount(Number(data[0].pest_count ?? 0));
+                setLatestDbPestName(data[0].pest_detected || null);
+            }
+        }).catch(() => {});
 
         const cameraInterval = setInterval(checkCamera, 5000);
         const syncInterval = setInterval(updateSensors, 3000);
@@ -224,6 +234,16 @@ const PlantHealthDashboard = () => {
         confidence_score: Math.round(continuousPiResult.ai_confidence || continuousPiResult.crop_ai?.confidence || 90),
         treatment_advice: continuousPiResult.recommended_action || continuousPiResult.crop_ai?.recommendation || 'Maintain regular irrigation and canopy monitoring.'
     } : null);
+
+    const livePestCount = pestContinuousResults?.pest_count
+        ?? pestContinuousResults?.yolo?.pest_count
+        ?? pestContinuousResults?.bounding_boxes?.length
+        ?? latestDbPestCount
+        ?? 0;
+    const livePestSpecies = pestContinuousResults?.detected_pest
+        || pestContinuousResults?.yolo?.primary_pest
+        || latestDbPestName
+        || null;
 
     return (
         <div className="plant-health-page">
@@ -408,6 +428,18 @@ const PlantHealthDashboard = () => {
                             <div className="box1">
                                 <h2>SOIL MOISTURE</h2>
                                 <p className="unit" id="soilMoisture">{currentSoilMoisture}</p>
+                            </div>
+
+                            <div className="box1">
+                                <h2>PEST COUNT</h2>
+                                <p className={`unit ${livePestCount > 0 ? 'text-hazard' : ''}`} id="plantPestCount">
+                                    {livePestCount}
+                                </p>
+                                {livePestCount > 0 && livePestSpecies && (
+                                    <p style={{ fontSize: '12px', fontWeight: '600', color: '#b91c1c', margin: '2px 0 0 0' }}>
+                                        {livePestSpecies}
+                                    </p>
+                                )}
                             </div>
 
                         </div>

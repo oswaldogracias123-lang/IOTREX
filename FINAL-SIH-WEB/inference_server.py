@@ -389,10 +389,108 @@ def _extract_yolo_boxes(results, class_names, img_w, img_h):
     return detections, bounding_boxes, lesions
 
 
-def _encode_annotated_results(results):
+def _draw_clean_boxes(image: Image.Image, detections: list, mode: str = "pest"):
+    """
+    Draws crisp, pixel-locked bounding boxes with smart collision-avoiding label pills
+    so multiple clustered pests or plants NEVER overlap each other's text.
+    """
+    try:
+        bgr = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+        img_h, img_w = bgr.shape[:2]
+        placed_labels = []  # list of (lx1, ly1, lx2, ly2)
+
+        def overlaps(rect, others):
+            ax1, ay1, ax2, ay2 = rect
+            for bx1, by1, bx2, by2 in others:
+                if ax1 < bx2 + 3 and ax2 + 3 > bx1 and ay1 < by2 + 3 and ay2 + 3 > by1:
+                    return True
+            return False
+
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = max(0.42, min(0.62, img_w / 1150.0))
+        thickness = max(1, int(round(font_scale * 2.5)))
+        box_thick = max(2, int(round(img_w / 320.0)))
+
+        for idx, det in enumerate(detections):
+            bbox = det.get("bbox")
+            if not bbox or len(bbox) != 4:
+                continue
+            x1, y1, x2, y2 = [int(round(v)) for v in bbox]
+            x1, y1 = max(0, x1), max(0, y1)
+            x2, y2 = min(img_w - 1, x2), min(img_h - 1, y2)
+
+            lbl_name = det.get("class_name") or det.get("label") or "Detected"
+            conf_pct = int(round(det.get("confidence_pct") or (det.get("confidence", 0) * 100)))
+            text = f"#{idx + 1} {lbl_name} {conf_pct}%"
+
+            if mode == "pest":
+                color = (48, 59, 239)  # vivid red (BGR)
+            else:
+                raw_low = (det.get("raw_name") or lbl_name).lower()
+                is_healthy = raw_low in HEALTHY_PLANTDOC_CLASSES or ("healthy" in raw_low)
+                color = (94, 197, 34) if is_healthy else (11, 158, 245)  # emerald or amber
+
+            cv2.rectangle(bgr, (x1, y1), (x2, y2), color, box_thick)
+
+            (tw, th), baseline = cv2.getTextSize(text, font, font_scale, thickness)
+            pad_x, pad_y = 6, 4
+            pill_w = tw + pad_x * 2
+            pill_h = th + pad_y * 2
+
+            # Try candidate label positions: above box, inside top, below box, then stagger upward/downward
+            candidates = [
+                (x1, y1 - pill_h - 2),
+                (x1, y1 + 2),
+                (x1, y2 + 2),
+                (max(0, x2 - pill_w), y1 - pill_h - 2),
+                (max(0, x2 - pill_w), y2 + 2),
+            ]
+            chosen = None
+            for cx, cy in candidates:
+                cx = max(2, min(img_w - pill_w - 2, cx))
+                cy = max(2, min(img_h - pill_h - 2, cy))
+                rect = (cx, cy, cx + pill_w, cy + pill_h)
+                if not overlaps(rect, placed_labels):
+                    chosen = rect
+                    break
+
+            if chosen is None:
+                # Stagger vertically until a free slot is found
+                cx = max(2, min(img_w - pill_w - 2, x1))
+                cy = max(2, y1 - pill_h - 2)
+                for step in range(1, 12):
+                    for try_y in (cy - step * (pill_h + 3), cy + step * (pill_h + 3)):
+                        if 2 <= try_y <= img_h - pill_h - 2:
+                            rect = (cx, try_y, cx + pill_w, try_y + pill_h)
+                            if not overlaps(rect, placed_labels):
+                                chosen = rect
+                                break
+                    if chosen:
+                        break
+                if chosen is None:
+                    chosen = (cx, max(2, min(img_h - pill_h - 2, cy)), cx + pill_w, max(2, min(img_h - pill_h - 2, cy)) + pill_h)
+
+            placed_labels.append(chosen)
+            lx1, ly1, lx2, ly2 = chosen
+            cv2.rectangle(bgr, (lx1, ly1), (lx2, ly2), color, -1)
+            cv2.putText(bgr, text, (lx1 + pad_x, ly2 - pad_y - 1), font, font_scale, (255, 255, 255), thickness, cv2.LINE_AA)
+
+        ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 78])
+        if ok:
+            return f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
+    except Exception as e:
+        print(f"Clean box draw warning: {e}")
+    return None
+
+
+def _encode_annotated_results(results, image: Optional[Image.Image] = None, detections: Optional[list] = None, mode: str = "plant"):
+    if image is not None and detections:
+        drawn = _draw_clean_boxes(image, detections, mode=mode)
+        if drawn:
+            return drawn
     try:
         annotated_bgr = results.plot()
-        ok, buf = cv2.imencode(".jpg", annotated_bgr, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        ok, buf = cv2.imencode(".jpg", annotated_bgr, [cv2.IMWRITE_JPEG_QUALITY, 75])
         if ok:
             return f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
     except Exception:
@@ -485,7 +583,8 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
             "lesions": end_lesions,
             "bounding_boxes": end_boxes,
             "detections": end_dets,
-            "annotated_image": _encode_annotated_results(end_res),
+            "detected_count": len(end_dets),
+            "annotated_image": _encode_annotated_results(end_res, image=image, detections=end_dets, mode="plant"),
             "isMock": False,
             "model_ready": True
         }
@@ -494,7 +593,9 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
         raw_lbl = top_plant["raw_name"].strip()
         raw_lower = raw_lbl.lower()
         is_healthy = raw_lower in HEALTHY_PLANTDOC_CLASSES
-        crop_prefix = format_disease_name(raw_lbl.split()[0].replace("_", " "))
+        unique_crops = list(dict.fromkeys(format_disease_name(d["raw_name"].split()[0].replace("_", " ")) for d in plant_dets))
+        crop_prefix = ", ".join(unique_crops[:3]) if unique_crops else format_disease_name(raw_lbl.split()[0].replace("_", " "))
+        unique_diseases = list(dict.fromkeys(d["class_name"] for d in plant_dets))
         conf_pct = top_plant["confidence_pct"]
 
         # Extra safety net: if plant.pt says healthy leaf, check if endangered.pt spotted a strong universal disease
@@ -503,13 +604,13 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
             health_index = max(40, min(80, round(85 - top_end_disease["confidence"] * 38)))
             disease_risk = "MEDIUM"
             treatment_advice = "Isolate symptomatic leaves, improve canopy ventilation, and apply 2% Neem oil or Trichoderma bio-fungicide."
-        elif is_healthy:
+        elif is_healthy and len(unique_diseases) == 1:
             primary_disease = f"Healthy {crop_prefix} Leaf"
             health_index = max(85, min(98, round(86 + top_plant["confidence"] * 12)))
             disease_risk = "LOW"
             treatment_advice = f"{crop_prefix} foliage looks healthy ({conf_pct}% confidence). Maintain regular drip irrigation and bi-weekly Jeevamrut."
         else:
-            primary_disease = top_plant["class_name"]
+            primary_disease = ", ".join(unique_diseases[:3])
             health_index = max(25, min(75, round(82 - top_plant["confidence"] * 45)))
             disease_risk = "HIGH" if conf_pct >= 65 or len(plant_dets) >= 2 else "MEDIUM"
             agronomy = generate_agronomic_analysis(primary_disease, conf_pct, len(plant_dets), health_index)
@@ -523,24 +624,25 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
             "crop_name": crop_name or crop_prefix,
             "disease": primary_disease,
             "disease_name": primary_disease,
+            "detected_count": len(plant_dets),
             "confidence": conf_pct,
             "confidence_score": conf_pct,
             "health_index": health_index,
             "health_score": f"{health_index}/100",
             "disease_risk": disease_risk,
             "severity_level": disease_risk,
-            "diagnosis": f"{primary_disease} ({conf_pct}% match)",
+            "diagnosis": f"{primary_disease} ({len(plant_dets)} detected, {conf_pct}% match)",
             "analysis": f"PlantDoc YOLO11n identified {crop_prefix} canopy across {len(plant_dets)} region(s) at {conf_pct}% confidence.",
             "treatment_advice": treatment_advice,
             "lesions": plant_lesions,
             "bounding_boxes": plant_boxes,
             "detections": plant_dets,
-            "annotated_image": _encode_annotated_results(plant_res),
+            "annotated_image": _encode_annotated_results(plant_res, image=image, detections=plant_dets, mode="plant"),
             "isMock": False,
             "model_ready": True
         }
 
-    if top_end_disease is not None and top_end_disease["confidence"] >= 0.35:
+    if top_end_disease is not None and top_end_disease["confidence"] >= 0.42:
         conf_pct = top_end_disease["confidence_pct"]
         primary_disease = top_end_disease["class_name"]
         health_index = max(35, min(78, round(82 - top_end_disease["confidence"] * 40)))
@@ -553,6 +655,7 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
             "crop_name": crop_name,
             "disease": primary_disease,
             "disease_name": primary_disease,
+            "detected_count": len(end_dets),
             "confidence": conf_pct,
             "confidence_score": conf_pct,
             "health_index": health_index,
@@ -565,7 +668,7 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
             "lesions": end_lesions,
             "bounding_boxes": end_boxes,
             "detections": end_dets,
-            "annotated_image": _encode_annotated_results(end_res),
+            "annotated_image": _encode_annotated_results(end_res, image=image, detections=end_dets, mode="plant"),
             "isMock": False,
             "model_ready": True
         }
@@ -649,21 +752,23 @@ def process_pil_image(image: Image.Image, crop_name: Optional[str] = None, ai_ty
 
     pest_count = len(detections)
 
-    annotated_b64 = None
-    try:
-        annotated_bgr = results.plot()
-        success, buffer = cv2.imencode(".jpg", annotated_bgr)
-        if success:
-            annotated_b64 = f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
-    except Exception as e:
-        print(f"Annotation plot warning: {e}")
+    annotated_b64 = _draw_clean_boxes(image, detections, mode="pest" if ai_type == "pest" else "plant") if pest_count > 0 else None
+    if annotated_b64 is None:
+        try:
+            bgr_raw = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+            success, buffer = cv2.imencode(".jpg", bgr_raw, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            if success:
+                annotated_b64 = f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
+        except Exception as e:
+            print(f"Annotation plot warning: {e}")
 
     inference_ms = round((time.time() - start) * 1000, 1)
 
     if ai_type == "pest":
         if pest_count > 0:
             top = detections[0]
-            detected_pest = top["class_name"]
+            unique_pests = list(dict.fromkeys(d["class_name"] for d in detections))
+            detected_pest = ", ".join(unique_pests[:3])
             confidence = top["confidence_pct"]
             severity_level = "HIGH" if pest_count >= 3 or confidence > 85 else "MEDIUM"
             agronomy = generate_agronomic_analysis(detected_pest, confidence, pest_count, None)
