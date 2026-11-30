@@ -97,17 +97,18 @@
     flex-shrink: 0;
 }
 
-/* Uniform 340px Viewport Across ALL 3 Panels */
+/* Uniform Responsive 16:9 Viewport Across ALL 3 Panels (Matches 1280x720 Pi Camera with Zero Letterbox Bars) */
 .plant-health-page .cam-frame,
 .pest-detection-page .cam-frame,
 .plant-health-page .output-frame,
 .pest-detection-page .output-frame,
 .plant-health-page .upload-container,
 .pest-detection-page .upload-container {
-    height: 340px !important;
-    min-height: 340px !important;
-    max-height: 340px !important;
     width: 100% !important;
+    aspect-ratio: 16 / 9 !important;
+    height: auto !important;
+    min-height: 220px !important;
+    max-height: 460px !important;
     margin: 0 !important;
     padding: 0 !important;
     position: relative !important;
@@ -115,10 +116,11 @@
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    background: #0f172a !important;
+    background: #0b1120 !important;
     border: none !important;
     border-radius: 0 !important;
     flex: none !important;
+    box-sizing: border-box !important;
 }
 
 .plant-health-page .upload-container,
@@ -127,7 +129,7 @@
     padding: 14px !important;
 }
 
-/* Live & AI Diagnostic Media Fill */
+/* Live & AI Diagnostic Media Fill — Centered Edge-to-Edge */
 .plant-health-page .ai-output-container,
 .pest-detection-page .ai-output-container,
 .plant-health-page .detection-image-container,
@@ -143,16 +145,20 @@
     align-items: center !important;
     justify-content: center !important;
     position: relative !important;
-    background: #0f172a !important;
+    background: #0b1120 !important;
     overflow: hidden !important;
 }
 
+.plant-health-page .cam-frame img,
+.pest-detection-page .cam-frame img,
 .plant-health-page .cam-frame .cam-live-feed,
 .pest-detection-page .cam-frame .cam-live-feed {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
+    object-position: center center !important;
     display: block !important;
+    margin: 0 !important;
 }
 
 .plant-health-page .output-image,
@@ -163,9 +169,11 @@
     height: 100% !important;
     max-width: 100% !important;
     max-height: 100% !important;
-    object-fit: contain !important;
+    object-fit: cover !important;
+    object-position: center center !important;
     display: block !important;
-    background: #0f172a !important;
+    margin: 0 !important;
+    background: #0b1120 !important;
 }
 
 /* Floating HUD Pill inside AI Diagnostics */
