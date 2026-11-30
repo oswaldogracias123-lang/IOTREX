@@ -174,7 +174,11 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
             ensureTableIndex(col, tableName, sortColumn);
 
             const sortOption = {};
-            if (sortColumn) {
+            const TIME_SERIES_COLUMNS = new Set(['recorded_at', 'detected_at', 'event_time', 'created_at']);
+            if (sortColumn && TIME_SERIES_COLUMNS.has(sortColumn)) {
+                // Sort by MongoDB _id (always indexed & immune to BSON Date vs ISO String mixed types)
+                sortOption._id = ascending ? 1 : -1;
+            } else if (sortColumn) {
                 sortOption[sortColumn] = ascending ? 1 : -1;
             }
 
