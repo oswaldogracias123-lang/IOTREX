@@ -4,8 +4,9 @@ import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
 import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
+import RainForecastBanner from '../../components/RainForecastBanner';
 import { useLanguage } from '../../context/LanguageContext';
-import { fetchLatestSensorData, fetchWaterQualityLogs, getCachedSensorData } from '../../api/dataService';
+import { fetchLatestSensorData, fetchWaterQualityLogs, getCachedSensorData, subscribeLiveTelemetry } from '../../api/dataService';
 import {
     PRIORITY_META,
     pickLang,
@@ -42,6 +43,7 @@ const DEFAULT_WATER_STATS = {
 const WaterQualityDashboard = () => {
     const { language, t } = useLanguage();
     const [alertDismissed, setAlertDismissed] = useState(false);
+    const [sseStatus, setSseStatus] = useState('connecting');
 
     const [telemetry, setTelemetry] = useState(() => {
         const c = getCachedSensorData();
@@ -212,17 +214,62 @@ const WaterQualityDashboard = () => {
             fetchHistoricalStats();
         });
 
+        let sseConnected = false;
+        const unsubscribeSse = subscribeLiveTelemetry(
+            (payload) => {
+                const water = payload?.water;
+                const soil = payload?.soil;
+                if (!water && !soil) return;
+                const phNum = toFiniteNumber(water?.current_ph ?? water?.ph);
+                const tdsNum = toFiniteNumber(water?.tds_ppm ?? water?.tds);
+                const turbNum = toFiniteNumber(water?.turbidity_ntu ?? water?.turbidity);
+                const wTempNum = toFiniteNumber(water?.current_water_temp);
+                const soilNum = toFiniteNumber(soil?.moisture_percentage ?? water?.soil_moisture);
+                const recordedAt = water?.recorded_at || soil?.recorded_at || payload.timestamp;
+                const isFresh = recordedAt && (Date.now() - new Date(recordedAt).getTime() < 60000);
+                setTelemetry(prev => ({
+                    ...prev,
+                    node2Online: Boolean(isFresh || prev.node2Online),
+                    isPreviousData: !isFresh,
+                    lastSeenTime: recordedAt ? new Date(recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : prev.lastSeenTime,
+                    ph: phNum !== null ? phNum.toFixed(2) : prev.ph,
+                    tds: tdsNum !== null ? tdsNum.toFixed(1) : prev.tds,
+                    turbidity: turbNum !== null ? turbNum.toFixed(2) : prev.turbidity,
+                    waterTemp: wTempNum !== null ? wTempNum.toFixed(1) : prev.waterTemp,
+                    soilMoisture: soilNum !== null ? Math.round(soilNum) : prev.soilMoisture
+                }));
+            },
+            (status) => {
+                sseConnected = status === 'connected';
+                setSseStatus(status);
+            }
+        );
+
         const liveInterval = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
-            fetchLiveData();
-        }, 2500);
+            if (sseConnected) {
+                fetch('/api/controls').then(r => r.ok ? r.json() : null).then(controlsRes => {
+                    const pumpActuator = controlsRes?.data?.find(a => a.actuator_type === 'water_pump');
+                    if (pumpActuator) {
+                        setTelemetry(prev => ({
+                            ...prev,
+                            pumpState: pumpActuator.current_state,
+                            pumpMode: pumpActuator.control_mode === 'AUTOMATIC' ? 'AUTO' : pumpActuator.current_state
+                        }));
+                    }
+                }).catch(() => {});
+            } else {
+                fetchLiveData();
+            }
+        }, 6000);
 
         const statsInterval = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
             fetchHistoricalStats();
-        }, 10000);
+        }, 15000);
 
         return () => {
+            unsubscribeSse();
             clearInterval(liveInterval);
             clearInterval(statsInterval);
             destroyCharts();
@@ -303,6 +350,8 @@ const WaterQualityDashboard = () => {
                             label={t('dashCommon.speakOverview')}
                         />
                     </div>
+
+                    <RainForecastBanner sseStatus={sseStatus} />
 
                     <div className="main">
                         <div className="left">

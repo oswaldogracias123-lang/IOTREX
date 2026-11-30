@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import Header from '../components/Header';
 import Nav from '../components/Nav';
 import Footer from '../components/Footer';
+import { fetchCalibrationConfig, saveCalibrationConfig, fetchLatestSensorData } from '../api/dataService';
 import './IpConfig.css';
 
 const IpConfig = () => {
@@ -43,6 +44,90 @@ const IpConfig = () => {
     const [ntfyTopic, setNtfyTopic] = useState('iotrex-farm-alerts');
     const [ntfyBusy, setNtfyBusy] = useState(false);
     const [ntfyFeedback, setNtfyFeedback] = useState(null);
+
+    // Automated 2-Point Sensor Calibration Wizard State
+    const DEFAULT_CAL = { phOffset: 0, phSlope: 1, soilDryRaw: 4095, soilWetRaw: 1400, tdsFactor: 1, luxMultiplier: 1 };
+    const [calConfig, setCalConfig] = useState(DEFAULT_CAL);
+    const [liveSensors, setLiveSensors] = useState(null);
+    const [calBusy, setCalBusy] = useState(false);
+    const [calFeedback, setCalFeedback] = useState(null);
+
+    useEffect(() => {
+        let mounted = true;
+        const loadCalibration = async () => {
+            const [cfg, latest] = await Promise.all([
+                fetchCalibrationConfig(),
+                fetchLatestSensorData().catch(() => null)
+            ]);
+            if (!mounted) return;
+            if (cfg) setCalConfig({ ...DEFAULT_CAL, ...cfg });
+            if (latest) setLiveSensors(latest);
+        };
+        loadCalibration();
+        const t = setInterval(async () => {
+            const latest = await fetchLatestSensorData().catch(() => null);
+            if (mounted && latest) setLiveSensors(latest);
+        }, 5000);
+        return () => {
+            mounted = false;
+            clearInterval(t);
+        };
+    }, []);
+
+    const persistCalibration = async (nextConfig, successMsg) => {
+        setCalBusy(true);
+        setCalFeedback(null);
+        try {
+            const saved = await saveCalibrationConfig(nextConfig);
+            setCalConfig({ ...DEFAULT_CAL, ...saved });
+            setCalFeedback({ type: 'success', message: successMsg || 'Calibration saved & synced to Raspberry Pi bridge.' });
+        } catch (err) {
+            setCalFeedback({ type: 'error', message: err.message || 'Could not save calibration.' });
+        } finally {
+            setCalBusy(false);
+        }
+    };
+
+    const handleCalibratePh7 = () => {
+        const currentPh = Number(liveSensors?.node2?.ph ?? liveSensors?.ph);
+        if (!Number.isFinite(currentPh) || currentPh <= 0) {
+            setCalFeedback({ type: 'error', message: 'Live pH reading unavailable. Dip probe in pH 7.0 buffer and wait for telemetry.' });
+            return;
+        }
+        const rawPh = currentPh - Number(calConfig.phOffset || 0);
+        const newOffset = Number((7.0 - rawPh).toFixed(3));
+        persistCalibration({ ...calConfig, phOffset: newOffset }, `pH 7.0 zero-point calibrated (offset ${newOffset >= 0 ? '+' : ''}${newOffset}).`);
+    };
+
+    const handleCalibratePh4 = () => {
+        const currentPh = Number(liveSensors?.node2?.ph ?? liveSensors?.ph);
+        if (!Number.isFinite(currentPh) || currentPh <= 0) {
+            setCalFeedback({ type: 'error', message: 'Live pH reading unavailable. Dip probe in pH 4.0 buffer first.' });
+            return;
+        }
+        const deltaMeasured = Math.abs(7.0 - currentPh);
+        if (deltaMeasured < 0.5) {
+            setCalFeedback({ type: 'error', message: 'Probe still reads near pH 7.0. Rinse and dip into pH 4.0 buffer first.' });
+            return;
+        }
+        const newSlope = Number(Math.min(1.5, Math.max(0.5, 3.0 / deltaMeasured)).toFixed(3));
+        persistCalibration({ ...calConfig, phSlope: newSlope }, `pH 4.0 slope calibrated (slope factor ${newSlope}x).`);
+    };
+
+    const handleCalibrateTds = () => {
+        const currentTds = Number(liveSensors?.node2?.tds_ppm ?? liveSensors?.tds_ppm);
+        if (!Number.isFinite(currentTds) || currentTds <= 10) {
+            setCalFeedback({ type: 'error', message: 'Live TDS reading too low. Place probe in 120 ppm reference solution.' });
+            return;
+        }
+        const rawTds = currentTds / (Number(calConfig.tdsFactor) || 1);
+        const newFactor = Number(Math.min(3.0, Math.max(0.2, 120 / rawTds)).toFixed(3));
+        persistCalibration({ ...calConfig, tdsFactor: newFactor }, `TDS calibrated against 120 ppm standard (factor ${newFactor}x).`);
+    };
+
+    const handleResetCalibration = () => {
+        persistCalibration(DEFAULT_CAL, 'All sensor calibration offsets reset to factory defaults.');
+    };
 
     // Fetch initial status from backend on mount
     useEffect(() => {
@@ -677,6 +762,137 @@ const IpConfig = () => {
                             Blue
                         </button>
                     </div>
+                </section>
+
+                {/* Automated 2-Point Sensor Calibration Wizard */}
+                <section className="config-card" style={{ marginTop: '30px' }}>
+                    <div className="card-top">
+                        <h2>Automated 2-Point Sensor Calibration Wizard</h2>
+                        <span className="service-tag active">LIVE HARDWARE SYNC</span>
+                    </div>
+                    <p className="card-desc">
+                        Correct analog probe drift on your ESP32-S3 sensors without reflashing firmware. Saved offsets sync automatically to the Raspberry Pi bridge within 30 seconds.
+                    </p>
+
+                    {calFeedback && (
+                        <div className={`feedback-alert ${calFeedback.type}`}>
+                            {calFeedback.message}
+                        </div>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '16px', padding: '12px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>LIVE pH</div>
+                            <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>
+                                {liveSensors?.node2?.ph ?? liveSensors?.ph ?? '--'}
+                            </div>
+                        </div>
+                        <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>LIVE TDS</div>
+                            <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>
+                                {liveSensors?.node2?.tds_ppm ?? liveSensors?.tds_ppm ?? '--'} ppm
+                            </div>
+                        </div>
+                        <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>SOIL MOISTURE</div>
+                            <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>
+                                {liveSensors?.node2?.soil_moisture ?? liveSensors?.soil_moisture ?? '--'}%
+                            </div>
+                        </div>
+                        <div>
+                            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>LIGHT (LUX)</div>
+                            <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>
+                                {liveSensors?.node1?.lux ?? liveSensors?.lux ?? '--'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '18px' }}>
+                        <button type="button" className="btn-primary-action" disabled={calBusy} onClick={handleCalibratePh7}>
+                            1-Click Calibrate pH 7.0
+                        </button>
+                        <button type="button" className="btn-secondary-action" disabled={calBusy} onClick={handleCalibratePh4}>
+                            2-Point Slope pH 4.0
+                        </button>
+                        <button type="button" className="btn-secondary-action" disabled={calBusy} onClick={handleCalibrateTds}>
+                            Calibrate TDS (120 ppm)
+                        </button>
+                        <button type="button" className="btn-refresh" disabled={calBusy} onClick={handleResetCalibration}>
+                            Reset Factory Defaults
+                        </button>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                        <div className="form-field">
+                            <label htmlFor="cal-ph-offset">pH Offset (-4 to +4)</label>
+                            <input
+                                id="cal-ph-offset"
+                                type="number"
+                                step="0.05"
+                                value={calConfig.phOffset}
+                                onChange={(e) => setCalConfig(prev => ({ ...prev, phOffset: Number(e.target.value) }))}
+                            />
+                        </div>
+                        <div className="form-field">
+                            <label htmlFor="cal-ph-slope">pH Slope (0.5 - 1.5)</label>
+                            <input
+                                id="cal-ph-slope"
+                                type="number"
+                                step="0.02"
+                                value={calConfig.phSlope}
+                                onChange={(e) => setCalConfig(prev => ({ ...prev, phSlope: Number(e.target.value) }))}
+                            />
+                        </div>
+                        <div className="form-field">
+                            <label htmlFor="cal-tds-factor">TDS Factor (0.2 - 3.0)</label>
+                            <input
+                                id="cal-tds-factor"
+                                type="number"
+                                step="0.05"
+                                value={calConfig.tdsFactor}
+                                onChange={(e) => setCalConfig(prev => ({ ...prev, tdsFactor: Number(e.target.value) }))}
+                            />
+                        </div>
+                        <div className="form-field">
+                            <label htmlFor="cal-lux-mult">Lux Multiplier (0.2 - 3.0)</label>
+                            <input
+                                id="cal-lux-mult"
+                                type="number"
+                                step="0.05"
+                                value={calConfig.luxMultiplier}
+                                onChange={(e) => setCalConfig(prev => ({ ...prev, luxMultiplier: Number(e.target.value) }))}
+                            />
+                        </div>
+                        <div className="form-field">
+                            <label htmlFor="cal-soil-dry">Soil Dry ADC (0%)</label>
+                            <input
+                                id="cal-soil-dry"
+                                type="number"
+                                step="10"
+                                value={calConfig.soilDryRaw}
+                                onChange={(e) => setCalConfig(prev => ({ ...prev, soilDryRaw: Number(e.target.value) }))}
+                            />
+                        </div>
+                        <div className="form-field">
+                            <label htmlFor="cal-soil-wet">Soil Wet ADC (100%)</label>
+                            <input
+                                id="cal-soil-wet"
+                                type="number"
+                                step="10"
+                                value={calConfig.soilWetRaw}
+                                onChange={(e) => setCalConfig(prev => ({ ...prev, soilWetRaw: Number(e.target.value) }))}
+                            />
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="btn-primary-action"
+                        disabled={calBusy}
+                        onClick={() => persistCalibration(calConfig, 'Manual sensor calibration parameters saved to cloud & Pi.')}
+                    >
+                        {calBusy ? 'Saving...' : 'Save Calibration Offsets'}
+                    </button>
                 </section>
 
                 {/* Free Farmer Alerts: Telegram (@IOTrex_bot) + ntfy.sh Android Lock-Screen Push */}

@@ -824,4 +824,125 @@ export async function fetchAgriculturalDiagnosis(options = null) {
     }
 }
 
+// =========================================================================
+// 🌧️ HYPERLOCAL RAIN FORECAST & AUTO-SKIP IRRIGATION (Open-Meteo API)
+// =========================================================================
+export async function fetchWeatherForecast({ lat, lon, refresh = false } = {}) {
+    const params = new URLSearchParams();
+    if (lat !== undefined && lat !== null) params.set('lat', String(lat));
+    if (lon !== undefined && lon !== null) params.set('lon', String(lon));
+    if (refresh) params.set('refresh', '1');
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    try {
+        const res = await fetch(`${API_BASE}/weather/forecast${qs}`);
+        if (res.ok) {
+            const data = await res.json();
+            writeLocalCache('weather_forecast', data);
+            return data;
+        }
+    } catch (_err) {}
+    return readLocalCache('weather_forecast');
+}
+
+export function getCachedWeatherForecast() {
+    return readLocalCache('weather_forecast');
+}
+
+// =========================================================================
+// 🎛️ 2-POINT SENSOR CALIBRATION CONFIG
+// =========================================================================
+export async function fetchCalibrationConfig() {
+    try {
+        const res = await fetch(`${API_BASE}/calibration`);
+        if (res.ok) {
+            const json = await res.json();
+            return json.calibration || null;
+        }
+    } catch (_err) {}
+    return null;
+}
+
+export async function saveCalibrationConfig(calibration) {
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('iotrex_token') : null;
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE}/calibration`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(calibration)
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(json.message || `Calibration save failed (${res.status})`);
+    }
+    return json.calibration;
+}
+
+// =========================================================================
+// ⚡ SERVER-SENT EVENTS (SSE) LIVE TELEMETRY STREAM
+// =========================================================================
+export function subscribeLiveTelemetry(onTelemetry, onStatusChange = null) {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+        if (onStatusChange) onStatusChange('unsupported');
+        return () => {};
+    }
+
+    let es = null;
+    let closed = false;
+
+    const connect = () => {
+        if (closed || es) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        try {
+            es = new EventSource(`${API_BASE}/stream/live`);
+            es.addEventListener('open', () => {
+                if (onStatusChange) onStatusChange('connected');
+            });
+            es.addEventListener('telemetry', (evt) => {
+                try {
+                    const payload = JSON.parse(evt.data);
+                    if (payload && typeof onTelemetry === 'function') {
+                        onTelemetry(payload);
+                    }
+                } catch (_e) {}
+            });
+            es.addEventListener('error', () => {
+                if (onStatusChange) onStatusChange('reconnecting');
+            });
+        } catch (_err) {
+            if (onStatusChange) onStatusChange('fallback');
+        }
+    };
+
+    const disconnect = () => {
+        if (es) {
+            try { es.close(); } catch (_e) {}
+            es = null;
+        }
+    };
+
+    const handleVisibility = () => {
+        if (typeof document === 'undefined') return;
+        if (document.hidden) {
+            disconnect();
+        } else {
+            connect();
+        }
+    };
+
+    connect();
+    if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibility);
+    }
+
+    return () => {
+        closed = true;
+        disconnect();
+        if (typeof document !== 'undefined') {
+            document.removeEventListener('visibilitychange', handleVisibility);
+        }
+    };
+}
+
+
 

@@ -3,6 +3,7 @@ import binascii
 import hmac
 import io
 import os
+import platform
 import threading
 import time
 from pathlib import Path
@@ -21,9 +22,24 @@ Image.MAX_IMAGE_PIXELS = 25_000_000
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 INFERENCE_LOCK = threading.Lock()
 
-MODEL_PATH = Path(__file__).parent / "best.pt"
-PLANT_MODEL_PATH = Path(__file__).parent / "plant.pt"
-ENDANGERED_MODEL_PATH = Path(__file__).parent / "endangered.pt"
+def _resolve_model_path(stem: str) -> tuple[Path, bool]:
+    base_dir = Path(__file__).parent
+    ncnn_dir = base_dir / f"{stem}_ncnn_model"
+    pt_file = base_dir / f"{stem}.pt"
+    prefer_ncnn = (
+        os.getenv("IOTREX_PREFER_NCNN", "").strip().lower() in ("1", "true", "yes")
+        or platform.machine().lower() in ("aarch64", "armv7l", "arm64_rpi")
+        or not pt_file.exists()
+    )
+    if prefer_ncnn and ncnn_dir.exists():
+        return ncnn_dir, True
+    return pt_file, False
+
+
+MODEL_PATH, MODEL_IS_NCNN = _resolve_model_path("best")
+PLANT_MODEL_PATH, PLANT_IS_NCNN = _resolve_model_path("plant")
+ENDANGERED_MODEL_PATH, ENDANGERED_IS_NCNN = _resolve_model_path("endangered")
+INFERENCE_BACKEND = "ncnn" if MODEL_IS_NCNN else "pytorch"
 CONF_THRESHOLD = 0.45
 PLANT_CONF_THRESHOLD = 0.42
 ENDANGERED_SPECIES_MIN_CONF = 0.60
@@ -51,24 +67,24 @@ def verify_ai_key(x_ai_key: Optional[str]):
         if not x_ai_key or not hmac.compare_digest(x_ai_key, AI_SERVER_KEY):
             raise HTTPException(status_code=401, detail="Invalid or missing X-AI-Key")
 
-print(f"Loading YOLO11 pest model from {MODEL_PATH}...")
-model = YOLO(str(MODEL_PATH))
+print(f"Loading YOLO11 pest model ({INFERENCE_BACKEND}) from {MODEL_PATH}...")
+model = YOLO(str(MODEL_PATH), task="detect")
 CLASS_NAMES = model.names   # dict: {0: "...", ...}
 print(f"Pest model loaded successfully. {len(CLASS_NAMES)} classes available.")
 
 plant_model = None
 PLANT_CLASS_NAMES = {}
 if PLANT_MODEL_PATH.exists():
-    print(f"Loading YOLO11 PlantDoc model from {PLANT_MODEL_PATH}...")
-    plant_model = YOLO(str(PLANT_MODEL_PATH))
+    print(f"Loading YOLO11 PlantDoc model ({'ncnn' if PLANT_IS_NCNN else 'pytorch'}) from {PLANT_MODEL_PATH}...")
+    plant_model = YOLO(str(PLANT_MODEL_PATH), task="detect")
     PLANT_CLASS_NAMES = plant_model.names
     print(f"PlantDoc model loaded successfully. {len(PLANT_CLASS_NAMES)} classes available.")
 
 endangered_model = None
 ENDANGERED_CLASS_NAMES = {}
 if ENDANGERED_MODEL_PATH.exists():
-    print(f"Loading YOLO11 Endangered Flora model from {ENDANGERED_MODEL_PATH}...")
-    endangered_model = YOLO(str(ENDANGERED_MODEL_PATH))
+    print(f"Loading YOLO11 Endangered Flora model ({'ncnn' if ENDANGERED_IS_NCNN else 'pytorch'}) from {ENDANGERED_MODEL_PATH}...")
+    endangered_model = YOLO(str(ENDANGERED_MODEL_PATH), task="detect")
     ENDANGERED_CLASS_NAMES = endangered_model.names
     print(f"Endangered Flora model loaded successfully. {len(ENDANGERED_CLASS_NAMES)} classes available.")
 
@@ -883,5 +899,6 @@ async def predict_base64(payload: Base64PredictRequest, x_ai_key: Optional[str] 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    port = int(os.getenv("PORT", "8001"))
+    uvicorn.run(app, host="0.0.0.0", port=port)
 

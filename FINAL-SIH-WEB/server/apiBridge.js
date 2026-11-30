@@ -32,6 +32,7 @@ import {
     sendKrishiBriefNow
 } from './krishiBriefService.js';
 import { getGovtMarketData } from './govtMarketService.js';
+import { getHyperlocalRainForecast, saveFarmLocation } from './weatherForecastService.js';
 
 // Start server-side chart history recorder & 7 AM Krishi Brief scheduler immediately on boot
 startChartHistoryRecorder();
@@ -332,6 +333,182 @@ export function createApiMiddleware() {
                 } catch (gmErr) {
                     return sendJson(500, { status: 'error', message: gmErr.message });
                 }
+            }
+
+            // =========================================================================
+            // 🌧️ HYPERLOCAL RAIN FORECAST & AUTO-SKIP IRRIGATION (Free Open-Meteo API)
+            // =========================================================================
+            if (pathname === '/api/weather/forecast' && req.method === 'GET') {
+                try {
+                    const latParam = url.searchParams.get('lat');
+                    const lonParam = url.searchParams.get('lon');
+                    const forceRefresh = url.searchParams.get('refresh') === '1';
+                    const forecast = await getHyperlocalRainForecast({
+                        lat: latParam ? Number(latParam) : undefined,
+                        lon: lonParam ? Number(lonParam) : undefined,
+                        forceRefresh
+                    });
+                    return sendJson(200, { status: 'success', ...forecast });
+                } catch (wErr) {
+                    return sendJson(502, { status: 'error', message: wErr.message });
+                }
+            }
+
+            if (pathname === '/api/weather/location' && req.method === 'POST') {
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 4096);
+                    const payload = JSON.parse(body || '{}');
+                    const saved = await saveFarmLocation(payload);
+                    const fresh = await getHyperlocalRainForecast({ forceRefresh: true });
+                    return sendJson(200, { status: 'success', location: saved, forecast: fresh });
+                } catch (wlErr) {
+                    return sendJson(400, { status: 'error', message: wlErr.message });
+                }
+            }
+
+            // =========================================================================
+            // 🎛️ 2-POINT SENSOR CALIBRATION CONFIG (Synced Live to Raspberry Pi Bridge)
+            // =========================================================================
+            if (pathname === '/api/calibration' && req.method === 'GET') {
+                const defaults = {
+                    phOffset: 0.0,
+                    phSlope: 1.0,
+                    soilDryRaw: 4095,
+                    soilWetRaw: 1400,
+                    tdsFactor: 1.0,
+                    luxMultiplier: 1.0,
+                    updatedAt: null
+                };
+                try {
+                    const col = await getCollection('system_runtime_config');
+                    if (col) {
+                        const doc = await col.findOne({ _id: 'sensor_calibration' });
+                        if (doc) {
+                            return sendJson(200, {
+                                status: 'success',
+                                calibration: {
+                                    phOffset: Number.isFinite(Number(doc.phOffset)) ? Number(doc.phOffset) : defaults.phOffset,
+                                    phSlope: Number.isFinite(Number(doc.phSlope)) ? Number(doc.phSlope) : defaults.phSlope,
+                                    soilDryRaw: Number.isFinite(Number(doc.soilDryRaw)) ? Number(doc.soilDryRaw) : defaults.soilDryRaw,
+                                    soilWetRaw: Number.isFinite(Number(doc.soilWetRaw)) ? Number(doc.soilWetRaw) : defaults.soilWetRaw,
+                                    tdsFactor: Number.isFinite(Number(doc.tdsFactor)) ? Number(doc.tdsFactor) : defaults.tdsFactor,
+                                    luxMultiplier: Number.isFinite(Number(doc.luxMultiplier)) ? Number(doc.luxMultiplier) : defaults.luxMultiplier,
+                                    updatedAt: doc.updatedAt || null
+                                }
+                            });
+                        }
+                    }
+                    return sendJson(200, { status: 'success', calibration: defaults });
+                } catch (calErr) {
+                    return sendJson(200, { status: 'success', calibration: defaults, warning: calErr.message });
+                }
+            }
+
+            if (pathname === '/api/calibration' && req.method === 'POST') {
+                const authResult = authenticateRequest(req, ['operator', 'admin', 'superuser']);
+                if (!authResult.authenticated) {
+                    return sendJson(parseInt(authResult.error, 10) || 401, { status: 'error', message: authResult.message });
+                }
+                try {
+                    const body = await readRequestBody(req, 4096);
+                    const p = JSON.parse(body || '{}');
+                    const clamp = (val, min, max, fallback) => {
+                        const n = Number(val);
+                        if (!Number.isFinite(n)) return fallback;
+                        return Math.min(max, Math.max(min, n));
+                    };
+                    const calibration = {
+                        phOffset: Number(clamp(p.phOffset, -4.0, 4.0, 0.0).toFixed(3)),
+                        phSlope: Number(clamp(p.phSlope, 0.5, 1.5, 1.0).toFixed(3)),
+                        soilDryRaw: Math.round(clamp(p.soilDryRaw, 1500, 4095, 4095)),
+                        soilWetRaw: Math.round(clamp(p.soilWetRaw, 200, 3500, 1400)),
+                        tdsFactor: Number(clamp(p.tdsFactor, 0.2, 3.0, 1.0).toFixed(3)),
+                        luxMultiplier: Number(clamp(p.luxMultiplier, 0.2, 3.0, 1.0).toFixed(3)),
+                        updatedAt: new Date().toISOString()
+                    };
+                    const col = await getCollection('system_runtime_config');
+                    if (col) {
+                        await col.updateOne(
+                            { _id: 'sensor_calibration' },
+                            { $set: calibration },
+                            { upsert: true }
+                        );
+                    }
+                    return sendJson(200, { status: 'success', calibration });
+                } catch (calErr) {
+                    return sendJson(400, { status: 'error', message: calErr.message });
+                }
+            }
+
+            // =========================================================================
+            // ⚡ REAL-TIME SERVER-SENT EVENTS (SSE) TELEMETRY STREAM
+            // =========================================================================
+            if (pathname === '/api/stream/live' && req.method === 'GET') {
+                const origin = req.headers.origin;
+                const sseHeaders = {
+                    'Content-Type': 'text/event-stream; charset=utf-8',
+                    'Cache-Control': 'no-cache, no-transform',
+                    'Connection': 'keep-alive',
+                    'X-Accel-Buffering': 'no'
+                };
+                if (origin && ALLOWED_ORIGINS.includes(origin)) {
+                    sseHeaders['Access-Control-Allow-Origin'] = origin;
+                    sseHeaders['Access-Control-Allow-Credentials'] = 'true';
+                }
+                res.writeHead(200, sseHeaders);
+                res.write('retry: 3000\n\n');
+
+                let closed = false;
+                let pushing = false;
+
+                const pushTelemetrySnapshot = async () => {
+                    if (closed || pushing) return;
+                    pushing = true;
+                    try {
+                        const [airRes, waterRes, soilRes, lightRes] = await Promise.all([
+                            queryTable('air_quality_logs', { limit: 1, orderBy: 'recorded_at', ascending: false }),
+                            queryTable('water_quality_logs', { limit: 1, orderBy: 'recorded_at', ascending: false }),
+                            queryTable('soil_moisture_logs', { limit: 1, orderBy: 'recorded_at', ascending: false }),
+                            queryTable('light_intensity_logs', { limit: 1, orderBy: 'recorded_at', ascending: false })
+                        ]);
+                        if (closed) return;
+                        const payload = {
+                            type: 'telemetry',
+                            timestamp: new Date().toISOString(),
+                            air: airRes?.data?.[0] || null,
+                            water: waterRes?.data?.[0] || null,
+                            soil: soilRes?.data?.[0] || null,
+                            light: lightRes?.data?.[0] || null
+                        };
+                        res.write(`event: telemetry\ndata: ${JSON.stringify(payload)}\n\n`);
+                    } catch (_err) {
+                        if (!closed) {
+                            res.write(`: error\n\n`);
+                        }
+                    } finally {
+                        pushing = false;
+                    }
+                };
+
+                // Immediate push on connect for 0ms perceived latency
+                pushTelemetrySnapshot();
+
+                const pushTimer = setInterval(pushTelemetrySnapshot, 2500);
+                const heartbeatTimer = setInterval(() => {
+                    if (!closed) res.write(': ping\n\n');
+                }, 15000);
+
+                req.on('close', () => {
+                    closed = true;
+                    clearInterval(pushTimer);
+                    clearInterval(heartbeatTimer);
+                    try { res.end(); } catch (_e) {}
+                });
+                return;
             }
 
             if (pathname === '/api/whatsapp/krishi-brief' && req.method === 'GET') {

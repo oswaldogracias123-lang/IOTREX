@@ -4,8 +4,9 @@ import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
 import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
+import RainForecastBanner from '../../components/RainForecastBanner';
 import { useLanguage } from '../../context/LanguageContext';
-import { fetchLatestSensorData, fetchAirQualityLogs, getCachedSensorData } from '../../api/dataService';
+import { fetchLatestSensorData, fetchAirQualityLogs, getCachedSensorData, subscribeLiveTelemetry } from '../../api/dataService';
 import {
     PRIORITY_META,
     pickLang,
@@ -43,6 +44,7 @@ const DEFAULT_AIR_STATS = {
 const AirPollutionDashboard = () => {
     const { language, t } = useLanguage();
     const [alertDismissed, setAlertDismissed] = useState(false);
+    const [sseStatus, setSseStatus] = useState('connecting');
 
     const [telemetry, setTelemetry] = useState(() => {
         const c = getCachedSensorData();
@@ -204,17 +206,61 @@ const AirPollutionDashboard = () => {
             fetchHistoricalStats();
         });
 
+        let sseConnected = false;
+        const unsubscribeSse = subscribeLiveTelemetry(
+            (payload) => {
+                const air = payload?.air;
+                const light = payload?.light;
+                if (!air && !light) return;
+                const tempNum = toFiniteNumber(air?.current_temperature);
+                const humNum = toFiniteNumber(air?.current_humidity);
+                const luxNum = toFiniteNumber(light?.lux_value ?? air?.lux_value);
+                const recordedAt = air?.recorded_at || light?.recorded_at || payload.timestamp;
+                const isFresh = recordedAt && (Date.now() - new Date(recordedAt).getTime() < 60000);
+                setTelemetry(prev => ({
+                    ...prev,
+                    node1Online: Boolean(isFresh || prev.node1Online),
+                    isPreviousData: !isFresh,
+                    lastSeenTime: recordedAt ? new Date(recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : prev.lastSeenTime,
+                    temperature: tempNum !== null ? tempNum.toFixed(1) : prev.temperature,
+                    humidity: humNum !== null ? humNum.toFixed(1) : prev.humidity,
+                    lux: luxNum !== null ? luxNum.toFixed(2) : prev.lux,
+                    gasDetected: air?.gas_detected !== undefined ? Boolean(air.gas_detected) : prev.gasDetected,
+                    rainDetected: air?.rain_detected !== undefined ? Boolean(air.rain_detected) : prev.rainDetected
+                }));
+            },
+            (status) => {
+                sseConnected = status === 'connected';
+                setSseStatus(status);
+            }
+        );
+
         const liveInterval = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
-            fetchLiveData();
-        }, 2500);
+            // When SSE is streaming live, only sync actuator states periodically; otherwise poll normally
+            if (sseConnected) {
+                fetch('/api/controls').then(r => r.ok ? r.json() : null).then(controlsRes => {
+                    const growLightActuator = controlsRes?.data?.find(a => a.actuator_type === 'grow_lights');
+                    if (growLightActuator) {
+                        setTelemetry(prev => ({
+                            ...prev,
+                            growLightState: growLightActuator.current_state,
+                            growLightMode: growLightActuator.control_mode === 'AUTOMATIC' ? 'AUTO' : growLightActuator.current_state
+                        }));
+                    }
+                }).catch(() => {});
+            } else {
+                fetchLiveData();
+            }
+        }, 6000);
 
         const statsInterval = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
             fetchHistoricalStats();
-        }, 10000);
+        }, 15000);
 
         return () => {
+            unsubscribeSse();
             clearInterval(liveInterval);
             clearInterval(statsInterval);
             destroyCharts();
@@ -304,6 +350,8 @@ const AirPollutionDashboard = () => {
                             label={t('dashCommon.speakOverview')}
                         />
                     </div>
+
+                    <RainForecastBanner sseStatus={sseStatus} />
 
                     <div className="main">
 
