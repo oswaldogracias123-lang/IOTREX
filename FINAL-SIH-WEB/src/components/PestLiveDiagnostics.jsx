@@ -117,7 +117,7 @@ const PestLiveDiagnostics = ({
             } finally {
                 isFetchingRef.current = false;
                 if (mounted && scanMode === 'auto' && !uploadedImage) {
-                    timerId = setTimeout(loop, hadError ? 2500 : 900);
+                    timerId = setTimeout(loop, hadError ? 2000 : 500);
                 }
             }
         };

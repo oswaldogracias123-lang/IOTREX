@@ -1890,8 +1890,8 @@ export function createApiMiddleware() {
                     const st = getESP32Status();
                     let frameBuf = null;
 
-                    // 1. Prefer live sniffed MJPEG frame if fresh (< 1200ms) for zero-latency diagnosis
-                    if (latestStreamFrameBuffer && (Date.now() - latestStreamFrameTime < 1200)) {
+                    // 1. Prefer live sniffed MJPEG frame if fresh (< 450ms) for 0.5s continuous scanning
+                    if (latestStreamFrameBuffer && (Date.now() - latestStreamFrameTime < 450)) {
                         frameBuf = latestStreamFrameBuffer;
                     } else {
                         // 2. Otherwise grab a fresh snapshot directly from the live canopy camera

@@ -196,19 +196,19 @@ const PD = () => {
     // Calculate Overview & AI Diagnostic values based on active input source
     const isManualActive = Boolean(uploadedImage);
 
-    let currentPestCount = 'NULL';
-    let currentPestDetected = 'NULL';
-    let currentSeverity = 'NULL';
-    let currentConfidence = 'NULL';
-    let currentTimestamp = 'NULL';
+    let currentPestCount = '0';
+    let currentPestDetected = 'No Pest Detected';
+    let currentSeverity = 'CLEAR';
+    let currentConfidence = '—';
+    let currentTimestamp = 'Scanning...';
 
     if (isManualActive && aiResult) {
         currentPestCount = aiResult.pest_count !== undefined
             ? aiResult.pest_count
             : (aiResult.bounding_boxes?.length || (aiResult.detected_pest && aiResult.detected_pest !== 'No Pest Detected' ? 1 : 0));
         currentPestDetected = currentPestCount > 0 ? (aiResult.detected_pest || "Pest Detected") : "No Pest Detected";
-        currentSeverity = currentPestCount === 0 ? "NONE" : (aiResult.severity_level || (currentPestCount >= 4 ? 'HIGH' : 'MEDIUM'));
-        currentConfidence = currentPestCount === 0 ? "0" : (aiResult.ai_confidence ? `${Math.round(aiResult.ai_confidence)}%` : '0');
+        currentSeverity = currentPestCount === 0 ? "CLEAR" : (aiResult.severity_level || (currentPestCount >= 4 ? 'HIGH' : 'MEDIUM'));
+        currentConfidence = currentPestCount === 0 ? "—" : (aiResult.ai_confidence ? `${Math.round(aiResult.ai_confidence)}%` : '—');
         currentTimestamp = aiResult.detected_at
             ? `Manual scan at ${new Date(aiResult.detected_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
             : 'Manual scan complete';
@@ -216,6 +216,10 @@ const PD = () => {
         const hasPest = Boolean(continuousPiResults.has_pest || (continuousPiResults.yolo?.pest_count || 0) > 0 || (continuousPiResults.bounding_boxes?.length || 0) > 0);
         const detections = continuousPiResults.yolo?.detections || continuousPiResults.detections || [];
         const countFromYolo = continuousPiResults.yolo?.pest_count ?? continuousPiResults.pest_count;
+
+        currentTimestamp = continuousPiResults.pipeline?.last_inference_time
+            ? `Live YOLO11 at ${continuousPiResults.pipeline.last_inference_time}`
+            : (continuousPiResults.timestamp ? `Live YOLO11 at ${new Date(continuousPiResults.timestamp).toLocaleTimeString()}` : 'Live Scanning');
 
         if (hasPest && (countFromYolo > 0 || detections.length > 0)) {
             currentPestCount = countFromYolo || detections.length;
@@ -225,11 +229,12 @@ const PD = () => {
                 : (continuousPiResults.detected_pest || continuousPiResults.pest_ai?.label || continuousPiResults.yolo?.primary_pest || 'Pest Detected');
             currentSeverity = continuousPiResults.severity_level || continuousPiResults.pest_ai?.severity || (currentPestCount >= 4 ? 'HIGH' : (currentPestCount >= 2 ? 'MEDIUM' : 'LOW'));
             const rawConf = continuousPiResults.ai_confidence || continuousPiResults.pest_ai?.confidence || continuousPiResults.yolo?.confidence;
-            currentConfidence = rawConf ? `${Math.round(rawConf)}%` : 'NULL';
-            currentTimestamp = continuousPiResults.pipeline?.last_inference_time
-                ? `Live YOLO11 at ${continuousPiResults.pipeline.last_inference_time}`
-                : (continuousPiResults.timestamp ? `Live YOLO11 at ${new Date(continuousPiResults.timestamp).toLocaleTimeString()}` : 'NULL');
+            currentConfidence = rawConf ? `${Math.round(rawConf)}%` : '—';
         }
+    } else if (scanMode === 'stop') {
+        currentPestDetected = 'AI Paused';
+        currentSeverity = 'PAUSED';
+        currentTimestamp = 'Scanning paused';
     }
 
     return (

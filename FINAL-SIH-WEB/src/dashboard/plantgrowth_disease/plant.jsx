@@ -168,10 +168,10 @@ const PlantHealthDashboard = () => {
         : false;
 
     const currentCropHealth = manualAiResult
-        ? (manualAiResult.disease_name || manualAiResult.disease || 'Healthy Canopy')
+        ? (manualAiResult.disease_name || manualAiResult.disease || 'No Plant Detected')
         : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
-            ? 'NULL'
-            : (hasPlant ? (continuousPiResult.crop_ai?.label || 'Healthy Canopy') : 'NULL'));
+            ? 'Paused'
+            : (hasPlant ? (continuousPiResult.crop_ai?.label || continuousPiResult.disease_name || 'Healthy Canopy') : 'No Plant in View'));
 
     const rawDetectedCropName = manualAiResult
         ? (manualAiResult.crop_name || null)
@@ -182,37 +182,35 @@ const PlantHealthDashboard = () => {
     const parsedSciMatch = rawDetectedCropName ? rawDetectedCropName.match(/\(([^)]+)\)/) : null;
 
     const currentPlantTypeLabel = manualAiResult
-        ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : 'Capsicum annuum')
+        ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : (manualAiResult.disease_name ? 'Detected Crop' : 'No Plant Detected'))
         : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
-            ? 'NULL'
+            ? '—'
             : (hasPlant
-                ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : 'Capsicum annuum')
-                : 'NULL'));
+                ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : 'Live Plant Canopy')
+                : 'No Plant in View'));
 
-    const currentPlantTypeSub = (!cameraConnected || (!manualAiResult && (!continuousPiResult || scanMode === 'stop' || !hasPlant)))
-        ? ''
-        : (rawDetectedCropName ? '' : 'Green Chilli');
+    const currentPlantTypeSub = '';
     const currentPlantTypeSci = parsedSciMatch ? parsedSciMatch[1].trim() : '';
 
     const activeHealthScore = manualAiResult
-        ? (manualAiResult.health_score || (manualAiResult.health_index ? `${Math.round(manualAiResult.health_index)}/100` : 'NULL'))
+        ? (manualAiResult.health_score || (manualAiResult.health_index ? `${Math.round(manualAiResult.health_index)}/100` : '—'))
         : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
-            ? 'NULL'
-            : (continuousPiResult.health_score || (continuousPiResult.health_index ? `${Math.round(continuousPiResult.health_index)}/100` : 'NULL')));
+            ? '—'
+            : (continuousPiResult.health_score || (continuousPiResult.health_index ? `${Math.round(continuousPiResult.health_index)}/100` : '—')));
 
     const currentDiseaseRisk = manualAiResult
-        ? (manualAiResult.disease_risk || 'NULL')
+        ? (manualAiResult.disease_risk || 'NONE')
         : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
-            ? 'NULL'
+            ? 'NONE'
             : (continuousPiResult.disease_risk || continuousPiResult.crop_ai?.disease_risk || 'LOW'));
 
     const currentTimestamp = manualAiResult
         ? `Manual scan at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop' || !hasPlant)
-            ? 'NULL'
+        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
+            ? 'AI Paused'
             : (continuousPiResult?.pipeline?.last_inference_time
                 ? `Live Plant AI at ${continuousPiResult.pipeline.last_inference_time}`
-                : (continuousPiResult?.timestamp ? `Live Plant AI at ${new Date(continuousPiResult.timestamp).toLocaleTimeString()}` : 'NULL')));
+                : (continuousPiResult?.timestamp ? `Live Plant AI at ${new Date(continuousPiResult.timestamp).toLocaleTimeString()}` : 'Scanning canopy...')));
 
     const currentSoilMoisture = (sensorData?.soil_moisture !== undefined && sensorData?.soil_moisture !== null && Number.isFinite(Number(sensorData.soil_moisture)))
         ? `${Number(sensorData.soil_moisture).toFixed(1)}%`

@@ -24,10 +24,10 @@ INFERENCE_LOCK = threading.Lock()
 MODEL_PATH = Path(__file__).parent / "best.pt"
 PLANT_MODEL_PATH = Path(__file__).parent / "plant.pt"
 ENDANGERED_MODEL_PATH = Path(__file__).parent / "endangered.pt"
-CONF_THRESHOLD = 0.30
-PLANT_CONF_THRESHOLD = 0.30
-ENDANGERED_SPECIES_MIN_CONF = 0.55
-IMG_SIZE = 896
+CONF_THRESHOLD = 0.45
+PLANT_CONF_THRESHOLD = 0.42
+ENDANGERED_SPECIES_MIN_CONF = 0.60
+IMG_SIZE = 640
 PLANT_IMG_SIZE = 640
 AI_SERVER_KEY = os.getenv("AI_SERVER_KEY", "").strip()
 ALLOWED_ORIGINS = [
@@ -156,12 +156,19 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
 
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
 
-    # 1. Healthy green chlorophyll foliage mask (OpenCV H: 0-179)
-    green_mask = cv2.inRange(hsv, np.array([32, 38, 30]), np.array([92, 255, 255]))
-    # 2. Chlorotic / yellowing leaf mask (only valid near green foliage)
-    yellow_mask = cv2.inRange(hsv, np.array([18, 45, 55]), np.array([31, 255, 255]))
-    # 3. Necrotic / brown blight spots (only valid inside plant canopy region)
-    brown_mask = cv2.inRange(hsv, np.array([6, 45, 25]), np.array([17, 230, 155]))
+    # 1. Strict real chlorophyll green mask (OpenCV H: 40-86 = true green; excludes yellow lamps/walls H: 20-38)
+    hsv_green = cv2.inRange(hsv, np.array([40, 55, 40]), np.array([86, 255, 255]))
+    # Scientific Excess Green Index (ExG = 2G - R - B > 22, G > R + 12, G > B + 10)
+    # Rejects 100% of warm yellow lights, beige walls, wood, and skin where R >= G!
+    b_ch, g_ch, r_ch = cv2.split(bgr.astype(np.int16))
+    exg = (2 * g_ch) - r_ch - b_ch
+    exg_mask = ((exg > 22) & ((g_ch - r_ch) > 12) & ((g_ch - b_ch) > 10)).astype(np.uint8) * 255
+    green_mask = cv2.bitwise_and(hsv_green, exg_mask)
+
+    # 2. Chlorotic / yellowing leaf mask (only valid strictly adjacent to verified ExG green foliage)
+    yellow_mask = cv2.inRange(hsv, np.array([20, 60, 65]), np.array([38, 255, 255]))
+    # 3. Necrotic / brown blight spots (only valid inside verified plant canopy region)
+    brown_mask = cv2.inRange(hsv, np.array([6, 55, 30]), np.array([18, 230, 150]))
 
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
@@ -170,13 +177,17 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     green_px = int(cv2.countNonZero(green_clean))
     green_ratio = green_px / total_px
 
+    # Texture check on green region (flat painted walls have very low Laplacian variance; real leaves have veins/edges)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    lap_var = float(cv2.Laplacian(gray, cv2.CV_64F).var()) if green_px > 0 else 0.0
+
     bounding_boxes = []
     detections = []
     lesions = []
     annotated = bgr.copy()
 
-    # Strict plant-presence gate: require at least 4.5% real green plant foliage in frame
-    if green_ratio < 0.045:
+    # Strict plant-presence gate: require >= 6% true ExG chlorophyll green + real foliage texture
+    if green_ratio < 0.06 or lap_var < 15.0:
         annotated_b64 = None
         ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
         if ok:
