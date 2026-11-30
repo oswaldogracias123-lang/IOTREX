@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Header from '../components/Header';
 import Nav from '../components/Nav';
 import Footer from '../components/Footer';
@@ -18,6 +18,8 @@ const IpConfig = () => {
         available_networks: []
     });
     const [loadingWifi, setLoadingWifi] = useState(true);
+    const [scanningWifi, setScanningWifi] = useState(false);
+    const passwordInputRef = useRef(null);
 
     // Wi-Fi Configuration Inputs
     const [newSsid, setNewSsid] = useState('');
@@ -99,6 +101,45 @@ const IpConfig = () => {
         } catch {
             // Ignore transient errors
         }
+    };
+
+    // Active Live Wi-Fi Scanner on Raspberry Pi
+    const handleScanPiWifi = async () => {
+        setScanningWifi(true);
+        setConnectFeedback(null);
+        try {
+            const res = await fetch('/api/pi/wifi/scan');
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setWifiStatus(data);
+                const count = (data.available_networks || []).length;
+                setConnectFeedback({
+                    type: 'success',
+                    message: `Scan complete: found ${count} Wi-Fi network${count === 1 ? '' : 's'}. Click any network below to enter its password.`
+                });
+            } else {
+                setConnectFeedback({
+                    type: 'error',
+                    message: data.message || 'Could not scan Wi-Fi networks on Raspberry Pi.'
+                });
+            }
+        } catch (err) {
+            setConnectFeedback({ type: 'error', message: `Wi-Fi scan error: ${err.message}` });
+        } finally {
+            setScanningWifi(false);
+        }
+    };
+
+    // Select a scanned Wi-Fi network and focus password field
+    const handleSelectScannedWifi = (ssid) => {
+        setNewSsid(ssid);
+        setNewPassword('');
+        setConnectFeedback(null);
+        setTimeout(() => {
+            if (passwordInputRef.current) {
+                passwordInputRef.current.focus();
+            }
+        }, 50);
     };
 
     // Handle Changing Raspberry Pi Wi-Fi from Website
@@ -327,17 +368,28 @@ const IpConfig = () => {
                     <section className="config-card">
                         <div className="card-top">
                             <h2>Change Raspberry Pi Wi-Fi &amp; Password</h2>
-                            <button
-                                type="button"
-                                className="btn-refresh"
-                                onClick={refreshStatus}
-                                disabled={loadingWifi}
-                            >
-                                {loadingWifi ? 'Scanning...' : 'Refresh Status'}
-                            </button>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="btn-primary-action"
+                                    style={{ padding: '6px 12px', fontSize: '12px' }}
+                                    onClick={handleScanPiWifi}
+                                    disabled={scanningWifi || isConnecting}
+                                >
+                                    {scanningWifi ? 'Scanning Wi-Fi...' : 'Scan Pi Wi-Fi'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-refresh"
+                                    onClick={refreshStatus}
+                                    disabled={loadingWifi}
+                                >
+                                    {loadingWifi ? 'Refreshing...' : 'Refresh'}
+                                </button>
+                            </div>
                         </div>
                         <p className="card-desc">
-                            Update the Wi-Fi credentials of your Raspberry Pi directly from this browser window without needing an SSH terminal.
+                            Scan nearby Wi-Fi networks directly from your Raspberry Pi, click any network below, enter its password, and connect.
                         </p>
 
                         {/* Current Wi-Fi Status Bar */}
@@ -357,6 +409,53 @@ const IpConfig = () => {
                             </div>
                         </div>
 
+                        {/* Clickable Scanned Wi-Fi Networks List */}
+                        {wifiStatus.available_networks && wifiStatus.available_networks.length > 0 && (
+                            <div style={{ marginBottom: '20px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                                    Scanned Wi-Fi Networks (Click to Select &amp; Enter Password)
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '190px', overflowY: 'auto', border: '1px solid #e2e8f0', padding: '6px', background: '#f8fafc' }}>
+                                    {wifiStatus.available_networks.map((net, i) => {
+                                        const isSelected = newSsid === net.ssid;
+                                        const isCurrent = wifiStatus.ssid === net.ssid;
+                                        return (
+                                            <button
+                                                key={`${net.ssid}-${i}`}
+                                                type="button"
+                                                onClick={() => handleSelectScannedWifi(net.ssid)}
+                                                disabled={isConnecting}
+                                                style={{
+                                                    display: 'flex',
+                                                    justifyContent: 'space-between',
+                                                    alignItems: 'center',
+                                                    width: '100%',
+                                                    textAlign: 'left',
+                                                    padding: '10px 12px',
+                                                    background: isSelected ? '#e6f4ea' : '#ffffff',
+                                                    border: isSelected ? '2px solid #65b32e' : '1px solid #e2e8f0',
+                                                    borderRadius: 0,
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                <span style={{ fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>
+                                                    {net.ssid}
+                                                    {isCurrent && (
+                                                        <span style={{ marginLeft: '8px', fontSize: '11px', color: '#16a34a', fontWeight: 800 }}>
+                                                            CONNECTED
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+                                                    {net.signal}% · {net.security || 'WPA2'}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Feedback Banner */}
                         {connectFeedback && (
                             <div className={`feedback-alert ${connectFeedback.type}`}>
@@ -367,32 +466,17 @@ const IpConfig = () => {
                         {/* Change Wi-Fi Form */}
                         <form onSubmit={handleApplyPiWifi} className="wifi-form">
                             <div className="form-field">
-                                <label htmlFor="new-ssid-input">Wi-Fi Network Name (SSID)</label>
+                                <label htmlFor="new-ssid-input">Selected Wi-Fi Network Name (SSID)</label>
                                 <div className="input-group">
                                     <input
                                         id="new-ssid-input"
                                         type="text"
                                         value={newSsid}
                                         onChange={(e) => setNewSsid(e.target.value)}
-                                        placeholder="Enter or select Wi-Fi SSID"
+                                        placeholder="Click a scanned Wi-Fi above or type SSID"
                                         disabled={isConnecting}
                                         required
                                     />
-                                    {wifiStatus.available_networks && wifiStatus.available_networks.length > 0 && (
-                                        <select
-                                            aria-label="Available Wi-Fi Networks"
-                                            onChange={(e) => setNewSsid(e.target.value)}
-                                            defaultValue=""
-                                            disabled={isConnecting}
-                                        >
-                                            <option value="" disabled>Nearby SSIDs</option>
-                                            {wifiStatus.available_networks.map((net, i) => (
-                                                <option key={i} value={net.ssid}>
-                                                    {net.ssid} ({net.signal}%)
-                                                </option>
-                                            ))}
-                                        </select>
-                                    )}
                                 </div>
                             </div>
 
@@ -400,11 +484,12 @@ const IpConfig = () => {
                                 <label htmlFor="new-password-input">Wi-Fi Password</label>
                                 <div className="input-group">
                                     <input
+                                        ref={passwordInputRef}
                                         id="new-password-input"
                                         type={showPassword ? 'text' : 'password'}
                                         value={newPassword}
                                         onChange={(e) => setNewPassword(e.target.value)}
-                                        placeholder="Enter WPA2 / WPA3 Password"
+                                        placeholder={newSsid ? `Enter password for ${newSsid}` : 'Enter WPA2 / WPA3 Password'}
                                         disabled={isConnecting}
                                     />
                                     <button

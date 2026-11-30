@@ -2375,6 +2375,29 @@ export function createApiMiddleware() {
                 return;
             }
 
+            // Raspberry Pi Live Wi-Fi Scanner Proxy (Active nmcli rescan)
+            if (pathname === '/api/pi/wifi/scan' && req.method === 'GET') {
+                const piReq = http.get('http://ossie.local:8091/api/wifi/scan', { timeout: 12000 }, (piRes) => {
+                    let piBody = '';
+                    piRes.on('data', c => { piBody += c; });
+                    piRes.on('end', () => {
+                        try {
+                            return sendJson(200, JSON.parse(piBody));
+                        } catch {
+                            return sendJson(200, { success: false, available_networks: [], message: 'Invalid scan response from Pi' });
+                        }
+                    });
+                });
+                piReq.on('error', (err) => {
+                    return sendJson(503, {
+                        success: false,
+                        available_networks: [],
+                        message: `Could not reach Raspberry Pi on ossie.local:8091 (${err.message}).`
+                    });
+                });
+                return;
+            }
+
             // Raspberry Pi Wi-Fi Configuration API
             if (pathname === '/api/pi/wifi/connect' && req.method === 'POST') {
                 let body = '';

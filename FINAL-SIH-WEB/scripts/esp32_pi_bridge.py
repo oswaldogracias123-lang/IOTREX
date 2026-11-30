@@ -75,8 +75,14 @@ current_connected_serial_port = None
 # ==============================================================================
 # 1. WI-FI MANAGEMENT FUNCTIONS (Raspberry Pi NetworkManager / nmcli)
 # ==============================================================================
-def get_pi_wifi_status():
+def get_pi_wifi_status(rescan=False):
     """Scans and retrieves Raspberry Pi Wi-Fi status via nmcli."""
+    if rescan:
+        try:
+            subprocess.run(['nmcli', 'dev', 'wifi', 'rescan'], capture_output=True, timeout=8)
+        except Exception:
+            pass
+
     connected_ssid = "Disconnected"
     signal_strength = 0
     security_type = "None"
@@ -273,6 +279,9 @@ class PiApiHandler(BaseHTTPRequestHandler):
                 "success": True,
                 "latest_telemetry": latest_payload_cache
             })
+        elif self.path == '/api/wifi/scan':
+            status = get_pi_wifi_status(rescan=True)
+            self.send_cors_json(200, status)
         elif self.path == '/api/led/scan':
             res = run_sp621e_cmd(["--scan"])
             self.send_cors_json(200 if res.get("success") else 500, res)
