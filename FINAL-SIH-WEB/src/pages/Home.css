@@ -150,47 +150,6 @@
     border-color: #ffffff;
 }
 
-/* Stat Strip */
-.hero-stat-strip {
-    position: relative;
-    z-index: 2;
-    background: #080f0a;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    border-bottom: 3px solid #65b32e;
-    border-radius: 0;
-    padding: 16px 0;
-}
-
-.stat-strip-inner {
-    max-width: 1200px;
-    width: 90%;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
-}
-
-.stat-col {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.stat-num {
-    font-size: 24px;
-    font-weight: 800;
-    color: #4ade80;
-    font-family: Arial, sans-serif;
-}
-
-.stat-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: #94a3b8;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
 /* ==========================================================================
    2. THREE-NODE HARDWARE ARCHITECTURE (Distinct Layout)
    ========================================================================== */
@@ -600,11 +559,6 @@
         grid-template-columns: 1fr;
     }
 
-    .stat-strip-inner {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 16px;
-    }
-
     .feature-row {
         gap: 30px;
     }
@@ -638,10 +592,6 @@
 
     .hero-description {
         font-size: 16px;
-    }
-
-    .stat-strip-inner {
-        grid-template-columns: 1fr 1fr;
     }
 
     .section-title-area h2 {

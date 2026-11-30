@@ -50,28 +50,6 @@ const Home = () => {
                         </div>
                     </div>
                 </div>
-
-                {/* Hero Stat Strip (Flat sharp edge banner) */}
-                <div className="hero-stat-strip">
-                    <div className="stat-strip-inner">
-                        <div className="stat-col">
-                            <span className="stat-num">8+</span>
-                            <span className="stat-label">{L('Telemetry Vectors', 'टेलीमेट्री पैरामीटर्स', 'टेलिमेट्री सेन्सर्स')}</span>
-                        </div>
-                        <div className="stat-col">
-                            <span className="stat-num">102</span>
-                            <span className="stat-label">{L('Pest & Crop Classes', 'फसल रोग व कीट वर्ग', 'पीक रोग व कीड प्रकार')}</span>
-                        </div>
-                        <div className="stat-col">
-                            <span className="stat-num">100%</span>
-                            <span className="stat-label">{L('Offline Edge Autonomy', 'ऑफलाइन कार्यक्षमता', 'ऑफलाइन कार्यक्षमता')}</span>
-                        </div>
-                        <div className="stat-col">
-                            <span className="stat-num">3</span>
-                            <span className="stat-label">{L('Languages (EN/HI/MR)', 'भाषाएँ (EN/HI/MR)', 'भाषा (EN/HI/MR)')}</span>
-                        </div>
-                    </div>
-                </div>
             </section>
 
             {/* ================================================================= */}
