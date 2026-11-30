@@ -18,6 +18,7 @@ import PestDetectionDashboard from './dashboard/pest_detection/pd';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import KisanHub from './pages/KisanHub';
+import IpConfig from './pages/IpConfig';
 import AskIotrexVoice from './components/AskIotrexVoice';
 import OfflineLiteBanner from './components/OfflineLiteBanner';
 
@@ -105,6 +106,16 @@ function App() {
                                         <KisanHub />
                                     </ProtectedRoute>
                                 }
+                            />
+
+                            {/* Hidden Diagnostic & Hardware 3-Way Network Configuration Routes */}
+                            <Route
+                                path="/dashboard/ipconfig"
+                                element={<IpConfig />}
+                            />
+                            <Route
+                                path="/ipconfig"
+                                element={<IpConfig />}
                             />
 
                             <Route path="*" element={<Navigate to="/" replace />} />
