@@ -32,6 +32,7 @@ except ImportError:
     sys.exit(1)
 
 WRITE_CHAR_UUID = "0000ffe1-0000-1000-8000-00805f9b34fb"
+DEFAULT_SP621E_ADDR = "FF:FF:11:62:37:F2"
 CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sp621e_cache.json")
 
 PRESETS = {
@@ -91,14 +92,25 @@ async def resolve_address(explicit_address: str | None = None):
     matches = await scan_sp621e(timeout=6.0)
     if matches:
         return matches[0]["address"]
-    return None
+    return DEFAULT_SP621E_ADDR
 
 
-async def send_commands(address: str, payloads: list[bytearray]):
-    async with BleakClient(address, timeout=12.0) as client:
-        for pkt in payloads:
-            await client.write_gatt_char(WRITE_CHAR_UUID, pkt, response=False)
-            await asyncio.sleep(0.08)
+async def send_commands(address: str, payloads: list[bytearray], retries: int = 3):
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            dev = await BleakScanner.find_device_by_address(address, timeout=5.0)
+            target = dev if dev is not None else address
+            async with BleakClient(target, timeout=12.0) as client:
+                for pkt in payloads:
+                    await client.write_gatt_char(WRITE_CHAR_UUID, pkt, response=False)
+                    await asyncio.sleep(0.1)
+            return
+        except Exception as e:
+            last_err = e
+            if attempt < retries:
+                await asyncio.sleep(1.5)
+    raise last_err
 
 
 async def control_sp621e(

@@ -32,11 +32,9 @@ const IpConfig = () => {
     // Pipeline Test State
     const [testStatus, setTestStatus] = useState('');
 
-    // SP621E Bluetooth LED Controller State
+    // SP621E Grow Light ON/OFF State (Raspberry Pi handles BLE scan & connection)
     const [ledBusy, setLedBusy] = useState(false);
-    const [ledColor, setLedColor] = useState('#ff00b4');
-    const [ledBrightness, setLedBrightness] = useState(255);
-    const [ledAddress, setLedAddress] = useState('');
+    const [ledPower, setLedPower] = useState(null);
     const [ledFeedback, setLedFeedback] = useState(null);
 
     // Fetch initial status from backend on mount
@@ -188,85 +186,34 @@ const IpConfig = () => {
         setTimeout(() => setTestStatus(''), 4000);
     };
 
-    // Scan for SP621E Bluetooth LED controller via Cloud MongoDB Atlas
-    const handleScanLed = async () => {
+    // Send simple ON / OFF signal to Raspberry Pi via Cloud MongoDB Atlas
+    const handleLedPower = async (isOn) => {
         setLedBusy(true);
         setLedFeedback(null);
         try {
-            const res = await fetch('/api/pi/led/scan');
-            const data = await res.json();
-            if (res.ok && data.success) {
-                setLedFeedback({
-                    type: 'success',
-                    message: data.message || 'BLE scan queued via MongoDB Atlas. Checking results...'
-                });
-                // Poll MongoDB status after 7s to pick up discovered MAC address
-                setTimeout(async () => {
-                    try {
-                        const stRes = await fetch('/api/pi/led/status');
-                        const stData = await stRes.json();
-                        if (stData?.state?.address) {
-                            setLedAddress(stData.state.address);
-                            setLedFeedback({
-                                type: 'success',
-                                message: `Found SP621E via Cloud Sync: ${stData.state.address}`
-                            });
-                        }
-                    } catch {
-                        // Ignore transient error
-                    }
-                }, 7000);
-            } else {
-                setLedFeedback({
-                    type: 'error',
-                    message: data.message || data.error || 'Could not queue BLE scan.'
-                });
-            }
-        } catch (err) {
-            setLedFeedback({ type: 'error', message: `BLE scan error: ${err.message}` });
-        } finally {
-            setLedBusy(false);
-        }
-    };
-
-    // Send BLE control payload to SP621E via Cloud MongoDB Atlas (works from ANY Wi-Fi)
-    const handleLedCommand = async (payload) => {
-        setLedBusy(true);
-        setLedFeedback(null);
-        try {
-            const body = { ...payload };
-            if (ledAddress.trim()) body.address = ledAddress.trim();
             const res = await fetch('/api/pi/led/control', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
+                body: JSON.stringify({ power: isOn })
             });
             const data = await res.json();
             if (res.ok && data.success) {
+                setLedPower(isOn);
                 setLedFeedback({
                     type: 'success',
-                    message: data.message || 'Command queued via Cloud MongoDB — Pi will apply in ~2s.'
+                    message: isOn ? 'Grow Light ON signal sent to Raspberry Pi.' : 'Grow Light OFF signal sent to Raspberry Pi.'
                 });
             } else {
                 setLedFeedback({
                     type: 'error',
-                    message: data.message || data.error || 'SP621E command failed.'
+                    message: data.message || data.error || 'Failed to send ON/OFF signal.'
                 });
             }
         } catch (err) {
-            setLedFeedback({ type: 'error', message: `BLE control error: ${err.message}` });
+            setLedFeedback({ type: 'error', message: `Signal error: ${err.message}` });
         } finally {
             setLedBusy(false);
         }
-    };
-
-    const hexToRgbArray = (hex) => {
-        const clean = hex.replace('#', '');
-        return [
-            parseInt(clean.slice(0, 2), 16),
-            parseInt(clean.slice(2, 4), 16),
-            parseInt(clean.slice(4, 6), 16)
-        ];
     };
 
     const activeModeId = systemMode?.activeMode || 'MODE_3_RASPBERRY_PI_WIFI';
@@ -521,21 +468,16 @@ const IpConfig = () => {
 
                 </div>
 
-                {/* SP621E Bluetooth LED Grow Light Controller (Raspberry Pi BLE) */}
+                {/* Grow Light ON / OFF Control (Raspberry Pi handles all BLE scanning & pairing) */}
                 <section className="config-card" style={{ marginTop: '30px' }}>
                     <div className="card-top">
-                        <h2>SP621E Bluetooth Grow Light Control (Raspberry Pi BLE)</h2>
-                        <button
-                            type="button"
-                            className="btn-refresh"
-                            onClick={handleScanLed}
-                            disabled={ledBusy}
-                        >
-                            {ledBusy ? 'Working...' : 'Scan BLE for SP621E'}
-                        </button>
+                        <h2>Grow Light Control (ON / OFF)</h2>
+                        <span className="service-tag active">
+                            {ledPower === true ? 'ON' : ledPower === false ? 'OFF' : 'PI AUTO-MANAGED'}
+                        </span>
                     </div>
                     <p className="card-desc">
-                        Controls your SP621E Mini Bluetooth LED Controller directly from the Raspberry Pi over BLE (no rewiring). Close the BanlanX phone app before connecting.
+                        Send ON / OFF signals to your Raspberry Pi from any Wi-Fi or mobile network. The Raspberry Pi handles Bluetooth scanning, pairing, and SP621E control automatically.
                     </p>
 
                     {ledFeedback && (
@@ -544,108 +486,25 @@ const IpConfig = () => {
                         </div>
                     )}
 
-                    <div className="wifi-form">
-                        <div className="form-field">
-                            <label htmlFor="sp621e-address-input">SP621E BLE Address (Auto-Detected on Scan)</label>
-                            <input
-                                id="sp621e-address-input"
-                                type="text"
-                                value={ledAddress}
-                                onChange={(e) => setLedAddress(e.target.value)}
-                                placeholder="Leave blank for auto-scan or enter MAC e.g. AA:BB:CC:DD:EE:FF"
-                                disabled={ledBusy}
-                                style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 0 }}
-                            />
-                        </div>
-
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                            <button
-                                type="button"
-                                className="btn-primary-action"
-                                disabled={ledBusy}
-                                onClick={() => handleLedCommand({ power: true })}
-                            >
-                                Power ON
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-secondary-action"
-                                disabled={ledBusy}
-                                onClick={() => handleLedCommand({ power: false })}
-                            >
-                                Power OFF
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-refresh"
-                                disabled={ledBusy}
-                                onClick={() => handleLedCommand({ preset: 'grow' })}
-                            >
-                                Grow Spectrum (Purple)
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-refresh"
-                                disabled={ledBusy}
-                                onClick={() => handleLedCommand({ preset: 'veg' })}
-                            >
-                                Veg Spectrum (Blue)
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-refresh"
-                                disabled={ledBusy}
-                                onClick={() => handleLedCommand({ preset: 'bloom' })}
-                            >
-                                Bloom Spectrum (Red)
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-refresh"
-                                disabled={ledBusy}
-                                onClick={() => handleLedCommand({ preset: 'white' })}
-                            >
-                                Daylight White
-                            </button>
-                        </div>
-
-                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', marginTop: '6px' }}>
-                            <label htmlFor="led-color-picker" style={{ fontSize: '13px', fontWeight: 700 }}>
-                                Custom Color:
-                            </label>
-                            <input
-                                id="led-color-picker"
-                                type="color"
-                                value={ledColor}
-                                onChange={(e) => setLedColor(e.target.value)}
-                                style={{ width: '48px', height: '36px', border: '1px solid #cbd5e1', padding: '2px', cursor: 'pointer' }}
-                            />
-                            <label htmlFor="led-brightness-slider" style={{ fontSize: '13px', fontWeight: 700 }}>
-                                Brightness ({Math.round((ledBrightness / 255) * 100)}%):
-                            </label>
-                            <input
-                                id="led-brightness-slider"
-                                type="range"
-                                min="10"
-                                max="255"
-                                value={ledBrightness}
-                                onChange={(e) => setLedBrightness(Number(e.target.value))}
-                            />
-                            <button
-                                type="button"
-                                className="btn-primary-action"
-                                disabled={ledBusy}
-                                onClick={() =>
-                                    handleLedCommand({
-                                        power: true,
-                                        rgb: hexToRgbArray(ledColor),
-                                        brightness: ledBrightness
-                                    })
-                                }
-                            >
-                                Apply Color &amp; Brightness
-                            </button>
-                        </div>
+                    <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+                        <button
+                            type="button"
+                            className="btn-primary-action"
+                            disabled={ledBusy}
+                            onClick={() => handleLedPower(true)}
+                            style={{ minWidth: '160px' }}
+                        >
+                            {ledBusy ? 'Sending...' : 'Turn Light ON'}
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-secondary-action"
+                            disabled={ledBusy}
+                            onClick={() => handleLedPower(false)}
+                            style={{ minWidth: '160px' }}
+                        >
+                            {ledBusy ? 'Sending...' : 'Turn Light OFF'}
+                        </button>
                     </div>
                 </section>
             </div>
