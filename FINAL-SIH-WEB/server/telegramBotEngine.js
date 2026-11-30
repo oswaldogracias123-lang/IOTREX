@@ -29,6 +29,11 @@ export const MAIN_KEYBOARD = {
 export const CONTROLS_KEYBOARD = {
     inline_keyboard: [
         [
+            { text: '💡 Light ON', callback_data: 'act_light_on' },
+            { text: 'Light OFF', callback_data: 'act_light_off' },
+            { text: '🔄 Auto', callback_data: 'act_light_auto' }
+        ],
+        [
             { text: '💧 Pump ON', callback_data: 'act_pump_on' },
             { text: 'Pump OFF', callback_data: 'act_pump_off' },
             { text: '🔄 Auto', callback_data: 'act_pump_auto' }
@@ -138,6 +143,8 @@ export async function handleTelegramMessage(chatId, userText = '', userMeta = {}
 
     // 4. Direct device toggles (e.g. "/pump on", "pump auto", "/filter off")
     const actuatorMap = {
+        '/light': 'grow_lights',
+        'light': 'grow_lights',
         '/pump': 'water_pump',
         'pump': 'water_pump',
         '/filter': 'filter_unit',
@@ -232,6 +239,7 @@ export async function handleTelegramCallback(chatId, callbackQueryId, callbackDa
         const [devKey, stateVal = 'AUTO'] = rawAction.split('_');
 
         const devMap = {
+            light: 'grow_lights',
             pump: 'water_pump',
             filter: 'filter_unit',
             fan: 'exhaust_fan',

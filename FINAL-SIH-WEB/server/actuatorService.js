@@ -215,6 +215,7 @@ export async function formatActuatorReport(format = 'HTML') {
 
     const getActuator = (type) => controls.find(c => c.actuator_type === type) || { current_state: 'OFF', control_mode: 'AUTOMATIC' };
 
+    const light = getActuator('grow_lights');
     const pump = getActuator('water_pump');
     const filter = getActuator('filter_unit');
     const fan = getActuator('exhaust_fan');
@@ -224,6 +225,7 @@ export async function formatActuatorReport(format = 'HTML') {
         return (
             `🎛️ <b>[IOTrex Relay & Actuator Telemetry]</b>\n` +
             `⏱️ <i>Updated: ${time}</i>\n\n` +
+            `💡 <b>GROW LIGHT:</b> ${getIcon(light.current_state)} (${getMode(light.control_mode)})\n` +
             `💧 <b>DC WATER PUMP:</b> ${getIcon(pump.current_state)} (${getMode(pump.control_mode)})\n` +
             `🧪 <b>WATER FILTRATION:</b> ${getIcon(filter.current_state)} (${getMode(filter.control_mode)})\n` +
             `💨 <b>EXHAUST & AIR FILTER:</b> ${getIcon(fan.current_state)} (${getMode(fan.control_mode)})\n` +
