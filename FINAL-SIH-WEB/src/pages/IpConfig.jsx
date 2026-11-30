@@ -32,9 +32,11 @@ const IpConfig = () => {
     // Pipeline Test State
     const [testStatus, setTestStatus] = useState('');
 
-    // SP621E Grow Light State (ON / OFF / AUTO via Raspberry Pi)
+    // SP621E Grow Light State (ON / OFF / AUTO + Colors only on /ipconfig)
     const [ledBusy, setLedBusy] = useState(false);
     const [ledMode, setLedMode] = useState('AUTO');
+    const [ledColor, setLedColor] = useState('#ff00b4');
+    const [ledBrightness, setLedBrightness] = useState(255);
     const [ledFeedback, setLedFeedback] = useState(null);
 
     // Fetch initial status from backend on mount
@@ -217,6 +219,38 @@ const IpConfig = () => {
         } finally {
             setLedBusy(false);
         }
+    };
+
+    const handleLedColor = async (payload, label) => {
+        setLedBusy(true);
+        setLedFeedback(null);
+        try {
+            const res = await fetch('/api/pi/led/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setLedMode('ON');
+                setLedFeedback({ type: 'success', message: label || 'Color updated.' });
+            } else {
+                setLedFeedback({ type: 'error', message: data.message || data.error || 'Failed to update color.' });
+            }
+        } catch (err) {
+            setLedFeedback({ type: 'error', message: `Color error: ${err.message}` });
+        } finally {
+            setLedBusy(false);
+        }
+    };
+
+    const hexToRgb = (hex) => {
+        const clean = hex.replace('#', '');
+        return [
+            parseInt(clean.slice(0, 2), 16),
+            parseInt(clean.slice(2, 4), 16),
+            parseInt(clean.slice(4, 6), 16)
+        ];
     };
 
     const activeModeId = systemMode?.activeMode || 'MODE_3_RASPBERRY_PI_WIFI';
@@ -471,10 +505,10 @@ const IpConfig = () => {
 
                 </div>
 
-                {/* Grow Light Control (ON / OFF / AUTO — Low Lux Auto-Trigger) */}
+                {/* Grow Light Control (ON / OFF / AUTO + Colors — Only on /ipconfig) */}
                 <section className="config-card" style={{ marginTop: '30px' }}>
                     <div className="card-top">
-                        <h2>Grow Light Control (ON / OFF / AUTO)</h2>
+                        <h2>Grow Light Control (ON / OFF / AUTO &amp; Colors)</h2>
                         <span className="service-tag active">MODE: {ledMode}</span>
                     </div>
                     <p className="card-desc">
@@ -487,34 +521,104 @@ const IpConfig = () => {
                         </div>
                     )}
 
-                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                        <button
-                            type="button"
-                            className="btn-primary-action"
-                            disabled={ledBusy}
-                            onClick={() => handleGrowLightMode('ON')}
-                            style={{ minWidth: '140px' }}
-                        >
-                            Turn ON
-                        </button>
-                        <button
-                            type="button"
-                            className="btn-secondary-action"
-                            disabled={ledBusy}
-                            onClick={() => handleGrowLightMode('OFF')}
-                            style={{ minWidth: '140px' }}
-                        >
-                            Turn OFF
-                        </button>
-                        <button
-                            type="button"
-                            className="btn-refresh"
-                            disabled={ledBusy}
-                            onClick={() => handleGrowLightMode('AUTO')}
-                            style={{ minWidth: '170px', padding: '12px 18px', fontWeight: 700 }}
-                        >
-                            AUTO (Low Lux &lt; 300)
-                        </button>
+                    <div className="wifi-form">
+                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                className="btn-primary-action"
+                                disabled={ledBusy}
+                                onClick={() => handleGrowLightMode('ON')}
+                                style={{ minWidth: '140px' }}
+                            >
+                                Turn ON
+                            </button>
+                            <button
+                                type="button"
+                                className="btn-secondary-action"
+                                disabled={ledBusy}
+                                onClick={() => handleGrowLightMode('OFF')}
+                                style={{ minWidth: '140px' }}
+                            >
+                                Turn OFF
+                            </button>
+                            <button
+                                type="button"
+                                className="btn-refresh"
+                                disabled={ledBusy}
+                                onClick={() => handleGrowLightMode('AUTO')}
+                                style={{ minWidth: '170px', padding: '12px 18px', fontWeight: 700 }}
+                            >
+                                AUTO (Low Lux &lt; 300)
+                            </button>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                            {[
+                                { id: 'grow', label: 'Grow Purple', bg: '#d90098', color: '#ffffff' },
+                                { id: 'veg', label: 'Veg Blue', bg: '#2563eb', color: '#ffffff' },
+                                { id: 'bloom', label: 'Bloom Red', bg: '#dc2626', color: '#ffffff' },
+                                { id: 'white', label: 'Daylight White', bg: '#f8fafc', color: '#0f172a' },
+                                { id: 'warm', label: 'Warm White', bg: '#f59e0b', color: '#0f172a' },
+                                { id: 'green', label: 'Green', bg: '#16a34a', color: '#ffffff' },
+                                { id: 'blue', label: 'Deep Blue', bg: '#1d4ed8', color: '#ffffff' }
+                            ].map((c) => (
+                                <button
+                                    key={c.id}
+                                    type="button"
+                                    disabled={ledBusy}
+                                    onClick={() => handleLedColor({ preset: c.id }, `Color set to ${c.label}`)}
+                                    style={{
+                                        background: c.bg,
+                                        color: c.color,
+                                        border: '1px solid #cbd5e1',
+                                        borderRadius: 0,
+                                        padding: '9px 14px',
+                                        fontSize: '13px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    {c.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px', marginTop: '4px' }}>
+                            <label htmlFor="led-color-picker" style={{ fontSize: '13px', fontWeight: 700 }}>
+                                Custom Color:
+                            </label>
+                            <input
+                                id="led-color-picker"
+                                type="color"
+                                value={ledColor}
+                                onChange={(e) => setLedColor(e.target.value)}
+                                style={{ width: '48px', height: '36px', border: '1px solid #cbd5e1', padding: '2px', cursor: 'pointer' }}
+                            />
+                            <label htmlFor="led-brightness-slider" style={{ fontSize: '13px', fontWeight: 700 }}>
+                                Brightness ({Math.round((ledBrightness / 255) * 100)}%):
+                            </label>
+                            <input
+                                id="led-brightness-slider"
+                                type="range"
+                                min="10"
+                                max="255"
+                                value={ledBrightness}
+                                onChange={(e) => setLedBrightness(Number(e.target.value))}
+                            />
+                            <button
+                                type="button"
+                                className="btn-primary-action"
+                                disabled={ledBusy}
+                                onClick={() =>
+                                    handleLedColor(
+                                        { power: true, rgb: hexToRgb(ledColor), brightness: ledBrightness },
+                                        `Applied custom color ${ledColor} (${Math.round((ledBrightness / 255) * 100)}%)`
+                                    )
+                                }
+                            >
+                                Apply Color
+                            </button>
+                        </div>
                     </div>
                 </section>
             </div>
