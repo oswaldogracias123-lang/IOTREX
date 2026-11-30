@@ -42,6 +42,18 @@ export async function evaluateAutoGrowLight(luxValue) {
                 { upsert: true }
             );
             await queueSp621ePower(shouldBeOn);
+            import('./ntfyService.js')
+                .then(({ sendNtfyAlert }) =>
+                    sendNtfyAlert({
+                        title: shouldBeOn ? 'IOTREX: Grow Light Turned ON (Low Lux)' : 'IOTREX: Grow Light Turned OFF',
+                        message: `Ambient light is ${luxValue} lux. Grow Light switched ${targetState} automatically.`,
+                        priority: 'default',
+                        tags: ['bulb'],
+                        cooldownKey: `auto_light_${targetState}`,
+                        cooldownMs: 300000
+                    })
+                )
+                .catch(() => {});
             console.log(`💡 [AUTO Grow Light] Lux=${luxValue} (<${LOW_LUX_THRESHOLD}) ➔ SP621E ${targetState}`);
         }
         return targetState;

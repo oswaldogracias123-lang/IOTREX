@@ -39,6 +39,11 @@ const IpConfig = () => {
     const [ledMode, setLedMode] = useState('AUTO');
     const [ledFeedback, setLedFeedback] = useState(null);
 
+    // Free Android Push Alerts (ntfy.sh) State
+    const [ntfyTopic, setNtfyTopic] = useState('iotrex-farm-alerts');
+    const [ntfyBusy, setNtfyBusy] = useState(false);
+    const [ntfyFeedback, setNtfyFeedback] = useState(null);
+
     // Fetch initial status from backend on mount
     useEffect(() => {
         let isMounted = true;
@@ -280,6 +285,35 @@ const IpConfig = () => {
             setLedFeedback({ type: 'error', message: `Color error: ${err.message}` });
         } finally {
             setLedBusy(false);
+        }
+    };
+
+    const handleSendNtfyTest = async () => {
+        setNtfyBusy(true);
+        setNtfyFeedback(null);
+        try {
+            const res = await fetch('/api/pi/ntfy/test', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    topic: ntfyTopic.trim() || 'iotrex-farm-alerts',
+                    title: 'IOTREX Free Android Alert',
+                    message: 'Live lock-screen alert from IOTREX — zero SMS cost, works on any Android phone!'
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setNtfyFeedback({
+                    type: 'success',
+                    message: `Alert delivered to ntfy.sh/${data.topic}! Open the free ntfy app on Android and subscribe to "${data.topic}".`
+                });
+            } else {
+                setNtfyFeedback({ type: 'error', message: data.error || 'Failed to send ntfy alert.' });
+            }
+        } catch (err) {
+            setNtfyFeedback({ type: 'error', message: `Alert error: ${err.message}` });
+        } finally {
+            setNtfyBusy(false);
         }
     };
 
@@ -641,6 +675,71 @@ const IpConfig = () => {
                         >
                             Blue
                         </button>
+                    </div>
+                </section>
+
+                {/* Free Farmer Alerts: Telegram (@IOTrex_bot) + ntfy.sh Android Lock-Screen Push */}
+                <section className="config-card" style={{ marginTop: '30px' }}>
+                    <div className="card-top">
+                        <h2>Free Farmer Alerts (Telegram + Android ntfy.sh)</h2>
+                        <span className="service-tag active">100% FREE · ZERO SMS COST</span>
+                    </div>
+                    <p className="card-desc">
+                        Two-way farmer control in English, Hindi, and Marathi via <b>@IOTrex_bot</b> on Telegram, plus free Android lock-screen alerts via the <b>ntfy</b> app (no WhatsApp Business or SMS credits required).
+                    </p>
+
+                    {ntfyFeedback && (
+                        <div className={`feedback-alert ${ntfyFeedback.type}`}>
+                            {ntfyFeedback.message}
+                        </div>
+                    )}
+
+                    <div className="wifi-form">
+                        <div className="form-field">
+                            <label htmlFor="ntfy-topic-input">Android ntfy.sh Topic Name</label>
+                            <div className="input-group">
+                                <input
+                                    id="ntfy-topic-input"
+                                    type="text"
+                                    value={ntfyTopic}
+                                    onChange={(e) => setNtfyTopic(e.target.value)}
+                                    placeholder="iotrex-farm-alerts"
+                                    disabled={ntfyBusy}
+                                />
+                                <button
+                                    type="button"
+                                    className="btn-primary-action"
+                                    onClick={handleSendNtfyTest}
+                                    disabled={ntfyBusy}
+                                >
+                                    {ntfyBusy ? 'Sending...' : 'Send Test Android Alert'}
+                                </button>
+                            </div>
+                            <span className="form-help-text">
+                                Install the free &quot;ntfy&quot; app from Play Store, tap +, and enter topic: <b>{ntfyTopic || 'iotrex-farm-alerts'}</b>
+                            </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                            <a
+                                href="https://t.me/IOTrex_bot"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-secondary-action"
+                                style={{ textDecoration: 'none', display: 'inline-block' }}
+                            >
+                                Open @IOTrex_bot on Telegram
+                            </a>
+                            <a
+                                href={`https://ntfy.sh/${encodeURIComponent(ntfyTopic || 'iotrex-farm-alerts')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-refresh"
+                                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', padding: '10px 16px' }}
+                            >
+                                View Live ntfy.sh Feed
+                            </a>
+                        </div>
                     </div>
                 </section>
             </div>

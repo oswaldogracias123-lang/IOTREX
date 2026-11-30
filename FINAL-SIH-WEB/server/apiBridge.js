@@ -2539,6 +2539,40 @@ export function createApiMiddleware() {
                 return;
             }
 
+            // Free Android Lock-Screen Push Alerts (ntfy.sh — Zero SMS Cost)
+            if (pathname === '/api/pi/ntfy/config' && req.method === 'GET') {
+                const { getNtfyTopic } = await import('./ntfyService.js');
+                const topic = getNtfyTopic();
+                return sendJson(200, {
+                    success: true,
+                    topic,
+                    subscribeUrl: `https://ntfy.sh/${topic}`
+                });
+            }
+
+            if (pathname === '/api/pi/ntfy/test' && req.method === 'POST') {
+                let body = '';
+                req.on('data', c => { body += c; });
+                req.on('end', async () => {
+                    try {
+                        const parsed = JSON.parse(body || '{}');
+                        const { sendNtfyAlert, getNtfyTopic } = await import('./ntfyService.js');
+                        const topic = (parsed.topic || getNtfyTopic()).trim();
+                        const result = await sendNtfyAlert({
+                            topic,
+                            title: parsed.title || 'IOTREX Farm Alert',
+                            message: parsed.message || 'Test lock-screen alert from IOTREX — zero SMS cost!',
+                            priority: 'high',
+                            tags: ['seedling', 'bell']
+                        });
+                        return sendJson(result.success ? 200 : 500, result);
+                    } catch (e) {
+                        return sendJson(400, { success: false, message: e.message });
+                    }
+                });
+                return;
+            }
+
             if ((pathname === '/data' || pathname === '/api/sensor/data' || pathname === '/api/data/sensor') && req.method === 'GET') {
                 const { getDynamicTelemetry } = await import('./telemetryPipeline.js');
                 const telemetryResult = await getDynamicTelemetry();
