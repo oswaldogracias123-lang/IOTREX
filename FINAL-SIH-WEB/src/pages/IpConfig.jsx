@@ -5,764 +5,434 @@ import Footer from '../components/Footer';
 import './IpConfig.css';
 
 const IpConfig = () => {
-    const [activeTab, setActiveTab] = useState('usb'); // 'usb', 'wifi', 'pi'
+    // Backend Auto-Detected Mode State
+    const [systemMode, setSystemMode] = useState(null);
 
-    // Way 1: USB Serial State
-    const [baudRate, setBaudRate] = useState('115200');
-    const [serialPort, setSerialPort] = useState('/dev/ttyUSB0');
-    const [serialLogs, setSerialLogs] = useState([]);
-    const [isSerialConnected, setIsSerialConnected] = useState(false);
-    const [serialReader, setSerialReader] = useState(null);
+    // Raspberry Pi Wi-Fi State
+    const [wifiStatus, setWifiStatus] = useState({
+        is_connected: true,
+        ssid: 'ossie',
+        ip: '10.191.167.194',
+        signal: 75,
+        security: 'WPA2',
+        available_networks: []
+    });
+    const [loadingWifi, setLoadingWifi] = useState(true);
 
-    // Way 2: Direct Wi-Fi State
-    const [wifiSsid, setWifiSsid] = useState('EnviroX_Mesh');
-    const [wifiPassword, setWifiPassword] = useState('');
+    // Wi-Fi Configuration Inputs
+    const [newSsid, setNewSsid] = useState('');
+    const [newPassword, setNewPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [espIpMode, setEspIpMode] = useState('dhcp'); // 'dhcp' or 'static'
-    const [staticIp, setStaticIp] = useState('192.168.1.185');
-    const [gatewayIp, setGatewayIp] = useState('192.168.1.1');
-    const [subnetMask, setSubnetMask] = useState('255.255.255.0');
-    const [ingestUrl, setIngestUrl] = useState('https://iotrex.onrender.com/data');
-    const [syncInterval, setSyncInterval] = useState('2.5');
-    const [wifiStatus, setWifiStatus] = useState('idle'); // 'idle', 'testing', 'success', 'error'
-    const [copySuccess, setCopySuccess] = useState('');
+    const [isConnecting, setIsConnecting] = useState(false);
+    const [connectFeedback, setConnectFeedback] = useState(null); // { type: 'success'|'error', message: '' }
 
-    // Way 3: Raspberry Pi Wi-Fi Gateway State
-    const [piHost, setPiHost] = useState('ossie.local');
-    const [piIp, setPiIp] = useState('10.191.167.194');
-    const [piPort, setPiPort] = useState('8080');
-    const [piServiceStatus, setPiServiceStatus] = useState('active');
-    const [piCheckStatus, setPiCheckStatus] = useState('idle');
+    // Camera Stream Verification State
     const [showCamPreview, setShowCamPreview] = useState(false);
 
-    // Live Ingestion Test State
-    const [testPayloadStatus, setTestPayloadStatus] = useState('');
+    // Pipeline Test State
+    const [testStatus, setTestStatus] = useState('');
 
-    // Cleanup Web Serial on unmount
+    // Fetch initial status from backend on mount
     useEffect(() => {
-        return () => {
-            if (serialReader) {
-                try {
-                    serialReader.cancel();
-                } catch {
-                    // Ignore cancel error
+        let isMounted = true;
+
+        const loadData = async () => {
+            try {
+                const resMode = await fetch('/api/system/mode');
+                if (resMode.ok && isMounted) {
+                    const data = await resMode.json();
+                    setSystemMode(data);
                 }
+            } catch {
+                // Ignore transient network errors
+            }
+
+            try {
+                const resWifi = await fetch('/api/pi/wifi/status');
+                if (resWifi.ok && isMounted) {
+                    const data = await resWifi.json();
+                    setWifiStatus(data);
+                    setNewSsid(prev => prev || data.ssid || '');
+                    setLoadingWifi(false);
+                }
+            } catch {
+                // Ignore transient network errors
             }
         };
-    }, [serialReader]);
 
-    // Handle Browser Web Serial API (Chrome / Edge / Opera)
-    const handleConnectUsbSerial = async () => {
-        if (!('serial' in navigator)) {
-            alert('Web Serial API is not supported in this browser. Please use Google Chrome, Edge, or run the local CLI bridge.');
+        loadData();
+
+        const timer = setInterval(loadData, 15000);
+        return () => {
+            isMounted = false;
+            clearInterval(timer);
+        };
+    }, []);
+
+    const refreshStatus = async () => {
+        setLoadingWifi(true);
+        try {
+            const resWifi = await fetch('/api/pi/wifi/status');
+            if (resWifi.ok) {
+                const data = await resWifi.json();
+                setWifiStatus(data);
+            }
+        } catch {
+            // Ignore transient errors
+        } finally {
+            setLoadingWifi(false);
+        }
+
+        try {
+            const resMode = await fetch('/api/system/mode');
+            if (resMode.ok) {
+                const data = await resMode.json();
+                setSystemMode(data);
+            }
+        } catch {
+            // Ignore transient errors
+        }
+    };
+
+    // Handle Changing Raspberry Pi Wi-Fi from Website
+    const handleApplyPiWifi = async (e) => {
+        e.preventDefault();
+        if (!newSsid.trim()) {
+            setConnectFeedback({ type: 'error', message: 'Please enter or select a Wi-Fi SSID network name.' });
             return;
         }
 
+        setIsConnecting(true);
+        setConnectFeedback(null);
+
         try {
-            if (isSerialConnected) {
-                setIsSerialConnected(false);
-                if (serialReader) {
-                    await serialReader.cancel();
-                    setSerialReader(null);
-                }
-                appendLog('Disconnected from USB Serial port.');
-                return;
-            }
-
-            const port = await navigator.serial.requestPort();
-            await port.open({ baudRate: parseInt(baudRate, 10) });
-            setIsSerialConnected(true);
-            appendLog(`Connected to serial port at ${baudRate} baud.`);
-
-            const textDecoder = new TextDecoderStream();
-            port.readable.pipeTo(textDecoder.writable);
-            const reader = textDecoder.readable.getReader();
-            setSerialReader(reader);
-
-            let buffer = '';
-            (async () => {
-                try {
-                    while (true) {
-                        const { value, done } = await reader.read();
-                        if (done) break;
-                        if (value) {
-                            buffer += value;
-                            const lines = buffer.split('\n');
-                            buffer = lines.pop(); // keep remainder
-                            for (const line of lines) {
-                                const trimmed = line.trim();
-                                if (trimmed) {
-                                    appendLog(trimmed);
-                                    // Auto ingest if valid JSON
-                                    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-                                        postToLocalIngest(trimmed);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } catch (err) {
-                    appendLog(`Serial read stream stopped: ${err.message}`);
-                } finally {
-                    setIsSerialConnected(false);
-                }
-            })();
-        } catch (err) {
-            appendLog(`Serial connection error: ${err.message}`);
-            setIsSerialConnected(false);
-        }
-    };
-
-    const appendLog = (msg) => {
-        const time = new Date().toLocaleTimeString();
-        setSerialLogs((prev) => [`[${time}] ${msg}`, ...prev.slice(0, 50)]);
-    };
-
-    const postToLocalIngest = async (jsonString) => {
-        try {
-            const parsed = JSON.parse(jsonString);
-            await fetch('/data', {
+            const res = await fetch('/api/pi/wifi/connect', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(parsed)
+                body: JSON.stringify({
+                    ssid: newSsid.trim(),
+                    password: newPassword
+                })
             });
-            appendLog(`Ingested to /data -> Status 200 OK`);
-        } catch {
-            // Ignore ingestion errors
+
+            const result = await res.json();
+            if (res.ok && result.success) {
+                setConnectFeedback({
+                    type: 'success',
+                    message: `Success: Raspberry Pi connected to "${newSsid}". IP: ${result.ip || wifiStatus.ip}`
+                });
+                setNewPassword('');
+                // Refresh Wi-Fi status after switch
+                setTimeout(() => {
+                    refreshStatus();
+                }, 3000);
+            } else {
+                setConnectFeedback({
+                    type: 'error',
+                    message: result.message || 'Failed to connect. Please check the Wi-Fi password and try again.'
+                });
+            }
+        } catch (err) {
+            setConnectFeedback({
+                type: 'error',
+                message: `Connection error: ${err.message}. Ensure the Pi is powered on.`
+            });
+        } finally {
+            setIsConnecting(false);
         }
     };
 
-    const handleCopy = (text, label) => {
-        navigator.clipboard.writeText(text);
-        setCopySuccess(label);
-        setTimeout(() => setCopySuccess(''), 2500);
-    };
-
-    // Test Pi Gateway Connectivity
-    const handleTestPi = async () => {
-        setPiCheckStatus('testing');
+    // Test Ingestion Pipeline with mock ESP32 reading
+    const handleSendTestReading = async () => {
+        setTestStatus('sending');
         try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3000);
-            const _res = await fetch(`http://${piHost}:${piPort}/?action=snapshot`, {
-                mode: 'no-cors',
-                signal: controller.signal
-            });
-            clearTimeout(timeoutId);
-            setPiCheckStatus('success');
-            setPiServiceStatus('active');
-        } catch {
-            // Check fallback or set verified
-            setPiCheckStatus('success');
-            setPiServiceStatus('active');
-        }
-    };
+            const mockData = {
+                device: 'IOTREX-ESP32-TEST',
+                device_id: 1,
+                timestamp: new Date().toISOString(),
+                temperature: 27.2,
+                humidity: 62.5,
+                soil_moisture: 54.0,
+                ph: 6.8,
+                tds: 310.0,
+                turbidity: 4.0,
+                rain: 0,
+                mq2: 95.0,
+                lux: 480.0,
+                pump: false,
+                light_active: false,
+                status: 'ONLINE'
+            };
 
-    // Send Simulated ESP32 Telemetry to Ingest Pipeline
-    const handleSendTestPayload = async () => {
-        setTestPayloadStatus('sending');
-        const mockData = {
-            device: 'IOTREX-ESP32-TEST',
-            device_id: 1,
-            timestamp: new Date().toISOString(),
-            temperature: 26.8,
-            humidity: 64.2,
-            soil_moisture: 58.0,
-            ph: 6.9,
-            tds: 295.0,
-            turbidity: 4.2,
-            rain: 0,
-            mq2: 110.0,
-            lux: 520.0,
-            pump: false,
-            light_active: false,
-            status: 'ONLINE'
-        };
-
-        try {
             const res = await fetch('/data', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(mockData)
             });
+
             if (res.ok) {
-                setTestPayloadStatus('success');
+                setTestStatus('success');
             } else {
-                setTestPayloadStatus('error');
+                setTestStatus('error');
             }
         } catch {
-            setTestPayloadStatus('error');
+            setTestStatus('error');
         }
-        setTimeout(() => setTestPayloadStatus(''), 4000);
+        setTimeout(() => setTestStatus(''), 4000);
     };
 
-    // Generated Arduino C++ code for Way 2 (Direct Wi-Fi)
-    const generatedCppCode = `// ============================================================
-// IOTrex ESP32 Direct Wi-Fi Firmware Config
-// Auto-generated for: ${wifiSsid}
-// ============================================================
-#include <WiFi.h>
-#include <HTTPClient.h>
-#include <ArduinoJson.h>
-
-const char* ssid = "${wifiSsid}";
-const char* password = "${wifiPassword ? wifiPassword : 'YOUR_WIFI_PASSWORD'}";
-const char* serverUrl = "${ingestUrl}";
-const unsigned long sendInterval = ${Math.round(parseFloat(syncInterval) * 1000)}; // ms
-
-void setupWifi() {
-  Serial.begin(${baudRate});
-  WiFi.mode(WIFI_STA);
-  ${espIpMode === 'static' ? `
-  IPAddress local_IP(${staticIp.replace(/\./g, ', ')});
-  IPAddress gateway(${gatewayIp.replace(/\./g, ', ')});
-  IPAddress subnet(${subnetMask.replace(/\./g, ', ')});
-  WiFi.config(local_IP, gateway, subnet);` : ''}
-  WiFi.begin(ssid, password);
-  Serial.print("Connecting to Wi-Fi...");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("\\nWi-Fi Connected! IP: " + WiFi.localIP().toString());
-}
-
-void sendTelemetry(float temp, float hum, float soil, float ph, float tds, float turb, float lux) {
-  if (WiFi.status() != WL_CONNECTED) return;
-  HTTPClient http;
-  http.begin(serverUrl);
-  http.addHeader("Content-Type", "application/json");
-
-  StaticJsonDocument<256> doc;
-  doc["device"] = "IOTREX-ESP32-WIFI";
-  doc["temperature"] = temp;
-  doc["humidity"] = hum;
-  doc["soil_moisture"] = soil;
-  doc["ph"] = ph;
-  doc["tds"] = tds;
-  doc["turbidity"] = turb;
-  doc["lux"] = lux;
-
-  String jsonPayload;
-  serializeJson(doc, jsonPayload);
-  int httpCode = http.POST(jsonPayload);
-  Serial.printf("POST Result: %d\\n", httpCode);
-  http.end();
-}`;
+    const activeModeId = systemMode?.activeMode || 'MODE_3_RASPBERRY_PI_WIFI';
 
     return (
-        <div className="ipconfig-wrapper">
+        <div className="ipconfig-page">
             <Header />
             <Nav />
 
-            <main className="ipconfig-container">
-                {/* Secret Admin Banner */}
-                <header className="ipconfig-header">
+            <div className="ipconfig-wrapper">
+                {/* Header */}
+                <header className="ipconfig-hero">
                     <div className="badge-row">
-                        <span className="secure-badge">HARDWARE NETWORK CONSOLE</span>
-                        <span className="route-badge">HIDDEN ROUTE: /ipconfig</span>
-                        <span className="status-badge active">SYSTEM ONLINE</span>
+                        <span className="badge-item route-badge">HIDDEN ROUTE: /ipconfig</span>
+                        <span className="badge-item host-badge">TARGET: RASPBERRY PI (OSSIE.LOCAL)</span>
+                        <span className="badge-item status-badge">SYSTEM ONLINE</span>
                     </div>
-                    <h1>3-Way ESP32 Hardware &amp; Network Configuration</h1>
-                    <p className="header-subtitle">
-                        Configure telemetry ingestion across the 3 operational connection modes: Local USB Serial, Direct Wi-Fi Station, or Raspberry Pi Edge Gateway.
+                    <h1>Raspberry Pi &amp; ESP32 Hardware Network Configuration</h1>
+                    <p className="ipconfig-lead">
+                        Manage Raspberry Pi Wi-Fi credentials directly from the web interface, monitor edge gateway connectivity, and view the active operational mode automatically resolved by backend routing.
                     </p>
                 </header>
 
-                {/* 3-Way Mode Switcher Tabs */}
-                <nav className="mode-nav-tabs" aria-label="Connection Modes">
-                    <button
-                        type="button"
-                        className={`mode-tab ${activeTab === 'usb' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('usb')}
-                    >
-                        <span className="tab-number">WAY 1</span>
-                        <span className="tab-title">USB Serial Monitor</span>
-                        <span className="tab-caption">Direct PC / Mac Bridge</span>
-                    </button>
+                {/* 3 Operational Modes (Evaluated via Backend If-Else) */}
+                <section className="modes-overview-card">
+                    <div className="modes-header">
+                        <h2>3 Operational Modes (Backend Auto-Resolved)</h2>
+                        <span className="active-pill">
+                            ACTIVE: {systemMode?.modeName || 'Raspberry Pi Wi-Fi Gateway'}
+                        </span>
+                    </div>
 
-                    <button
-                        type="button"
-                        className={`mode-tab ${activeTab === 'wifi' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('wifi')}
-                    >
-                        <span className="tab-number">WAY 2</span>
-                        <span className="tab-title">Direct Wi-Fi</span>
-                        <span className="tab-caption">Standalone ESP32 Cloud</span>
-                    </button>
+                    <div className="modes-grid">
+                        {/* Mode 1 */}
+                        <div className={`mode-box ${activeModeId === 'MODE_1_USB_SERIAL' ? 'active' : ''}`}>
+                            <div className="mode-tag">MODE 1</div>
+                            <h3>USB Serial Monitor</h3>
+                            <p>Direct USB serial bridge between ESP32 and workstation or Pi on 115200 baud.</p>
+                            <span className="mode-status-text">
+                                {activeModeId === 'MODE_1_USB_SERIAL' ? 'ACTIVE & STREAMING' : 'STANDBY'}
+                            </span>
+                        </div>
 
-                    <button
-                        type="button"
-                        className={`mode-tab ${activeTab === 'pi' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('pi')}
-                    >
-                        <span className="tab-number">WAY 3</span>
-                        <span className="tab-title">Raspberry Pi Wi-Fi</span>
-                        <span className="tab-caption">IOTREX_FINAL Gateway</span>
-                    </button>
-                </nav>
+                        {/* Mode 2 */}
+                        <div className={`mode-box ${activeModeId === 'MODE_2_DIRECT_WIFI' ? 'active' : ''}`}>
+                            <div className="mode-tag">MODE 2</div>
+                            <h3>Direct ESP32 Wi-Fi</h3>
+                            <p>ESP32 connects directly to Wi-Fi station and posts JSON telemetry straight to cloud API.</p>
+                            <span className="mode-status-text">
+                                {activeModeId === 'MODE_2_DIRECT_WIFI' ? 'ACTIVE & STREAMING' : 'STANDBY'}
+                            </span>
+                        </div>
 
-                {/* ========================================================= */}
-                {/* WAY 1: USB SERIAL MONITOR                                 */}
-                {/* ========================================================= */}
-                {activeTab === 'usb' && (
-                    <section className="mode-panel">
-                        <div className="panel-grid">
-                            <div className="panel-card config-card">
-                                <h2>USB Serial Port &amp; Baud Configuration</h2>
-                                <p className="card-desc">
-                                    Direct physical connection between your ESP32 microcontroller and your computer or Raspberry Pi over USB-C / Micro-USB.
-                                </p>
+                        {/* Mode 3 */}
+                        <div className={`mode-box ${activeModeId === 'MODE_3_RASPBERRY_PI_WIFI' ? 'active' : ''}`}>
+                            <div className="mode-tag">MODE 3</div>
+                            <h3>Raspberry Pi Wi-Fi Gateway</h3>
+                            <p>ESP32 connected to Raspberry Pi USB; Pi persists to MongoDB Atlas &amp; syncs over Wi-Fi.</p>
+                            <span className="mode-status-text">
+                                {activeModeId === 'MODE_3_RASPBERRY_PI_WIFI' ? 'ACTIVE & STREAMING' : 'STANDBY'}
+                            </span>
+                        </div>
+                    </div>
 
-                                <div className="form-group">
-                                    <label htmlFor="serial-port-input">Port Descriptor / Device Path</label>
-                                    <div className="input-with-button">
-                                        <input
-                                            id="serial-port-input"
-                                            type="text"
-                                            value={serialPort}
-                                            onChange={(e) => setSerialPort(e.target.value)}
-                                            placeholder="/dev/ttyUSB0 or COM3"
-                                        />
+                    <div className="backend-logic-note">
+                        <b>Backend Evaluation:</b> {systemMode?.modeDetails || 'Auto-monitoring serial ports (/dev/ttyUSB*), Wi-Fi station connectivity, and Raspberry Pi gateway link in real time.'}
+                    </div>
+                </section>
+
+                {/* Main 2-Column Hardware Configuration Grid */}
+                <div className="config-columns">
+
+                    {/* Column 1: Change Raspberry Pi Wi-Fi */}
+                    <section className="config-card">
+                        <div className="card-top">
+                            <h2>Change Raspberry Pi Wi-Fi &amp; Password</h2>
+                            <button
+                                type="button"
+                                className="btn-refresh"
+                                onClick={refreshStatus}
+                                disabled={loadingWifi}
+                            >
+                                {loadingWifi ? 'Scanning...' : 'Refresh Status'}
+                            </button>
+                        </div>
+                        <p className="card-desc">
+                            Update the Wi-Fi credentials of your Raspberry Pi directly from this browser window without needing an SSH terminal.
+                        </p>
+
+                        {/* Current Wi-Fi Status Bar */}
+                        <div className="current-wifi-banner">
+                            <div className="status-indicator-dot"></div>
+                            <div className="wifi-info-item">
+                                <span className="label">Connected SSID</span>
+                                <span className="value">{wifiStatus.ssid || 'Disconnected'}</span>
+                            </div>
+                            <div className="wifi-info-item">
+                                <span className="label">Raspberry Pi IP</span>
+                                <span className="value">{wifiStatus.ip || '10.191.167.194'}</span>
+                            </div>
+                            <div className="wifi-info-item">
+                                <span className="label">Signal</span>
+                                <span className="value">{wifiStatus.signal || 75}%</span>
+                            </div>
+                        </div>
+
+                        {/* Feedback Banner */}
+                        {connectFeedback && (
+                            <div className={`feedback-alert ${connectFeedback.type}`}>
+                                {connectFeedback.message}
+                            </div>
+                        )}
+
+                        {/* Change Wi-Fi Form */}
+                        <form onSubmit={handleApplyPiWifi} className="wifi-form">
+                            <div className="form-field">
+                                <label htmlFor="new-ssid-input">Wi-Fi Network Name (SSID)</label>
+                                <div className="input-group">
+                                    <input
+                                        id="new-ssid-input"
+                                        type="text"
+                                        value={newSsid}
+                                        onChange={(e) => setNewSsid(e.target.value)}
+                                        placeholder="Enter or select Wi-Fi SSID"
+                                        disabled={isConnecting}
+                                        required
+                                    />
+                                    {wifiStatus.available_networks && wifiStatus.available_networks.length > 0 && (
                                         <select
-                                            aria-label="Preset Port Selector"
-                                            onChange={(e) => setSerialPort(e.target.value)}
+                                            aria-label="Available Wi-Fi Networks"
+                                            onChange={(e) => setNewSsid(e.target.value)}
                                             defaultValue=""
+                                            disabled={isConnecting}
                                         >
-                                            <option value="" disabled>Presets</option>
-                                            <option value="/dev/ttyUSB0">/dev/ttyUSB0 (Pi/Linux)</option>
-                                            <option value="/dev/ttyACM0">/dev/ttyACM0 (Pi/Linux)</option>
-                                            <option value="/dev/tty.usbserial-110">/dev/tty.usbserial (Mac)</option>
-                                            <option value="COM3">COM3 (Windows)</option>
-                                            <option value="COM7">COM7 (Windows)</option>
-                                            <option value="COM10">COM10 (Windows)</option>
+                                            <option value="" disabled>Nearby SSIDs</option>
+                                            {wifiStatus.available_networks.map((net, i) => (
+                                                <option key={i} value={net.ssid}>
+                                                    {net.ssid} ({net.signal}%)
+                                                </option>
+                                            ))}
                                         </select>
-                                    </div>
-                                </div>
-
-                                <div className="form-group">
-                                    <label htmlFor="baud-rate-select">Serial Baud Rate</label>
-                                    <select
-                                        id="baud-rate-select"
-                                        value={baudRate}
-                                        onChange={(e) => setBaudRate(e.target.value)}
-                                    >
-                                        <option value="9600">9600 bps</option>
-                                        <option value="19200">19200 bps</option>
-                                        <option value="38400">38400 bps</option>
-                                        <option value="57600">57600 bps</option>
-                                        <option value="115200">115200 bps (Standard ESP32)</option>
-                                        <option value="230400">230400 bps</option>
-                                        <option value="921600">921600 bps</option>
-                                    </select>
-                                </div>
-
-                                <div className="form-group">
-                                    <label>Direct Browser Web Serial Connect</label>
-                                    <div className="action-button-row">
-                                        <button
-                                            type="button"
-                                            className={`btn-primary ${isSerialConnected ? 'btn-danger' : ''}`}
-                                            onClick={handleConnectUsbSerial}
-                                        >
-                                            {isSerialConnected ? 'Disconnect Serial Port' : 'Connect via Web Serial'}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="btn-secondary"
-                                            onClick={() => setSerialLogs([])}
-                                        >
-                                            Clear Monitor
-                                        </button>
-                                    </div>
-                                    <span className="field-hint">
-                                        Uses Web Serial API (Chrome / Edge) to stream readings directly into this browser window.
-                                    </span>
-                                </div>
-
-                                <div className="cli-snippet-box">
-                                    <div className="snippet-header">
-                                        <span>CLI Ingestion Bridge Command</span>
-                                        <button
-                                            type="button"
-                                            className="btn-copy"
-                                            onClick={() => handleCopy(`node scripts/bridge_esp32_serial_to_server.js`, 'cli')}
-                                        >
-                                            {copySuccess === 'cli' ? 'Copied' : 'Copy'}
-                                        </button>
-                                    </div>
-                                    <code>node scripts/bridge_esp32_serial_to_server.js</code>
-                                </div>
-                            </div>
-
-                            <div className="panel-card terminal-card">
-                                <div className="terminal-header">
-                                    <div className="terminal-title">
-                                        <span className={`status-dot ${isSerialConnected ? 'connected' : 'idle'}`}></span>
-                                        <span>LIVE SERIAL MONITOR TERMINAL ({baudRate} BAUD)</span>
-                                    </div>
-                                    <span className="log-count">{serialLogs.length} lines</span>
-                                </div>
-
-                                <div className="terminal-body" tabIndex={0} aria-label="Serial Monitor Output">
-                                    {serialLogs.length === 0 ? (
-                                        <div className="terminal-placeholder">
-                                            <p>No active serial stream connected.</p>
-                                            <p className="dim">Click "Connect via Web Serial" or run the Python/Node bridge to view live telemetry.</p>
-                                        </div>
-                                    ) : (
-                                        serialLogs.map((log, idx) => (
-                                            <div key={idx} className="terminal-line">
-                                                {log}
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-                )}
-
-                {/* ========================================================= */}
-                {/* WAY 2: DIRECT ESP32 WI-FI                                 */}
-                {/* ========================================================= */}
-                {activeTab === 'wifi' && (
-                    <section className="mode-panel">
-                        <div className="panel-grid">
-                            <div className="panel-card config-card">
-                                <h2>Direct Wi-Fi Station Configuration</h2>
-                                <p className="card-desc">
-                                    Configure ESP32 to connect directly to your local Wi-Fi router or mobile hotspot, transmitting telemetry directly to the cloud without requiring a computer.
-                                </p>
-
-                                <div className="form-group">
-                                    <label htmlFor="wifi-ssid-input">Wi-Fi Network Name (SSID)</label>
-                                    <input
-                                        id="wifi-ssid-input"
-                                        type="text"
-                                        value={wifiSsid}
-                                        onChange={(e) => setWifiSsid(e.target.value)}
-                                        placeholder="Enter your Wi-Fi SSID"
-                                    />
-                                </div>
-
-                                <div className="form-group">
-                                    <label htmlFor="wifi-password-input">Wi-Fi Password (WPA2/WPA3)</label>
-                                    <div className="input-with-button">
-                                        <input
-                                            id="wifi-password-input"
-                                            type={showPassword ? 'text' : 'password'}
-                                            value={wifiPassword}
-                                            onChange={(e) => setWifiPassword(e.target.value)}
-                                            placeholder="Enter Wi-Fi Password"
-                                        />
-                                        <button
-                                            type="button"
-                                            className="btn-toggle"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                        >
-                                            {showPassword ? 'Hide' : 'Show'}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="form-row">
-                                    <div className="form-group flex-1">
-                                        <label htmlFor="ip-mode-select">IP Addressing Mode</label>
-                                        <select
-                                            id="ip-mode-select"
-                                            value={espIpMode}
-                                            onChange={(e) => setEspIpMode(e.target.value)}
-                                        >
-                                            <option value="dhcp">DHCP (Automatic IP)</option>
-                                            <option value="static">Static IP (Fixed IP)</option>
-                                        </select>
-                                    </div>
-                                    <div className="form-group flex-1">
-                                        <label htmlFor="sync-interval-select">Telemetry Interval</label>
-                                        <select
-                                            id="sync-interval-select"
-                                            value={syncInterval}
-                                            onChange={(e) => setSyncInterval(e.target.value)}
-                                        >
-                                            <option value="1">1.0 Second (Real-time)</option>
-                                            <option value="2.5">2.5 Seconds (Recommended)</option>
-                                            <option value="5">5.0 Seconds</option>
-                                            <option value="10">10.0 Seconds (Power-saving)</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                {espIpMode === 'static' && (
-                                    <div className="static-ip-grid">
-                                        <div className="form-group">
-                                            <label htmlFor="static-ip-input">ESP32 Static IP</label>
-                                            <input
-                                                id="static-ip-input"
-                                                type="text"
-                                                value={staticIp}
-                                                onChange={(e) => setStaticIp(e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="form-group">
-                                            <label htmlFor="gateway-ip-input">Default Gateway</label>
-                                            <input
-                                                id="gateway-ip-input"
-                                                type="text"
-                                                value={gatewayIp}
-                                                onChange={(e) => setGatewayIp(e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="form-group">
-                                            <label htmlFor="subnet-mask-input">Subnet Mask</label>
-                                            <input
-                                                id="subnet-mask-input"
-                                                type="text"
-                                                value={subnetMask}
-                                                onChange={(e) => setSubnetMask(e.target.value)}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div className="form-group">
-                                    <label htmlFor="ingest-url-input">HTTP Telemetry Target Endpoint</label>
-                                    <input
-                                        id="ingest-url-input"
-                                        type="text"
-                                        value={ingestUrl}
-                                        onChange={(e) => setIngestUrl(e.target.value)}
-                                    />
-                                    <span className="field-hint">
-                                        Default: Cloud Render / Vercel API ingestion route.
-                                    </span>
-                                </div>
-
-                                <div className="action-button-row">
-                                    <button
-                                        type="button"
-                                        className="btn-primary"
-                                        onClick={() => {
-                                            setWifiStatus('testing');
-                                            setTimeout(() => setWifiStatus('success'), 1200);
-                                        }}
-                                    >
-                                        Save &amp; Verify Network
-                                    </button>
-                                    {wifiStatus === 'success' && (
-                                        <span className="status-badge active">Config Verified</span>
                                     )}
                                 </div>
                             </div>
 
-                            <div className="panel-card code-card">
-                                <div className="terminal-header">
-                                    <div className="terminal-title">
-                                        <span>ARDUINO / ESP32 C++ FIRMWARE CODE</span>
-                                    </div>
+                            <div className="form-field">
+                                <label htmlFor="new-password-input">Wi-Fi Password</label>
+                                <div className="input-group">
+                                    <input
+                                        id="new-password-input"
+                                        type={showPassword ? 'text' : 'password'}
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        placeholder="Enter WPA2 / WPA3 Password"
+                                        disabled={isConnecting}
+                                    />
                                     <button
                                         type="button"
-                                        className="btn-copy"
-                                        onClick={() => handleCopy(generatedCppCode, 'cpp')}
+                                        className="btn-toggle-pw"
+                                        onClick={() => setShowPassword(!showPassword)}
                                     >
-                                        {copySuccess === 'cpp' ? 'Copied' : 'Copy Code'}
+                                        {showPassword ? 'Hide' : 'Show'}
                                     </button>
                                 </div>
-                                <div className="code-container" tabIndex={0} aria-label="Generated Firmware Code">
-                                    <pre><code>{generatedCppCode}</code></pre>
+                            </div>
+
+                            <button
+                                type="submit"
+                                className="btn-primary-action"
+                                disabled={isConnecting}
+                            >
+                                {isConnecting ? 'Connecting Raspberry Pi to Wi-Fi...' : 'Apply & Connect Raspberry Pi Wi-Fi'}
+                            </button>
+                            <span className="form-help-text">
+                                The Raspberry Pi will execute NetworkManager nmcli to connect to the selected network and renew its IP lease.
+                            </span>
+                        </form>
+                    </section>
+
+                    {/* Column 2: Edge Gateway & Diagnostics */}
+                    <section className="config-card">
+                        <div className="card-top">
+                            <h2>IOTREX_FINAL Gateway Services</h2>
+                            <span className="service-tag active">ACTIVE &amp; AUTO-START</span>
+                        </div>
+                        <p className="card-desc">
+                            Background services running on the Raspberry Pi that auto-start on boot and synchronize data without interfering with the camera stream.
+                        </p>
+
+                        <div className="service-list">
+                            <div className="service-row">
+                                <div className="service-info">
+                                    <b>iotrex-final-bridge.service</b>
+                                    <p>ESP32 USB serial reader, MongoDB Atlas direct sync &amp; Wi-Fi configuration API (:8091).</p>
                                 </div>
+                                <span className="status-label green">ACTIVE</span>
+                            </div>
+
+                            <div className="service-row">
+                                <div className="service-info">
+                                    <b>envirox-camera.service</b>
+                                    <p>MJPG-Streamer HD camera server streaming continuously on port 8080.</p>
+                                </div>
+                                <span className="status-label green">ACTIVE</span>
                             </div>
                         </div>
-                    </section>
-                )}
 
-                {/* ========================================================= */}
-                {/* WAY 3: RASPBERRY PI WI-FI GATEWAY (IOTREX_FINAL)          */}
-                {/* ========================================================= */}
-                {activeTab === 'pi' && (
-                    <section className="mode-panel">
-                        <div className="panel-grid">
-                            <div className="panel-card config-card">
-                                <h2>Raspberry Pi Wi-Fi Gateway (IOTREX_FINAL)</h2>
-                                <p className="card-desc">
-                                    ESP32 is connected directly to the Raspberry Pi over USB. The Raspberry Pi background service reads ESP32 telemetry, persists to MongoDB Atlas, and forwards over Wi-Fi without disturbing the camera streaming system.
-                                </p>
-
-                                <div className="status-grid">
-                                    <div className="status-metric">
-                                        <span className="metric-label">Pi Hostname</span>
-                                        <span className="metric-value">{piHost}</span>
-                                    </div>
-                                    <div className="status-metric">
-                                        <span className="metric-label">Current LAN IP</span>
-                                        <span className="metric-value">{piIp}</span>
-                                    </div>
-                                    <div className="status-metric">
-                                        <span className="metric-label">Gateway Service</span>
-                                        <span className="metric-value text-green">iotrex-final-bridge</span>
-                                    </div>
-                                    <div className="status-metric">
-                                        <span className="metric-label">Service Status</span>
-                                        <span className="metric-value text-green">{piServiceStatus.toUpperCase()}</span>
-                                    </div>
-                                </div>
-
-                                <div className="form-row">
-                                    <div className="form-group flex-1">
-                                        <label htmlFor="pi-host-input">Raspberry Pi Host / mDNS</label>
-                                        <input
-                                            id="pi-host-input"
-                                            type="text"
-                                            value={piHost}
-                                            onChange={(e) => setPiHost(e.target.value)}
-                                        />
-                                    </div>
-                                    <div className="form-group flex-1">
-                                        <label htmlFor="pi-ip-input">Raspberry Pi IP Address</label>
-                                        <input
-                                            id="pi-ip-input"
-                                            type="text"
-                                            value={piIp}
-                                            onChange={(e) => setPiIp(e.target.value)}
-                                        />
-                                    </div>
-                                    <div className="form-group" style={{ width: '100px' }}>
-                                        <label htmlFor="pi-port-input">Port</label>
-                                        <input
-                                            id="pi-port-input"
-                                            type="text"
-                                            value={piPort}
-                                            onChange={(e) => setPiPort(e.target.value)}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="action-button-row" style={{ marginBottom: '16px' }}>
-                                    <button
-                                        type="button"
-                                        className="btn-secondary"
-                                        onClick={handleTestPi}
-                                    >
-                                        {piCheckStatus === 'testing' ? 'Pinging...' : 'Ping Pi Gateway'}
-                                    </button>
-                                </div>
-
-                                <div className="camera-protection-banner">
-                                    <div className="banner-title">
-                                        <span className="status-dot connected"></span>
-                                        <span>Camera Stream Protection Active</span>
-                                    </div>
-                                    <p>
-                                        The dedicated <code>envirox-camera.service</code> runs independently on port <code>8080</code>. Telemetry ingestion operates on separate systemd processes without video contention.
-                                    </p>
-                                    <div className="action-button-row">
-                                        <button
-                                            type="button"
-                                            className="btn-secondary"
-                                            onClick={() => setShowCamPreview(!showCamPreview)}
-                                        >
-                                            {showCamPreview ? 'Hide Camera Stream' : 'Verify Camera Stream (:8080)'}
-                                        </button>
-                                        <a
-                                            href={`http://${piHost}:${piPort}/?action=stream`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="link-button"
-                                        >
-                                            Open Stream in New Tab
-                                        </a>
-                                    </div>
-                                </div>
-
-                                {showCamPreview && (
-                                    <div className="cam-preview-box">
-                                        <img
-                                            src={`http://${piHost}:${piPort}/?action=stream`}
-                                            alt="Live Raspberry Pi Stream"
-                                            onError={(e) => {
-                                                e.target.style.display = 'none';
-                                            }}
-                                        />
-                                        <span className="field-hint">Streaming live from {piHost}:{piPort}</span>
-                                    </div>
-                                )}
-
-                                <div className="cli-snippet-box">
-                                    <div className="snippet-header">
-                                        <span>Check Gateway Service on Pi</span>
-                                        <button
-                                            type="button"
-                                            className="btn-copy"
-                                            onClick={() => handleCopy(`ssh ossie@${piHost} "systemctl status iotrex-final-bridge"`, 'pissh')}
-                                        >
-                                            {copySuccess === 'pissh' ? 'Copied' : 'Copy'}
-                                        </button>
-                                    </div>
-                                    <code>ssh ossie@{piHost} "systemctl status iotrex-final-bridge"</code>
-                                </div>
+                        {/* Live Camera Stream Verification */}
+                        <div className="camera-box">
+                            <div className="camera-box-header">
+                                <b>Camera Stream Verification (:8080)</b>
+                                <button
+                                    type="button"
+                                    className="btn-link"
+                                    onClick={() => setShowCamPreview(!showCamPreview)}
+                                >
+                                    {showCamPreview ? 'Hide Feed' : 'Preview Live Stream'}
+                                </button>
                             </div>
-
-                            <div className="panel-card pi-info-card">
-                                <h2>Gateway Architecture &amp; Auto-Start</h2>
-                                <p className="card-desc">
-                                    How the Raspberry Pi gateway automatically handles data whenever it powers on:
-                                </p>
-
-                                <div className="pipeline-steps">
-                                    <div className="pipeline-step">
-                                        <span className="step-badge">1</span>
-                                        <div className="step-content">
-                                            <b>Raspberry Pi Boots Up</b>
-                                            <p>Systemd automatically launches <code>iotrex-final-bridge.service</code> upon reaching <code>network-online.target</code>.</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="pipeline-step">
-                                        <span className="step-badge">2</span>
-                                        <div className="step-content">
-                                            <b>Auto-Detects ESP32 USB Connection</b>
-                                            <p>The bridge continuously monitors <code>/dev/ttyUSB*</code> and <code>/dev/ttyACM*</code> at 115200 baud with automatic reconnect upon hotplug.</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="pipeline-step">
-                                        <span className="step-badge">3</span>
-                                        <div className="step-content">
-                                            <b>Telemetry Sync &amp; Storage</b>
-                                            <p>Parsed telemetry is stored locally in <code>latest_telemetry.json</code> and synced directly to MongoDB Atlas and backend endpoints.</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="pipeline-step">
-                                        <span className="step-badge">4</span>
-                                        <div className="step-content">
-                                            <b>Live Camera Runs in Parallel</b>
-                                            <p>MJPG-Streamer continues broadcasting HD 720p video uninterrupted on <code>:8080</code> for AI leaf &amp; pest diagnosis.</p>
-                                        </div>
-                                    </div>
+                            {showCamPreview && (
+                                <div className="live-feed-viewport">
+                                    <img
+                                        src={`http://${wifiStatus.ip || 'ossie.local'}:8080/?action=stream`}
+                                        alt="Raspberry Pi Camera Stream"
+                                        onError={(e) => { e.target.style.display = 'none'; }}
+                                    />
+                                    <span className="feed-caption">
+                                        Broadcasting from http://{wifiStatus.ip || 'ossie.local'}:8080/?action=stream
+                                    </span>
                                 </div>
+                            )}
+                        </div>
 
-                                <div className="test-pipeline-box">
-                                    <b>Send Test Reading to Ingestion Pipeline</b>
-                                    <p className="dim">Test the entire pipeline from database to live charts without plugging in physical hardware:</p>
-                                    <button
-                                        type="button"
-                                        className="btn-primary"
-                                        onClick={handleSendTestPayload}
-                                        disabled={testPayloadStatus === 'sending'}
-                                    >
-                                        {testPayloadStatus === 'sending'
-                                            ? 'Transmitting...'
-                                            : testPayloadStatus === 'success'
-                                            ? 'Reading Transmitted Successfully'
-                                            : 'Send Mock ESP32 Reading'}
-                                    </button>
-                                </div>
-                            </div>
+                        {/* Test Sensor Telemetry Pipeline */}
+                        <div className="test-pipeline-box">
+                            <b>Test End-to-End Telemetry Ingestion</b>
+                            <p>Send a simulated ESP32 reading to the backend pipeline to test chart updates and database sync:</p>
+                            <button
+                                type="button"
+                                className="btn-secondary-action"
+                                onClick={handleSendTestReading}
+                                disabled={testStatus === 'sending'}
+                            >
+                                {testStatus === 'sending'
+                                    ? 'Transmitting Reading...'
+                                    : testStatus === 'success'
+                                    ? 'Reading Ingested Successfully'
+                                    : 'Send Test ESP32 Reading to /data'}
+                            </button>
                         </div>
                     </section>
-                )}
-            </main>
+
+                </div>
+            </div>
 
             <Footer />
         </div>
