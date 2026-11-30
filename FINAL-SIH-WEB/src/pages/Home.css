@@ -1,8 +1,8 @@
 /* ==========================================================================
    IOTREX Home Page Stylesheet
-   Directly matching Monitoring Page UI / UX Format
-   Flat rectangular geometry (NO curved boxes anywhere on the page)
-   Clean typography, zero background overlays on hero
+   Modern Editorial UI/UX — Precision Agriculture & Edge AI
+   Flat sharp geometry (ZERO curved boxes anywhere on the page)
+   High contrast, clear visual hierarchy, WCAG compliant
    ========================================================================== */
 
 * {
@@ -11,336 +11,668 @@
     box-sizing: border-box;
 }
 
-body {
+.home-page-container {
+    background-color: #ffffff;
+    color: #1e293b;
     font-family: Arial, Helvetica, sans-serif;
-    background: #ffffff;
-    color: #222222;
+    min-height: 100vh;
+    overflow-x: hidden;
 }
 
 /* ==========================================================================
-   Hero Banner (Exact Monitoring Page Structure & Behavior)
+   1. HERO SECTION (High Contrast, Botanical Scrim & Crisp Typography)
    ========================================================================== */
-.hero-text {
+.home-hero-section {
     position: relative;
     width: 100%;
-    height: 600px;
+    min-height: 620px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     overflow: hidden;
+    background-color: #0c160e;
 }
 
-.hero-text img {
+.hero-backdrop-image {
     position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+.hero-backdrop-image img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     display: block;
-}
-
-/* Hero Content: Direct text overlay, NO background box, NO curved corners */
-.hero-content {
-    position: absolute;
-    top: 70px;
-    left: 80px;
-    max-width: 680px;
-    padding: 0;
-    z-index: 1;
-    background: none;
-    border: none;
     border-radius: 0;
-    box-shadow: none;
 }
 
-.hero-content h1 {
+.hero-scrim-gradient {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        rgba(10, 20, 12, 0.95) 0%,
+        rgba(10, 20, 12, 0.82) 45%,
+        rgba(10, 20, 12, 0.45) 80%,
+        rgba(10, 20, 12, 0.25) 100%
+    );
+}
+
+.hero-content-wrapper {
+    position: relative;
+    z-index: 2;
+    max-width: 1200px;
+    width: 90%;
+    margin: 0 auto;
+    padding: 80px 0 40px;
+}
+
+.hero-text-block {
+    max-width: 760px;
+}
+
+.hero-eyebrow-tag {
+    display: inline-block;
+    color: #4ade80;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    border-left: 3px solid #4ade80;
+    padding-left: 10px;
+}
+
+.hero-main-title {
     color: #ffffff;
-    font-size: clamp(32px, 4vw, 54px);
+    font-size: clamp(34px, 4.3vw, 56px);
     font-weight: 800;
     line-height: 1.15;
-    margin-bottom: 15px;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    letter-spacing: -0.5px;
+    margin-bottom: 18px;
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
 }
 
-.hero-content p {
-    color: #ffffff;
-    font-size: clamp(16px, 1.8vw, 24px);
-    line-height: 1.45;
-    margin-bottom: 24px;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+.hero-title-accent {
+    color: #8ce648;
+    display: inline-block;
 }
 
-.home-hero-actions {
+.hero-description {
+    color: #e2e8f0;
+    font-size: clamp(16px, 1.8vw, 20px);
+    line-height: 1.55;
+    margin-bottom: 28px;
+    max-width: 680px;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.hero-cta-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 15px;
+    gap: 16px;
 }
 
-.home-btn-primary {
+.cta-btn {
     display: inline-block;
-    padding: 12px 24px;
+    padding: 13px 26px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-decoration: none;
+    border-radius: 0;
+    transition: all 0.2s ease;
+}
+
+.cta-primary {
     background-color: #65b32e;
     color: #ffffff;
-    font-size: 15px;
-    font-weight: 700;
-    text-decoration: none;
     border: none;
-    border-radius: 0;
-    transition: background-color 0.2s ease;
+    box-shadow: 0 4px 14px rgba(101, 179, 46, 0.35);
 }
 
-.home-btn-primary:hover {
-    background-color: #529424;
+.cta-primary:hover {
+    background-color: #559b25;
 }
 
-.home-btn-secondary {
-    display: inline-block;
-    padding: 12px 24px;
-    background-color: rgba(0, 0, 0, 0.6);
+.cta-secondary {
+    background-color: rgba(255, 255, 255, 0.12);
     color: #ffffff;
-    font-size: 15px;
-    font-weight: 700;
-    text-decoration: none;
-    border: 1px solid #ffffff;
-    border-radius: 0;
-    transition: background-color 0.2s ease;
+    border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
-.home-btn-secondary:hover {
-    background-color: rgba(0, 0, 0, 0.85);
+.cta-secondary:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+    border-color: #ffffff;
+}
+
+/* Stat Strip */
+.hero-stat-strip {
+    position: relative;
+    z-index: 2;
+    background: #080f0a;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 3px solid #65b32e;
+    border-radius: 0;
+    padding: 16px 0;
+}
+
+.stat-strip-inner {
+    max-width: 1200px;
+    width: 90%;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+}
+
+.stat-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.stat-num {
+    font-size: 24px;
+    font-weight: 800;
+    color: #4ade80;
+    font-family: Arial, sans-serif;
+}
+
+.stat-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 /* ==========================================================================
-   Section & Alternating Feature Cards (Exact Monitoring Page Dimensions)
+   2. THREE-NODE HARDWARE ARCHITECTURE (Distinct Layout)
    ========================================================================== */
-.section {
-    width: 80%;
+.architecture-section {
+    max-width: 1200px;
+    width: 90%;
     margin: 0 auto;
-    padding: 50px 0;
-    background-color: #ffffff;
+    padding: 80px 0 60px;
 }
 
-.card1,
-.card2,
-.card3,
-.card4,
-.card5,
-.card6,
-.card7 {
-    width: 100%;
+.section-title-area {
+    text-align: center;
+    max-width: 800px;
+    margin: 0 auto 50px;
+}
+
+.section-subtitle {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 800;
+    color: #16a34a;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+.section-title-area h2 {
+    font-size: 32px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+    margin-bottom: 14px;
+}
+
+.section-intro {
+    font-size: 16px;
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.architecture-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+}
+
+.arch-node-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0;
+    padding: 30px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.arch-node-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.arch-node-card.featured-node {
+    background: #f4fbf0;
+    border-color: #65b32e;
+    border-top: 4px solid #65b32e;
+}
+
+.node-badge {
+    align-self: flex-start;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border-radius: 0;
+    background: #e2e8f0;
+    color: #334155;
+    margin-bottom: 16px;
+}
+
+.node-badge.green {
+    background: #65b32e;
+    color: #ffffff;
+}
+
+.arch-node-card h3 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 6px;
+}
+
+.node-hardware {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #16a34a;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+}
+
+.arch-node-card p {
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.6;
+    margin-bottom: 24px;
+    flex: 1;
+}
+
+.node-specs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.node-specs span {
+    font-size: 11px;
+    font-weight: 700;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0;
+    padding: 3px 8px;
+    color: #334155;
+}
+
+/* ==========================================================================
+   3. CORE FIELD CAPABILITIES (Alternating Highlight Sections)
+   ========================================================================== */
+.field-showcase-section {
+    padding: 20px 0 60px;
+}
+
+.feature-row {
+    max-width: 1200px;
+    width: 90%;
+    margin: 0 auto 60px;
     display: flex;
     align-items: center;
     gap: 50px;
-    margin-bottom: 70px;
-    padding: 30px;
-    box-sizing: border-box;
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
+    padding: 30px 0;
 }
 
-/* Even Cards: Signature IOTrex Green, row-reverse */
-.card2,
-.card4,
-.card6 {
-    flex-direction: row-reverse;
-    background-color: #65b32e;
-}
-
-/* Odd Cards: Clean white background */
-.card1,
-.card3,
-.card5,
-.card7 {
-    background-color: #ffffff;
-}
-
-/* Images (40% width, sharp rectangular edges) */
-.image1,
-.image2,
-.image3,
-.image4,
-.image5,
-.image6,
-.image7 {
-    width: 40%;
+.feature-image-col {
+    width: 45%;
     flex-shrink: 0;
 }
 
-.image1 img,
-.image2 img,
-.image3 img,
-.image4 img,
-.image5 img,
-.image6 img,
-.image7 img {
+.feature-image-col img {
     width: 100%;
-    height: 280px;
+    height: 320px;
     object-fit: cover;
     display: block;
     border-radius: 0;
-    box-shadow: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
-/* Content (60% width) */
-.content1,
-.content2,
-.content3,
-.content4,
-.content5,
-.content6,
-.content7 {
-    width: 60%;
+.feature-content-col {
+    width: 55%;
 }
 
-/* Headings on White Cards */
-.content1 h2,
-.content3 h2,
-.content5 h2,
-.content7 h2 {
-    color: #355b3a;
-    font-size: 30px;
-    font-weight: 700;
-    margin-bottom: 18px;
+.feature-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    color: #16a34a;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+.feature-tag.light {
+    color: #dcfce7;
+}
+
+.feature-content-col h2 {
+    font-size: 28px;
+    font-weight: 800;
+    color: #0f172a;
     line-height: 1.25;
+    margin-bottom: 16px;
 }
 
-/* Paragraphs on White Cards */
-.content1 p,
-.content3 p,
-.content5 p,
-.content7 p {
-    color: #555555;
-    font-size: 16px;
+.feature-content-col p {
+    font-size: 15px;
+    color: #475569;
     line-height: 1.7;
-    margin-bottom: 18px;
-    white-space: pre-line;
+    margin-bottom: 22px;
 }
 
-.content1 p b,
-.content3 p b,
-.content5 p b,
-.content7 p b {
-    color: #222222;
+.feature-points {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-left: 3px solid #65b32e;
+    padding-left: 16px;
 }
 
-/* Headings on Green Cards */
-.card2 .content2 h2,
-.card4 .content4 h2,
-.card6 .content6 h2 {
+.f-point b {
+    display: block;
+    font-size: 14px;
+    color: #0f172a;
+    margin-bottom: 2px;
+}
+
+.f-point span {
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+/* Green Feature Row Accent Band */
+.green-feature-row {
+    max-width: 100%;
+    width: 100%;
+    background-color: #65b32e;
     color: #ffffff;
-    font-size: 30px;
-    font-weight: 700;
-    margin-bottom: 18px;
-    line-height: 1.25;
+    padding: 60px 5%;
+    box-sizing: border-box;
+    flex-direction: row-reverse;
 }
 
-/* Paragraphs on Green Cards */
-.card2 .content2 p,
-.card4 .content4 p,
-.card6 .content6 p {
+.green-feature-row .feature-content-col h2 {
     color: #ffffff;
-    font-size: 16px;
-    line-height: 1.7;
-    margin-bottom: 18px;
-    white-space: pre-line;
 }
 
-.card2 .content2 p b,
-.card4 .content4 p b,
-.card6 .content6 p b {
+.green-feature-row .feature-content-col p {
     color: #ffffff;
+}
+
+.green-feature-row .feature-points {
+    border-left-color: #ffffff;
+}
+
+.green-feature-row .f-point b {
+    color: #ffffff;
+}
+
+.green-feature-row .f-point span {
+    color: #f0fdf4;
 }
 
 /* ==========================================================================
-   Responsive Adaptations
+   4. FARMER ACCESSIBILITY & INTELLIGENCE
+   ========================================================================== */
+.farmer-tools-section {
+    background-color: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 80px 0;
+}
+
+.farmer-tools-grid {
+    max-width: 1200px;
+    width: 90%;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 50px;
+}
+
+.farmer-tools-content {
+    width: 55%;
+}
+
+.farmer-tools-content h2 {
+    font-size: 30px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+    margin-bottom: 16px;
+}
+
+.farmer-tools-content p {
+    font-size: 15px;
+    color: #475569;
+    line-height: 1.7;
+    margin-bottom: 24px;
+}
+
+.farmer-perks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.perk-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #65b32e;
+    border-radius: 0;
+    padding: 16px 20px;
+}
+
+.perk-card h4 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 4px;
+}
+
+.perk-card p {
+    font-size: 13px;
+    color: #64748b;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.farmer-tools-visual {
+    width: 45%;
+    flex-shrink: 0;
+}
+
+.farmer-tools-visual img {
+    width: 100%;
+    height: 380px;
+    object-fit: cover;
+    display: block;
+    border-radius: 0;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* ==========================================================================
+   5. CALL TO ACTION BANNER
+   ========================================================================== */
+.home-action-banner {
+    background: #0f2413;
+    border-top: 4px solid #65b32e;
+    padding: 70px 0;
+    color: #ffffff;
+}
+
+.action-banner-inner {
+    max-width: 1200px;
+    width: 90%;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 30px;
+}
+
+.action-text-col {
+    max-width: 650px;
+}
+
+.action-text-col h2 {
+    font-size: 28px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+    margin-bottom: 12px;
+}
+
+.action-text-col p {
+    font-size: 15px;
+    color: #cbd5e1;
+    line-height: 1.6;
+    margin: 0;
+}
+
+.action-button-col {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.banner-btn {
+    display: inline-block;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 0;
+    transition: all 0.2s ease;
+}
+
+.banner-btn-solid {
+    background-color: #65b32e;
+    color: #ffffff;
+    border: none;
+}
+
+.banner-btn-solid:hover {
+    background-color: #559b25;
+}
+
+.banner-btn-outline {
+    background-color: transparent;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.banner-btn-outline:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-color: #ffffff;
+}
+
+/* ==========================================================================
+   RESPONSIVE DESIGN (Tablets & Mobile)
    ========================================================================== */
 @media (max-width: 1024px) {
-    .section {
-        width: 90%;
+    .architecture-grid {
+        grid-template-columns: 1fr;
     }
 
-    .hero-content {
-        left: 40px;
-        top: 50px;
-        right: 40px;
+    .stat-strip-inner {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
     }
 
-    .card1,
-    .card2,
-    .card3,
-    .card4,
-    .card5,
-    .card6,
-    .card7 {
+    .feature-row {
         gap: 30px;
-        padding: 20px;
+    }
+
+    .farmer-tools-grid {
+        flex-direction: column;
+    }
+
+    .farmer-tools-content,
+    .farmer-tools-visual {
+        width: 100%;
+    }
+
+    .farmer-tools-visual img {
+        height: 280px;
     }
 }
 
 @media (max-width: 768px) {
-    .hero-text {
-        height: auto;
-        min-height: 440px;
+    .home-hero-section {
+        min-height: 520px;
     }
 
-    .hero-content {
-        position: relative;
-        left: 0;
-        top: 0;
-        padding: 40px 20px;
-        max-width: 100%;
+    .hero-content-wrapper {
+        padding: 50px 0 30px;
     }
 
-    .hero-content h1 {
+    .hero-main-title {
         font-size: 30px;
     }
 
-    .hero-content p {
+    .hero-description {
         font-size: 16px;
     }
 
-    .section {
-        width: 94%;
-        padding: 30px 0;
+    .stat-strip-inner {
+        grid-template-columns: 1fr 1fr;
     }
 
-    .card1,
-    .card2,
-    .card3,
-    .card4,
-    .card5,
-    .card6,
-    .card7 {
+    .section-title-area h2 {
+        font-size: 26px;
+    }
+
+    .feature-row {
         flex-direction: column !important;
         gap: 20px;
-        padding: 20px 15px;
         margin-bottom: 40px;
     }
 
-    .image1,
-    .image2,
-    .image3,
-    .image4,
-    .image5,
-    .image6,
-    .image7 {
+    .feature-image-col,
+    .feature-content-col {
         width: 100%;
     }
 
-    .image1 img,
-    .image2 img,
-    .image3 img,
-    .image4 img,
-    .image5 img,
-    .image6 img,
-    .image7 img {
+    .feature-image-col img {
         height: 220px;
     }
 
-    .content1,
-    .content2,
-    .content3,
-    .content4,
-    .content5,
-    .content6,
-    .content7 {
-        width: 100%;
+    .feature-content-col h2 {
+        font-size: 24px;
+    }
+
+    .green-feature-row {
+        padding: 40px 5%;
+    }
+
+    .action-banner-inner {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
