@@ -1,7 +1,7 @@
 /* ==========================================================================
    IOTREX Home Page Stylesheet
-   Modern Editorial UI/UX — Precision Agriculture & Edge AI
-   Flat sharp geometry (ZERO curved boxes anywhere on the page)
+   Modern Editorial UI/UX — Single ESP32 + Raspberry Pi Gateway Architecture
+   Sharp rectangular geometry (ZERO curved boxes anywhere on the page)
    High contrast, clear visual hierarchy, WCAG compliant
    ========================================================================== */
 
@@ -25,10 +25,10 @@
 .home-hero-section {
     position: relative;
     width: 100%;
-    min-height: 620px;
+    min-height: 600px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: center;
     overflow: hidden;
     background-color: #0c160e;
 }
@@ -55,8 +55,8 @@
     inset: 0;
     background: linear-gradient(
         90deg,
-        rgba(10, 20, 12, 0.95) 0%,
-        rgba(10, 20, 12, 0.82) 45%,
+        rgba(10, 20, 12, 0.96) 0%,
+        rgba(10, 20, 12, 0.85) 50%,
         rgba(10, 20, 12, 0.45) 80%,
         rgba(10, 20, 12, 0.25) 100%
     );
@@ -68,45 +68,51 @@
     max-width: 1200px;
     width: 90%;
     margin: 0 auto;
-    padding: 80px 0 40px;
+    padding: 90px 0;
 }
 
 .hero-text-block {
-    max-width: 760px;
+    max-width: 780px;
+}
+
+.hero-eyebrow-wrapper {
+    margin-bottom: 22px;
 }
 
 .hero-eyebrow-tag {
     display: inline-block;
+    background: rgba(22, 163, 74, 0.25);
+    border: 1px solid #22c55e;
     color: #4ade80;
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 1.5px;
     text-transform: uppercase;
-    margin-bottom: 16px;
-    border-left: 3px solid #4ade80;
-    padding-left: 10px;
+    padding: 6px 14px;
+    border-radius: 0;
 }
 
 .hero-main-title {
     color: #ffffff;
-    font-size: clamp(34px, 4.3vw, 56px);
-    font-weight: 800;
+    font-size: clamp(36px, 4.5vw, 60px);
+    font-weight: 900;
     line-height: 1.15;
     letter-spacing: -0.5px;
-    margin-bottom: 18px;
-    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    margin-bottom: 22px;
+    text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
 }
 
 .hero-title-accent {
+    display: block;
     color: #8ce648;
-    display: inline-block;
+    margin-top: 6px;
 }
 
 .hero-description {
     color: #e2e8f0;
-    font-size: clamp(16px, 1.8vw, 20px);
-    line-height: 1.55;
-    margin-bottom: 28px;
+    font-size: clamp(16px, 1.8vw, 21px);
+    line-height: 1.6;
+    margin-bottom: 32px;
     max-width: 680px;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
@@ -119,7 +125,7 @@
 
 .cta-btn {
     display: inline-block;
-    padding: 13px 26px;
+    padding: 14px 28px;
     font-size: 15px;
     font-weight: 700;
     letter-spacing: 0.3px;
@@ -140,29 +146,28 @@
 }
 
 .cta-secondary {
-    background-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.1);
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.4);
+    border: 1px solid #ffffff;
 }
 
 .cta-secondary:hover {
     background-color: rgba(255, 255, 255, 0.22);
-    border-color: #ffffff;
 }
 
 /* ==========================================================================
-   2. THREE-NODE HARDWARE ARCHITECTURE (Distinct Layout)
+   2. THREE-NODE ARCHITECTURE (Unified Neutral Styling, NO GREEN on Gateway)
    ========================================================================== */
 .architecture-section {
     max-width: 1200px;
     width: 90%;
     margin: 0 auto;
-    padding: 80px 0 60px;
+    padding: 85px 0 65px;
 }
 
 .section-title-area {
     text-align: center;
-    max-width: 800px;
+    max-width: 820px;
     margin: 0 auto 50px;
 }
 
@@ -196,6 +201,7 @@
     gap: 25px;
 }
 
+/* All cards share identical, clean, neutral styling */
 .arch-node-card {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -212,27 +218,16 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 
-.arch-node-card.featured-node {
-    background: #f4fbf0;
-    border-color: #65b32e;
-    border-top: 4px solid #65b32e;
-}
-
 .node-badge {
     align-self: flex-start;
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 1px;
-    padding: 4px 10px;
+    padding: 5px 12px;
     border-radius: 0;
-    background: #e2e8f0;
-    color: #334155;
+    background: #1e293b;
+    color: #f8fafc;
     margin-bottom: 16px;
-}
-
-.node-badge.green {
-    background: #65b32e;
-    color: #ffffff;
 }
 
 .arch-node-card h3 {
@@ -583,11 +578,11 @@
     }
 
     .hero-content-wrapper {
-        padding: 50px 0 30px;
+        padding: 60px 0 40px;
     }
 
     .hero-main-title {
-        font-size: 30px;
+        font-size: 32px;
     }
 
     .hero-description {

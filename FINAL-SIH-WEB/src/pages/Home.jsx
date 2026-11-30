@@ -25,14 +25,16 @@ const Home = () => {
 
                 <div className="hero-content-wrapper">
                     <div className="hero-text-block">
-                        <span className="hero-eyebrow-tag">
-                            {L('IOTREX · PRECISION AGRICULTURE & AI', 'IOTREX · स्मार्ट कृषि एवं AI', 'IOTREX · स्मार्ट कृषी व AI')}
-                        </span>
+                        <div className="hero-eyebrow-wrapper">
+                            <span className="hero-eyebrow-tag">
+                                {L('IOTREX · PRECISION AGRICULTURE & AI', 'IOTREX · स्मार्ट कृषि एवं AI', 'IOTREX · स्मार्ट कृषी व AI')}
+                            </span>
+                        </div>
 
                         <h1 className="hero-main-title">
-                            {L('Transforming Farm Signals', 'खेत के संकेतों को', 'शेतातील संकेतांचे')}
+                            {L('Transforming Farm Signals', 'खेत के संकेतों को', 'शेतातील संकेतांचे')}<br />
                             <span className="hero-title-accent">
-                                {' '}{L('into Smart Decisions', 'स्मार्ट निर्णयों में बदलना', 'स्मार्ट निर्णयांमध्ये रूपांतर')}
+                                {L('Into Smart Decisions', 'स्मार्ट निर्णयों में बदलना', 'स्मार्ट निर्णयांमध्ये रूपांतर')}
                             </span>
                         </h1>
 
@@ -53,12 +55,12 @@ const Home = () => {
             </section>
 
             {/* ================================================================= */}
-            {/* 2. THREE-NODE HARDWARE ARCHITECTURE (Distinct Layout)             */}
+            {/* 2. SYSTEM ARCHITECTURE (1 ESP32 + 1 RASPBERRY PI + PLATFORM)      */}
             {/* ================================================================= */}
             <section className="architecture-section">
                 <div className="section-title-area">
                     <span className="section-subtitle">
-                        {L('MULTI-NODE IOT INFRASTRUCTURE', 'मल्टी-नोड IoT इन्फ्रास्ट्रक्चर', 'मल्टि-नोड IoT इन्फ्रास्ट्रक्चर')}
+                        {L('INTEGRATED HARDWARE & CLOUD INFRASTRUCTURE', 'एकीकृत हार्डवेयर और क्लाउड संरचना', 'एकीकृत हार्डवेअर व क्लाउड रचना')}
                     </span>
                     <h2>
                         {L(
@@ -69,71 +71,78 @@ const Home = () => {
                     </h2>
                     <p className="section-intro">
                         {L(
-                            'IOTrex unifies specialized microcontroller edge nodes and computer vision into a synchronized, resilient farming network.',
-                            'IOTrex अलग-अलग माइक्रोकंट्रोलर नोड्स और कंप्यूटर विज़न को एक मजबूत और समन्वित कृषि नेटवर्क में जोड़ता है।',
-                            'IOTrex विविध मायक्रोकंट्रोलर नोड्स आणि कॉम्प्युटर व्हिजन एका मजबूत शेती नेटवर्कमध्ये एकत्र आणते.'
+                            'A unified system combining a multi-sensor ESP32 edge node, a Raspberry Pi edge AI gateway, and an accessible farmer dashboard.',
+                            'मल्टी-सेंसर ESP32 नोड, रास्पबेरी पाई AI गेटवे और सुलभ किसान डैशबोर्ड को जोड़ने वाली एक मजबूत प्रणाली।',
+                            'मल्टि-सेन्सर ESP32 नोड, रास्पबेरी पाय AI गेटवे आणि सोपा शेतकरी डॅशबोर्ड एकत्र आणणारी एकात्मिक प्रणाली.'
                         )}
                     </p>
                 </div>
 
                 <div className="architecture-grid">
-                    {/* Node 1 */}
+                    {/* Component 1: The Single ESP32 Multi-Sensor Node */}
                     <div className="arch-node-card">
-                        <div className="node-badge">NODE 01</div>
-                        <h3>{L('Climate & Atmosphere', 'मौसम एवं वायु गुणवत्ता', 'हवामान व वायू गुणवत्ता')}</h3>
-                        <span className="node-hardware">ESP32-S3 Edge Controller</span>
+                        <div className="node-badge">EDGE NODE 01</div>
+                        <h3>{L('ESP32 Multi-Sensor Edge Node', 'ESP32 मल्टी-सेंसर नोड', 'ESP32 मल्टि-सेन्सर नोड')}</h3>
+                        <span className="node-hardware">ESP32 Microcontroller + Relay Actuators</span>
                         <p>
                             {L(
-                                'Continuous sensing of ambient temperature, relative humidity, BH1750 solar lux, MQ-2 smoke/gas emissions, and digital rainfall detection.',
-                                'तापमान, आर्द्रता, धूप की तीव्रता (Lux), हानिकारक गैसें और बारिश का निरंतर रीयल-टाइम मापन।',
-                                'तापमान, आर्द्रता, सूर्यप्रकाश (Lux), वायू आणि पावसाचे थेट रीयल-टाइम मापन.'
-                            )}
-                        </p>
-                        <div className="node-specs">
-                            <span>DHT22</span>
-                            <span>BH1750 Lux</span>
-                            <span>MQ-2 Gas</span>
-                            <span>Rain Sensor</span>
-                        </div>
-                    </div>
-
-                    {/* Node 2 */}
-                    <div className="arch-node-card">
-                        <div className="node-badge">NODE 02</div>
-                        <h3>{L('Soil & Water Chemistry', 'मिट्टी एवं जल गुणवत्ता', 'माती व पाणी गुणवत्ता')}</h3>
-                        <span className="node-hardware">ESP32-S3 + ADS1115 ADC</span>
-                        <p>
-                            {L(
-                                'Monitors root-zone soil moisture percentage, irrigation water pH levels, dissolved solids (TDS), and optical turbidity clarity.',
-                                'मिट्टी की नमी, सिंचाई जल का pH, टीडीएस (TDS) और पानी की स्वच्छता (टर्बिडिटी) की सटीक निगरानी।',
-                                'मातीतील ओलावा, सिंचन पाण्याचा pH, विरघळलेले घटक (TDS) आणि पाण्याची पारदर्शकता तपासणी.'
+                                'A single centralized ESP32 microcontroller acquiring all primary field metrics: soil moisture, water chemistry (pH, TDS, turbidity), canopy climate (DHT22 temp/humidity, BH1750 lux), MQ-2 gas, rain, and relay pump switching.',
+                                'एक ही मुख्य ESP32 माइक्रोकंट्रोलर सभी प्रमुख सेंसर्स का डेटा एकत्र करता है: मिट्टी की नमी, पानी की गुणवत्ता (pH, TDS, टर्बिडिटी), तापमान, आर्द्रता, प्रकाश, गैस, वर्षा और सिंचाई पंप नियंत्रण।',
+                                'एकच मुख्य ESP32 मायक्रोकंट्रोलर सर्व सेन्सर्सचे वाचन घेतो: मातीचा ओलावा, पाण्याची गुणवत्ता (pH, TDS, टर्बिडिटी), तापमान, आर्द्रता, प्रकाश, वायू, पाऊस आणि सिंचन पंप नियंत्रण.'
                             )}
                         </p>
                         <div className="node-specs">
                             <span>Soil Moisture</span>
-                            <span>pH Probe</span>
-                            <span>TDS Meter</span>
+                            <span>pH &amp; TDS</span>
                             <span>Turbidity</span>
+                            <span>DHT22 Climate</span>
+                            <span>BH1750 Lux</span>
+                            <span>MQ-2 &amp; Rain</span>
+                            <span>Relays</span>
                         </div>
                     </div>
 
-                    {/* Node 3 */}
-                    <div className="arch-node-card featured-node">
-                        <div className="node-badge green">GATEWAY &amp; AI</div>
-                        <h3>{L('Edge Vision & Actuation', 'एज विज़न एवं स्वचालन', 'एज व्हिजन व स्वयंचलित नियंत्रण')}</h3>
-                        <span className="node-hardware">Raspberry Pi + USB HD Cameras</span>
+                    {/* Component 2: Raspberry Pi Vision AI & Gateway (Neutral Styling, NOT GREEN) */}
+                    <div className="arch-node-card">
+                        <div className="node-badge">GATEWAY 02</div>
+                        <h3>{L('Raspberry Pi Vision AI & Gateway', 'रास्पबेरी पाई विज़न AI व गेटवे', 'रास्पबेरी पाय व्हिजन AI व गेटवे')}</h3>
+                        <span className="node-hardware">Raspberry Pi + USB HD Camera</span>
                         <p>
                             {L(
-                                'Processes dual camera feeds locally using YOLO11 AI for crop disease and pest classification. Automates irrigation pump and grow lights.',
-                                'रास्पबेरी पाई पर सीधे YOLO11 AI द्वारा फसल रोग और कीट पहचान। पंप और ग्रो-लाइट्स का स्वचालित रिले संचालन।',
-                                'रास्पबेरी पायवर थेट YOLO11 AI द्वारे पीक रोग आणि कीड ओळख. पंप व ग्रो-लाईट्सचे स्वयंचलित नियंत्रण.'
+                                'Interfaced to the ESP32 via USB serial and Wi-Fi. Hosts dedicated USB cameras, runs on-device YOLO11 computer vision for plant disease and pest localization, and manages cloud synchronization.',
+                                'USB सीरियल और वाई-फाई द्वारा ESP32 से जुड़ा हुआ। यह कैमरों से फोटो लेकर सीधे रास्पबेरी पाई पर YOLO11 AI चलाता है और डेटा को क्लाउड में भेजता है।',
+                                'USB सिरिअल व वाय-फाय द्वारे ESP32 शी जोडलेले. कॅमेऱ्यांद्वारे थेट रास्पबेरी पायवर YOLO11 AI चालवून पिकांचे रोग व कीड ओळखते आणि डेटा क्लाउडवर पाठवते.'
                             )}
                         </p>
                         <div className="node-specs">
-                            <span>YOLO11 AI</span>
-                            <span>HD Cameras</span>
-                            <span>Pump Relay</span>
-                            <span>Grow Lights</span>
+                            <span>Raspberry Pi</span>
+                            <span>HD USB Camera</span>
+                            <span>YOLO11 Crop AI</span>
+                            <span>YOLO11 Pest AI</span>
+                            <span>Local Cache</span>
+                            <span>MongoDB Sync</span>
+                        </div>
+                    </div>
+
+                    {/* Component 3: IOTREX Unified Dashboard */}
+                    <div className="arch-node-card">
+                        <div className="node-badge">PLATFORM 03</div>
+                        <h3>{L('IOTREX Dashboard & Farmer Tools', 'IOTREX डैशबोर्ड व किसान टूल्स', 'IOTREX डॅशबोर्ड व शेतकरी टूल्स')}</h3>
+                        <span className="node-hardware">React 19 + Node.js + MongoDB Atlas</span>
+                        <p>
+                            {L(
+                                'Interactive web dashboard providing real-time telemetry graphs, bilingual Trilingual Voice guidance (EN/HI/MR), automated WhatsApp/Email alerts, and APMC-linked Kisan Khata.',
+                                'रीयल-टाइम ग्राफ, त्रिभाषी वॉइस असिस्टेंट (अंग्रेजी, हिन्दी, मराठी), व्हाट्सएप/ईमेल अलर्ट और सरकारी मंडी भावों से जुड़ा किसान बही-खाता प्रदान करने वाला वेब प्लेटफॉर्म।',
+                                'थेट आलेख, त्रिभाषिक व्हॉइस (इंग्रजी, हिंदी, मराठी), व्हॉट्सअ‍ॅप/ईमेल इशारे आणि बाजारभावाशी जोडलेले किसान खाते देणारा वेब प्लॅटफॉर्म.'
+                            )}
+                        </p>
+                        <div className="node-specs">
+                            <span>Real-Time Charts</span>
+                            <span>Trilingual Voice</span>
+                            <span>WhatsApp Alerts</span>
+                            <span>Kisan Khata</span>
+                            <span>APMC Mandi</span>
+                            <span>Offline Lite</span>
                         </div>
                     </div>
                 </div>
