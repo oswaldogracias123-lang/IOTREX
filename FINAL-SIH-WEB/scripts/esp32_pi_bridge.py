@@ -666,7 +666,8 @@ def run_led_cloud_poller():
                                         lvl = max(0, min(255, int(brightness if brightness is not None else 255)))
                                         await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x63, 0x01, 0xBE]), response=False)
                                         await asyncio.sleep(0.04)
-                                        await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x69, 0x04, r, g, b, lvl]), response=False)
+                                        # Strip chip order is RBG (Green & Blue swapped), so write (r, b, g)
+                                        await client.write_gatt_char(WRITE_CHAR_UUID, bytearray([0xA0, 0x69, 0x04, r, b, g, lvl]), response=False)
                                         state_patch["rgb"] = [r, g, b]
                                         state_patch["brightness"] = lvl
                                     elif brightness is not None:

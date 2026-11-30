@@ -146,7 +146,8 @@ async def control_sp621e(
         r, g, b = [max(0, min(255, int(c))) for c in rgb]
         lvl = max(0, min(255, int(brightness if brightness is not None else 255)))
         payloads.append(bytearray([0xA0, 0x63, 0x01, 0xBE]))  # Solid color mode
-        payloads.append(bytearray([0xA0, 0x69, 0x04, r, g, b, lvl]))
+        # Strip chip order is RBG (Green & Blue swapped), so write (r, b, g)
+        payloads.append(bytearray([0xA0, 0x69, 0x04, r, b, g, lvl]))
         state_update["rgb"] = [r, g, b]
         state_update["brightness"] = lvl
     elif brightness is not None:
