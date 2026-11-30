@@ -10,56 +10,53 @@ const Home = () => {
     const L = (en, hi, mr) => (language === 'hi' ? hi : language === 'mr' ? mr : en);
 
     return (
-        <div className="home-wrapper">
+        <div>
             <Header />
             <Nav />
 
-            {/* HERO BANNER (Matches Monitoring Page Hero Format) */}
-            <div className="hero-text home-hero">
-                <img src="/Photos/hero.jpg" alt="IOTREX Smart Agriculture Research" />
-                <div className="hero-content home-hero-content">
-                    <span className="home-eyebrow">
-                        {L('AAVISHKAR RESEARCH PROJECT · LEVEL: UG', 'अविष्कार अनुसंधान परियोजना · श्रेणी: कृषि', 'अविष्कार संशोधन प्रकल्प · गट: कृषी')}
-                    </span>
+            {/* HERO BANNER (Exact Monitoring Page Structure) */}
+            <div className="hero-text">
+                <img src="/Photos/hero.jpg" alt="IOTREX Smart Agriculture" />
+                <div className="hero-content">
                     <h1>{t('home.heroTitle')}</h1>
                     <p>{t('home.heroSubtitle')}</p>
-                    <div className="home-hero-buttons">
-                        <Link to="/dashboard" className="home-hero-btn primary">
+                    <div className="home-hero-actions">
+                        <Link to="/dashboard" className="home-btn-primary">
                             {L('Open Live Dashboard', 'लाइव डैशबोर्ड खोलें', 'थेट डॅशबोर्ड उघडा')}
                         </Link>
-                        <Link to="/monitoring" className="home-hero-btn secondary">
-                            {L('Explore Monitoring Tech', 'मॉनिटरिंग तकनीक देखें', 'निरीक्षण तंत्रज्ञान पहा')}
+                        <Link to="/monitoring" className="home-btn-secondary">
+                            {L('Explore Technology', 'तकनीक देखें', 'तंत्रज्ञान पहा')}
                         </Link>
                     </div>
                 </div>
             </div>
 
-            {/* SECTION WITH ALTERNATING CARDS (Exact Monitoring Page UI / UX Format) */}
-            <section className="section home-section">
+            {/* SECTION WITH EXACT ALTERNATING CARDS (Matching Monitoring Page UI / UX) */}
+            <section className="section">
 
-                {/* CARD 1: Introduction & Research Problem */}
-                <div className="card1 home-card">
+                {/* CARD 1: Introduction & Agricultural Problem */}
+                <div className="card1">
                     <div className="image1">
-                        <img src="/Photos/plant1.jpg" alt="Crop Health & Research Rationale" />
+                        <img src="/Photos/plant1.jpg" alt="Crop Health & Monitoring Rationale" />
                     </div>
                     <div className="content1">
                         <h2>
                             {L(
-                                'Introduction, Research Problem & Rationale',
-                                'परिचय, अनुसंधान समस्या और औचित्य',
-                                'परिचय, संशोधन समस्या आणि औचित्य'
+                                'Introduction & Agricultural Problem',
+                                'परिचय और कृषि समस्या',
+                                'परिचय आणि शेतीतील आव्हाने'
                             )}
                         </h2>
                         <p>
                             <b>{L('The Agricultural Challenge:', 'कृषि क्षेत्र की चुनौती:', 'शेतीसमोरील मुख्य आव्हान:')}</b><br />
                             {L(
-                                'Farmers frequently face devastating crop diseases, pest attacks, water shortages, and rapidly shifting weather patterns. Traditional farming relies heavily on manual inspections, which delay detection until crop growth and yields are already severely compromised.',
+                                'Farmers frequently face crop diseases, pest attacks, water shortages, and rapidly shifting weather patterns. Traditional farming relies on manual inspections, which delay detection until crop growth and yields are already compromised.',
                                 'किसानों को अक्सर फसल रोगों, कीट हमलों, पानी की कमी और मौसम के बदलते मिजाज का सामना करना पड़ता है। पारंपरिक खेती में केवल मानवीय निरीक्षण पर निर्भरता के कारण समस्याओं की पहचान में देरी होती है।',
                                 'शेतकऱ्यांना वारंवार पिकांवरील रोग, कीड हल्ले, पाण्याची टंचाई आणि अचानक हवामान बदलांचा सामना करावा लागतो. पारंपारिक तपासणीमुळे नुकसान होईपर्यंत समस्या लक्षात येत नाहीत.'
                             )}
                         </p>
                         <p>
-                            <b>{L('The IOTrex Approach:', 'IOTrex का तकनीकी समाधान:', 'IOTrex चा तांत्रिक दृष्टिकोन:')}</b><br />
+                            <b>{L('The IOTrex Solution:', 'IOTrex का तकनीकी समाधान:', 'IOTrex चा तांत्रिक दृष्टिकोन:')}</b><br />
                             {L(
                                 'IOTrex makes agriculture smarter by fusing multi-sensor telemetry, USB camera vision, and automated actuators into one cohesive platform that provides timely agronomic advice and operates with full offline autonomy.',
                                 'IOTrex कई सेंसर्स, कैमरों और AI की मदद से खेत की रीयल-टाइम स्थिति की निगरानी करता है और बिना इंटरनेट के भी सही समय पर सटीक सिफारिशें प्रदान करता है।',
@@ -69,23 +66,23 @@ const Home = () => {
                     </div>
                 </div>
 
-                {/* CARD 2: Objectives & Automation (Green Background, Reverse) */}
-                <div className="card2 home-card">
+                {/* CARD 2: Objectives & Autonomous Farm Controls (Green Background, Row Reverse) */}
+                <div className="card2">
                     <div className="image2">
-                        <img src="/Photos/WaterPump.jpg" alt="Autonomous Pump & Hardware Automation" />
+                        <img src="/Photos/WaterPump.jpg" alt="Automated Water Pump & Actuation" />
                     </div>
                     <div className="content2">
                         <h2>
                             {L(
-                                'Research Objectives & Smarter Farm Automation',
-                                'अनुसंधान उद्देश्य और स्वचालित कृषि नियंत्रण',
-                                'संशोधन उद्दिष्टे आणि स्वयंचलित शेती नियंत्रण'
+                                'Objectives & Smarter Farm Automation',
+                                'उद्देश्य और स्वचालित कृषि नियंत्रण',
+                                'उद्दिष्टे आणि स्वयंचलित शेती नियंत्रण'
                             )}
                         </h2>
                         <p>
-                            <b>{L('Core Research Objectives:', 'मुख्य अनुसंधान लक्ष्य:', 'मुख्य संशोधन उद्दिष्टे:')}</b><br />
+                            <b>{L('Core System Objectives:', 'मुख्य प्रणाली लक्ष्य:', 'मुख्य प्रणाली उद्दिष्टे:')}</b><br />
                             {L(
-                                '• Detect crop diseases and pest attacks early using edge AI camera vision.\n• Monitor soil moisture and calculate precise water requirements.\n• Monitor environmental climate (temperature, humidity, gases, rain).\n• Continuously monitor irrigation water quality via pH, TDS, and turbidity.',
+                                '• Detect crop diseases and pest attacks early using edge AI camera vision.\n• Monitor soil moisture and calculate precise water requirements.\n• Monitor environmental climate including temperature, humidity, gases, and rainfall.\n• Continuously monitor irrigation water quality via pH, TDS, and turbidity probes.',
                                 '• AI कैमरों से फसल रोगों और कीट हमलों की शुरुआती पहचान करना।\n• मिट्टी की नमी की निगरानी और सटीक सिंचाई आवश्यकताओं का निर्धारण।\n• तापमान, आर्द्रता, गैस और वर्षा की लगातार निगरानी।\n• pH, TDS और टर्बिडिटी के माध्यम से सिंचाई जल की शुद्धता जाँचना।',
                                 '• AI कॅमेऱ्यांद्वारे पिकांचे रोग व कीड हल्ले लवकर ओळखणे.\n• मातीतील ओलावा तपासून अचूक सिंचन ठरवणे.\n• तापमान, आर्द्रता, वायू व पावसावर सतत लक्ष ठेवणे.\n• pH, TDS व टर्बिडिटीद्वारे सिंचनाच्या पाण्याची गुणवत्ता तपासणे.'
                             )}
@@ -101,29 +98,29 @@ const Home = () => {
                     </div>
                 </div>
 
-                {/* CARD 3: Proposed Methodology & Infrastructure */}
-                <div className="card3 home-card">
+                {/* CARD 3: Methodology & Multi-Node Hardware */}
+                <div className="card3">
                     <div className="image3">
-                        <img src="/Photos/Sensors1.jpg" alt="ESP32-S3 and Raspberry Pi Infrastructure" />
+                        <img src="/Photos/Sensors1.jpg" alt="ESP32-S3 and Raspberry Pi Hardware" />
                     </div>
                     <div className="content3">
                         <h2>
                             {L(
-                                'Proposed Methodology & Multi-Node Hardware Architecture',
-                                'प्रस्तावित कार्यप्रणाली और मल्टी-नोड हार्डवेयर संरचना',
-                                'प्रस्तावित कार्यपद्धती आणि मल्टि-नोड हार्डवेअर रचना'
+                                'Methodology & Multi-Node Hardware Architecture',
+                                'कार्यप्रणाली और मल्टी-नोड हार्डवेयर संरचना',
+                                'कार्यपद्धती आणि मल्टि-नोड हार्डवेअर रचना'
                             )}
                         </h2>
                         <p>
-                            <b>{L('Multi-Node Sensing Infrastructure:', 'मल्टी-नोड सेंसर इन्फ्रास्ट्रक्चर:', 'मल्टि-नोड सेन्सिंग पायाभूत सुविधा:')}</b><br />
+                            <b>{L('Hardware Sensing Infrastructure:', 'हार्डवेयर सेंसर इन्फ्रास्ट्रक्चर:', 'हार्डवेअर सेन्सिंग पायाभूत सुविधा:')}</b><br />
                             {L(
-                                '• ESP32-S3 Node 1: Gathers ambient temperature, humidity, BH1750 lux, MQ-2 smoke/gas, and digital rainfall readings.\n• ESP32-S3 Node 2: Measures irrigation water chemistry with pH, TDS, and turbidity probes, coupled with ADS1115 and ultrasonic depth guard.\n• Actuation Layer: Relay modules trigger irrigation pumps and high-lumen grow lights.',
+                                '• ESP32-S3 Node 1: Collects ambient temperature, humidity, BH1750 lux, MQ-2 smoke/gas, and digital rainfall readings.\n• ESP32-S3 Node 2: Measures irrigation water chemistry with pH, TDS, and turbidity probes, coupled with ADS1115 and ultrasonic depth guard.\n• Actuation Layer: Relay modules trigger irrigation pumps and high-lumen grow lights.',
                                 '• ESP32-S3 नोड 1: तापमान, आर्द्रता, प्रकाश (Lux), गैस और वर्षा का डेटा एकत्र करता है।\n• ESP32-S3 नोड 2: pH, TDS, टर्बिडिटी और अल्ट्रासोनिक स्तर से जल गुणवत्ता का विश्लेषण करता है।\n• रिले मॉड्यूल: सिंचाई पंप और ग्रो-लाइट्स को स्वतः नियंत्रित करते हैं।',
                                 '• ESP32-S3 नोड १: तापमान, आर्द्रता, प्रकाश, वायू आणि पावसाची नोंद घेतो.\n• ESP32-S3 नोड २: pH, TDS, टर्बिडिटी आणि पाण्याच्या पातळीचे विश्लेषण करतो.\n• रिले मॉड्यूल: सिंचन पंप आणि ग्रो-लाईट्सचे नियंत्रण करतात.'
                             )}
                         </p>
                         <p>
-                            <b>{L('Edge Processing & Telemetry Pipeline:', 'एज प्रोसेसिंग और टेलीमेट्री पाइपलाइन:', 'एज प्रोसेसिंग आणि टेलिमेट्री पाइपलाइन:')}</b><br />
+                            <b>{L('Edge Gateway Pipeline:', 'एज गेटवे पाइपलाइन:', 'एज गेटवे पाइपलाइन:')}</b><br />
                             {L(
                                 'Microcontroller telemetry streams to a Raspberry Pi gateway via USB Serial and local Wi-Fi, persisting to MongoDB Atlas and powering offline edge diagnostics.',
                                 'डेटा USB सीरियल और वाई-फाई के माध्यम से रास्पबेरी पाई और मोंगोडीबी एटलस में सुरक्षित रूप से भेजा जाता है।',
@@ -133,8 +130,8 @@ const Home = () => {
                     </div>
                 </div>
 
-                {/* CARD 4: Interactive Dashboard & AI Features (Green Background, Reverse) */}
-                <div className="card4 home-card">
+                {/* CARD 4: Interactive Dashboard & Features (Green Background, Row Reverse) */}
+                <div className="card4">
                     <div className="image4">
                         <img src="/Photos/Laptop8.jpg" alt="Interactive Web Dashboard & Voice Assistant" />
                     </div>
@@ -147,7 +144,7 @@ const Home = () => {
                             )}
                         </h2>
                         <p>
-                            <b>{L('8 Key Dashboard Capabilities:', '८ प्रमुख डैशबोर्ड क्षमताएँ:', '८ प्रमुख डॅशबोर्ड क्षमता:')}</b><br />
+                            <b>{L('Key Dashboard Capabilities:', 'प्रमुख डैशबोर्ड क्षमताएँ:', 'प्रमुख डॅशबोर्ड क्षमता:')}</b><br />
                             {L(
                                 '1. Real-Time Telemetry: Live environmental, soil, water, and atmospheric graphs.\n2. Water Quality Diagnostics: Instant pH, mineral TDS, and clarity analysis.\n3. YOLO11 AI Crop & Pest Vision: Live camera inspection with bounding boxes.\n4. Trilingual Neural Voice Assistant: Hands-free voice guidance in English, Hindi, and Marathi.',
                                 '1. रीयल-टाइम टेलीमेट्री: पर्यावरण, मिट्टी और पानी के लाइव ग्राफ।\n2. जल गुणवत्ता विश्लेषण: तुरंत pH, TDS और टर्बिडिटी की जांच।\n3. YOLO11 AI फसल व कीट जांच: लाइव कैमरे से बीमारी व कीट पहचान।\n4. त्रिभाषी न्यूरल वॉइस असिस्टेंट: अंग्रेजी, हिन्दी और मराठी में वॉइस गाइडेंस।',
@@ -165,21 +162,21 @@ const Home = () => {
                     </div>
                 </div>
 
-                {/* CARD 5: Research Validation & Benchmark Results */}
-                <div className="card5 home-card">
+                {/* CARD 5: Research Validation & Testing */}
+                <div className="card5">
                     <div className="image5">
                         <img src="/Photos/Raspberrypi2.jpg" alt="Hardware Validation & Edge Computing" />
                     </div>
                     <div className="content5">
                         <h2>
                             {L(
-                                'Research Validation & Benchmark Results',
-                                'अनुसंधान सत्यापन और बेंचमार्क परिणाम',
-                                'संशोधन प्रमाणीकरण आणि चाचणी निकाल'
+                                'Hardware Validation & Benchmark Results',
+                                'हार्डवेयर सत्यापन और बेंचमार्क परिणाम',
+                                'हार्डवेअर प्रमाणीकरण आणि चाचणी निकाल'
                             )}
                         </h2>
                         <p>
-                            <b>{L('Physical Hardware Prototyping:', 'हार्डवेयर प्रोटोटाइप सत्यापन:', 'हार्डवेअर प्रोटोटाइप चाचणी:')}</b><br />
+                            <b>{L('Hardware Prototyping:', 'हार्डवेयर प्रोटोटाइप सत्यापन:', 'हार्डवेअर प्रोटोटाइप चाचणी:')}</b><br />
                             {L(
                                 'Extensive benchtop and greenhouse evaluations validate consistent telemetry accuracy across multiple operational cycles. Water quality probes deliver rapid stabilization, while ultrasonic sensing prevents reservoir dry-runs.',
                                 'ग्रीनहाउस और प्रयोगशाला में किए गए परीक्षणों में सभी सेंसर्स ने अत्यधिक सटीक और निरंतर रीडिंग प्रदान की। जल गुणवत्ता सेंसर्स तेजी से स्थिर होते हैं।',
@@ -197,8 +194,8 @@ const Home = () => {
                     </div>
                 </div>
 
-                {/* CARD 6: System Uniqueness & Rural Access (Green Background, Reverse) */}
-                <div className="card6 home-card">
+                {/* CARD 6: System Uniqueness & Real-World Impact (Green Background, Row Reverse) */}
+                <div className="card6">
                     <div className="image6">
                         <img src="/Photos/Leaf1.jpg" alt="Integrated Crop Health & Vision Inspection" />
                     </div>
@@ -229,17 +226,17 @@ const Home = () => {
                     </div>
                 </div>
 
-                {/* CARD 7: Conclusion & Action Links */}
-                <div className="card7 home-card">
+                {/* CARD 7: Conclusion & Deployment */}
+                <div className="card7">
                     <div className="image7">
                         <img src="/Photos/field2.jpg" alt="Connected Smart Agriculture Future" />
                     </div>
                     <div className="content7">
                         <h2>
                             {L(
-                                'Conclusion, Future Scope & Live Deployment',
-                                'निष्कर्ष, भविष्य की दिशा और लाइव उपयोग',
-                                'निष्कर्ष, भावी दिशा आणि प्रत्यक्ष उपयोग'
+                                'Conclusion, Deployment & Action Links',
+                                'निष्कर्ष, उपयोग और संपर्क',
+                                'निष्कर्ष, वापर आणि संपर्क'
                             )}
                         </h2>
                         <p>
@@ -258,14 +255,14 @@ const Home = () => {
                                 'भविष्यात लांब पल्ल्याचे LoRa नोड्स, साध्या फोनसाठी SMS अलर्ट आणि अधिक पिकांसाठी AI मॉडेल्स जोडले जातील.'
                             )}
                         </p>
-                        <div className="home-action-row">
-                            <Link to="/dashboard" className="home-action-btn primary">
-                                {L('Open Live Dashboard', 'लाइव डैशबोर्ड देखें', 'थेट डॅशबोर्ड पहा')}
+                        <div className="home-hero-actions" style={{ marginTop: '20px' }}>
+                            <Link to="/dashboard" className="home-btn-primary">
+                                {L('Open Live Dashboard', 'लाइव डैशबोर्ड खोलें', 'थेट डॅशबोर्ड उघडा')}
                             </Link>
-                            <Link to="/about" className="home-action-btn secondary">
+                            <Link to="/about" className="home-btn-secondary" style={{ backgroundColor: '#355b3a', color: '#ffffff' }}>
                                 {L('About Founders & Team', 'संस्थापकों के बारे में', 'संस्थापकांबद्दल माहिती')}
                             </Link>
-                            <Link to="/contact" className="home-action-btn outline">
+                            <Link to="/contact" className="home-btn-secondary" style={{ backgroundColor: '#222222', color: '#ffffff' }}>
                                 {L('Contact Us', 'संपर्क करें', 'संपर्क साधा')}
                             </Link>
                         </div>
