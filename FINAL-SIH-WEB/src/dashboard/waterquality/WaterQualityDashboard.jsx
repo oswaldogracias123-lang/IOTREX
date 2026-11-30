@@ -351,7 +351,7 @@ const WaterQualityDashboard = () => {
                         />
                     </div>
 
-                    <RainForecastBanner sseStatus={sseStatus} />
+                    <RainForecastBanner sseStatus={sseStatus} telemetry={telemetry} faultScope="water" />
 
                     <div className="main">
                         <div className="left">

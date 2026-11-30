@@ -81,11 +81,28 @@ function invalidateMemTable(tableName) {
     }
 }
 
+const TTL_LOG_TABLES = new Set([
+    'air_quality_logs',
+    'water_quality_logs',
+    'soil_moisture_logs',
+    'light_intensity_logs'
+]);
+const RAW_LOG_TTL_SECONDS = 30 * 24 * 3600; // 30 days auto-cleanup to protect MongoDB Atlas free tier
+
 function ensureTableIndex(col, tableName, sortColumn) {
     const idxKey = `${tableName}:${sortColumn}`;
-    if (indexedTables.has(idxKey) || !sortColumn) return;
-    indexedTables.add(idxKey);
-    col.createIndex({ [sortColumn]: -1 }, { background: true }).catch(() => {});
+    if (!indexedTables.has(idxKey) && sortColumn) {
+        indexedTables.add(idxKey);
+        col.createIndex({ [sortColumn]: -1 }, { background: true }).catch(() => {});
+    }
+    const ttlKey = `${tableName}:ttl`;
+    if (TTL_LOG_TABLES.has(tableName) && !indexedTables.has(ttlKey)) {
+        indexedTables.add(ttlKey);
+        col.createIndex(
+            { ttl_expires_at: 1 },
+            { expireAfterSeconds: RAW_LOG_TTL_SECONDS, background: true }
+        ).catch(() => {});
+    }
 }
 
 export function getDefaultSortColumn(tableName) {
@@ -262,6 +279,9 @@ export async function syncRecordToMongo(tableName, record) {
         }
 
         recordCopy.last_synced_at = new Date();
+        if (TTL_LOG_TABLES.has(tableName) && !recordCopy.ttl_expires_at) {
+            recordCopy.ttl_expires_at = new Date();
+        }
 
         if (tableName === 'devices' && recordCopy.device_uid) {
             await col.updateOne(

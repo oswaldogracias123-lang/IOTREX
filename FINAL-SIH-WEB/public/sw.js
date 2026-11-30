@@ -1,9 +1,10 @@
-const CACHE_NAME = 'iotrex-farm-v5';
+const CACHE_NAME = 'iotrex-farm-v6';
 const STATIC_ASSETS = [
     '/',
     '/index.html',
     '/manifest.json',
-    '/favicon.svg'
+    '/favicon.png',
+    '/icon-192.png'
 ];
 
 self.addEventListener('install', (event) => {

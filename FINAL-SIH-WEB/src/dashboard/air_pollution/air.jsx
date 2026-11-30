@@ -351,7 +351,7 @@ const AirPollutionDashboard = () => {
                         />
                     </div>
 
-                    <RainForecastBanner sseStatus={sseStatus} />
+                    <RainForecastBanner sseStatus={sseStatus} telemetry={telemetry} faultScope="air" />
 
                     <div className="main">
 

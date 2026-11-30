@@ -40,7 +40,7 @@
       "destination": "https://iotrex.onrender.com/data"
     },
     {
-      "source": "/((?!assets/|Photos/|api/|favicon\\.svg|manifest\\.json|robots\\.txt|sitemap\\.xml|llms\\.txt|sw\\.js).*)",
+      "source": "/((?!assets/|Photos/|api/|favicon\\.svg|favicon\\.png|icon-192\\.png|icon-512\\.png|icon-512-maskable\\.png|apple-touch-icon\\.png|manifest\\.json|robots\\.txt|sitemap\\.xml|llms\\.txt|sw\\.js).*)",
       "destination": "/index.html"
     }
   ]

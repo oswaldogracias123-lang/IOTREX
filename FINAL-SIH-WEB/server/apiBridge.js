@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import http from 'http';
 import https from 'https';
+import zlib from 'zlib';
 import { promisify } from 'util';
 import { queryTable, insertAndSync, getSystemHealth } from './syncEngine.js';
 import { getCollection } from './mongoDb.js';
@@ -272,6 +273,19 @@ export function createApiMiddleware() {
             syncCloudTunnelsFromMongo();
             const tunnelSyncTimer = setInterval(syncCloudTunnelsFromMongo, 15000);
             if (tunnelSyncTimer.unref) tunnelSyncTimer.unref();
+
+            // Render Free-Tier Keep-Alive: ping own /api/health every 10 min so farmers never hit a 40s cold start
+            const selfUrl = (process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+            if (selfUrl && selfUrl.startsWith('https://')) {
+                const keepAliveTimer = setInterval(() => {
+                    try {
+                        const reqKeep = https.get(`${selfUrl}/api/health`, { timeout: 6000 }, (r) => r.resume());
+                        reqKeep.on('error', () => {});
+                        reqKeep.on('timeout', () => reqKeep.destroy());
+                    } catch (_e) {}
+                }, 10 * 60 * 1000);
+                if (keepAliveTimer.unref) keepAliveTimer.unref();
+            }
         }
     }
 
@@ -295,8 +309,10 @@ export function createApiMiddleware() {
         const corsOrigin = isAllowedOrigin && reqOrigin ? reqOrigin : (ALLOWED_ORIGINS[0] || 'https://iotrex-web.vercel.app');
 
         const sendJson = (status, payload) => {
-            res.writeHead(status, {
+            const jsonStr = JSON.stringify(payload);
+            const headers = {
                 'Content-Type': 'application/json',
+                'Vary': 'Accept-Encoding',
                 'Access-Control-Allow-Origin': corsOrigin,
                 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
                 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
@@ -307,8 +323,20 @@ export function createApiMiddleware() {
                 'X-XSS-Protection': '1; mode=block',
                 'Referrer-Policy': 'strict-origin-when-cross-origin',
                 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
-            });
-            res.end(JSON.stringify(payload));
+            };
+            const acceptEnc = String(req.headers['accept-encoding'] || '');
+            if (jsonStr.length >= 1024 && acceptEnc.includes('gzip')) {
+                try {
+                    const gz = zlib.gzipSync(jsonStr, { level: 6 });
+                    headers['Content-Encoding'] = 'gzip';
+                    headers['Content-Length'] = gz.length;
+                    res.writeHead(status, headers);
+                    res.end(gz);
+                    return;
+                } catch (_gzErr) {}
+            }
+            res.writeHead(status, headers);
+            res.end(jsonStr);
         };
 
         if (req.method === 'OPTIONS') {
