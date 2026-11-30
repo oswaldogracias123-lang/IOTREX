@@ -1,34 +1,86 @@
 const API_BASE = '/api';
 
-export async function getTableData(table, { limit = 50, orderBy = 'recorded_at', ascending = true, filters = {} } = {}) {
-    try {
-        const queryParams = new URLSearchParams({
-            limit: String(limit),
-            orderBy,
-            ascending: String(ascending),
-            ...filters
-        });
+// Fast client-side stale-while-revalidate cache + in-flight request deduplication
+const CLIENT_CACHE_PREFIX = 'iotrex_swr_v1:';
+const inFlightFetches = new Map();
 
-        const res = await fetch(`${API_BASE}/data/${table}?${queryParams.toString()}`);
-        if (res.ok) {
-            const json = await res.json();
-            if (json.data && Array.isArray(json.data)) {
-                return {
-                    data: json.data,
-                    source: json.source || 'local_postgresql',
-                    error: null
-                };
-            }
+function readLocalCache(key) {
+    try {
+        if (typeof localStorage === 'undefined') return null;
+        const raw = localStorage.getItem(CLIENT_CACHE_PREFIX + key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        // Keep cached entries usable for up to 24h for instant reload hydration
+        if (parsed && parsed.ts && (Date.now() - parsed.ts < 86400000)) {
+            return parsed.data;
         }
-        throw new Error(`API responded with status ${res.status}`);
-    } catch (err) {
-        console.warn(`[DataService Notice] Data query for '${table}':`, err.message);
-        return {
-            data: [],
-            source: 'offline_cache',
-            error: err.message
-        };
+    } catch (_e) {}
+    return null;
+}
+
+function writeLocalCache(key, data) {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        localStorage.setItem(CLIENT_CACHE_PREFIX + key, JSON.stringify({ ts: Date.now(), data }));
+    } catch (_e) {}
+}
+
+export function getCachedTableData(table) {
+    return readLocalCache(`table:${table}`) || [];
+}
+
+export function getCachedSensorData() {
+    return readLocalCache('latest_sensor_data');
+}
+
+export async function getTableData(table, { limit = 50, orderBy = 'recorded_at', ascending = true, filters = {} } = {}) {
+    const queryParams = new URLSearchParams({
+        limit: String(limit),
+        orderBy,
+        ascending: String(ascending),
+        ...filters
+    });
+    const reqKey = `table:${table}:${queryParams.toString()}`;
+
+    if (inFlightFetches.has(reqKey)) {
+        return inFlightFetches.get(reqKey);
     }
+
+    const promise = (async () => {
+        try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 7000);
+            const res = await fetch(`${API_BASE}/data/${table}?${queryParams.toString()}`, {
+                signal: controller.signal
+            });
+            clearTimeout(timer);
+            if (res.ok) {
+                const json = await res.json();
+                if (json.data && Array.isArray(json.data)) {
+                    writeLocalCache(`table:${table}`, json.data);
+                    return {
+                        data: json.data,
+                        source: json.source || 'mongodb_primary',
+                        error: null
+                    };
+                }
+            }
+            throw new Error(`API responded with status ${res.status}`);
+        } catch (err) {
+            console.warn(`[DataService Notice] Data query for '${table}':`, err.message);
+            const cached = readLocalCache(`table:${table}`);
+            return {
+                data: Array.isArray(cached) ? cached : [],
+                source: 'offline_cache',
+                error: err.message
+            };
+        } finally {
+            inFlightFetches.delete(reqKey);
+        }
+    })();
+
+    inFlightFetches.set(reqKey, promise);
+    return promise;
 }
 
 export async function insertLog(table, record) {
@@ -107,44 +159,90 @@ export async function checkDatabaseHealth() {
 }
 
 export async function fetchLatestSensorData() {
-    try {
-        const res = await fetch('/data');
-        if (res.ok) {
-            return await res.json();
-        }
-        throw new Error(`Sensor fetch returned ${res.status}`);
-    } catch (err) {
-        console.warn('[DataService Sensor Notice]:', err.message);
-        let fallbackNode1 = { online: false, lastSeen: null, temperature: null, humidity: null, lux: null, gasDetected: null, rainDetected: null };
-        let fallbackNode2 = { online: false, lastSeen: null, ph: null, tds_ppm: null, turbidity_ntu: null, water_temperature: null, soil_moisture: null };
-        try {
-            const airLogs = await fetchAirQualityLogs(1);
-            if (airLogs?.data?.[0]) {
-                const a = airLogs.data[0];
-                fallbackNode1 = { online: false, isPreviousData: true, lastSeen: a.recorded_at, temperature: a.current_temperature ?? null, humidity: a.current_humidity ?? null, lux: a.lux_value ?? null, gasDetected: a.smoke_gas_status ? (a.smoke_gas_status === 'DETECTED') : null, rainDetected: null };
-            }
-            const waterLogs = await fetchWaterQualityLogs(1);
-            if (waterLogs?.data?.[0]) {
-                const w = waterLogs.data[0];
-                fallbackNode2 = { online: false, isPreviousData: true, lastSeen: w.recorded_at, ph: w.current_ph, tds_ppm: w.tds_ppm, turbidity_ntu: w.turbidity_ntu, water_temperature: w.current_water_temp, soil_moisture: w.soil_moisture };
-            }
-        } catch (_dbErr) {}
-
-        return {
-            status: 'FALLBACK_DATABASE',
-            error: err.message,
-            node1: fallbackNode1,
-            node2: fallbackNode2,
-            temperature: fallbackNode1.temperature,
-            humidity: fallbackNode1.humidity,
-            lux: fallbackNode1.lux,
-            ph: fallbackNode2.ph,
-            tds_ppm: fallbackNode2.tds_ppm,
-            turbidity_ntu: fallbackNode2.turbidity_ntu,
-            water_temperature: fallbackNode2.water_temperature,
-            soil_moisture: fallbackNode2.soil_moisture
-        };
+    const reqKey = 'latest_sensor_data';
+    if (inFlightFetches.has(reqKey)) {
+        return inFlightFetches.get(reqKey);
     }
+
+    const promise = (async () => {
+        try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4500);
+            const res = await fetch('/data', { signal: controller.signal });
+            clearTimeout(timer);
+            const ct = res.headers.get('content-type') || '';
+            if (res.ok && ct.includes('application/json')) {
+                const json = await res.json();
+                writeLocalCache('latest_sensor_data', json);
+                return json;
+            }
+            throw new Error(`Sensor fetch returned ${res.status}`);
+        } catch (err) {
+            console.warn('[DataService Sensor Notice]:', err.message);
+            let fallbackNode1 = { online: false, lastSeen: null, temperature: null, humidity: null, lux: null, gasDetected: null, rainDetected: null };
+            let fallbackNode2 = { online: false, lastSeen: null, ph: null, tds_ppm: null, turbidity_ntu: null, water_temperature: null, soil_moisture: null };
+            try {
+                // Parallelize all 4 fallback DB reads instead of slow sequential awaits
+                const [airLogs, waterLogs, soilLogs, lightLogs] = await Promise.all([
+                    fetchAirQualityLogs(1),
+                    fetchWaterQualityLogs(1),
+                    fetchSoilMoistureLogs(1),
+                    fetchLightIntensityLogs(1)
+                ]);
+                if (airLogs?.data?.[0]) {
+                    const a = airLogs.data[0];
+                    fallbackNode1 = {
+                        online: false,
+                        isPreviousData: true,
+                        lastSeen: a.recorded_at,
+                        temperature: a.current_temperature ?? a.temperature_celsius ?? null,
+                        humidity: a.current_humidity ?? a.humidity_percentage ?? null,
+                        lux: a.lux_value ?? lightLogs?.data?.[0]?.lux_value ?? null,
+                        gasDetected: a.smoke_gas_status ? (a.smoke_gas_status === 'DETECTED' || a.smoke_gas_status === 'ALERT') : false,
+                        rainDetected: Boolean(a.rain_detected)
+                    };
+                }
+                if (waterLogs?.data?.[0] || soilLogs?.data?.[0]) {
+                    const w = waterLogs?.data?.[0] || {};
+                    const s = soilLogs?.data?.[0] || {};
+                    fallbackNode2 = {
+                        online: false,
+                        isPreviousData: true,
+                        lastSeen: w.recorded_at || s.recorded_at,
+                        ph: w.current_ph ?? w.ph_level ?? null,
+                        tds_ppm: w.tds_ppm ?? null,
+                        turbidity_ntu: w.turbidity_ntu ?? null,
+                        water_temperature: w.current_water_temp ?? w.water_temperature_celsius ?? null,
+                        soil_moisture: s.moisture_percentage ?? w.soil_moisture ?? null
+                    };
+                }
+            } catch (_dbErr) {}
+
+            const fallbackPayload = {
+                status: 'FALLBACK_DATABASE',
+                error: err.message,
+                node1: fallbackNode1,
+                node2: fallbackNode2,
+                temperature: fallbackNode1.temperature,
+                humidity: fallbackNode1.humidity,
+                lux: fallbackNode1.lux,
+                ph: fallbackNode2.ph,
+                tds_ppm: fallbackNode2.tds_ppm,
+                turbidity_ntu: fallbackNode2.turbidity_ntu,
+                water_temperature: fallbackNode2.water_temperature,
+                soil_moisture: fallbackNode2.soil_moisture
+            };
+            if (fallbackNode1.temperature !== null || fallbackNode2.ph !== null) {
+                writeLocalCache('latest_sensor_data', fallbackPayload);
+            }
+            return fallbackPayload;
+        } finally {
+            inFlightFetches.delete(reqKey);
+        }
+    })();
+
+    inFlightFetches.set(reqKey, promise);
+    return promise;
 }
 
 export async function fetchCameraStatus() {

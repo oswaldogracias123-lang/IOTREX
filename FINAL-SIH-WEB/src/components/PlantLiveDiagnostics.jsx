@@ -6,6 +6,8 @@ import './AiPanelsUnified.css';
  * Captures live canopy frames via /api/ai/live-frame-diagnose?mode=plant (Plant CV engine only — never runs pest model).
  * Renders the pixel-accurate annotated frame directly with ZERO duplicate/overlapped HTML bounding boxes.
  */
+const PLANT_CACHE_KEY = 'iotrex_ai_plant_last_v1';
+
 const PlantLiveDiagnostics = ({
     scanMode,
     setScanMode,
@@ -16,7 +18,12 @@ const PlantLiveDiagnostics = ({
     onLiveResult
 }) => {
     const [liveFrameSrc, setLiveFrameSrc] = useState(null);
-    const [liveMeta, setLiveMeta] = useState(null);
+    const [liveMeta, setLiveMeta] = useState(() => {
+        try {
+            const raw = localStorage.getItem(PLANT_CACHE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+    });
     const [isManualScanning, setIsManualScanning] = useState(false);
     const [errorMsg, setErrorMsg] = useState(null);
 
@@ -27,12 +34,23 @@ const PlantLiveDiagnostics = ({
         onLiveResultRef.current = onLiveResult;
     }, [onLiveResult]);
 
+    const saveMeta = (data) => {
+        setLiveMeta(data);
+        try {
+            const { annotated_image: _img, ...light } = data || {};
+            localStorage.setItem(PLANT_CACHE_KEY, JSON.stringify(light));
+        } catch {}
+    };
+
     const runSingleFrameScan = async () => {
         const cropParam = selectedCrop ? `&cropName=${encodeURIComponent(selectedCrop)}` : '';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 9000);
         const res = await fetch(
             `/api/ai/live-frame-diagnose?mode=plant${cropParam}&t=${Date.now()}`,
-            { cache: 'no-store' }
+            { cache: 'no-store', signal: controller.signal }
         );
+        clearTimeout(timer);
         if (!res.ok) {
             throw new Error(`HTTP ${res.status}`);
         }
@@ -52,7 +70,7 @@ const PlantLiveDiagnostics = ({
             if (data) {
                 setErrorMsg(null);
                 if (data.annotated_image) setLiveFrameSrc(data.annotated_image);
-                setLiveMeta(data);
+                saveMeta(data);
                 onLiveResultRef.current?.(data);
             }
         } catch (err) {
@@ -72,7 +90,7 @@ const PlantLiveDiagnostics = ({
         const loop = async () => {
             if (!mounted || scanMode !== 'auto' || uploadedImage) return;
             if (isFetchingRef.current) {
-                timerId = setTimeout(loop, 80);
+                timerId = setTimeout(loop, 250);
                 return;
             }
             isFetchingRef.current = true;
@@ -82,7 +100,7 @@ const PlantLiveDiagnostics = ({
                 if (mounted && data) {
                     setErrorMsg(null);
                     if (data.annotated_image) setLiveFrameSrc(data.annotated_image);
-                    setLiveMeta(data);
+                    saveMeta(data);
                     onLiveResultRef.current?.(data);
                 }
             } catch (err) {
@@ -91,7 +109,7 @@ const PlantLiveDiagnostics = ({
             } finally {
                 isFetchingRef.current = false;
                 if (mounted && scanMode === 'auto' && !uploadedImage) {
-                    timerId = setTimeout(loop, hadError ? 2500 : 120);
+                    timerId = setTimeout(loop, hadError ? 2500 : 900);
                 }
             }
         };
@@ -103,6 +121,23 @@ const PlantLiveDiagnostics = ({
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [scanMode, uploadedImage, selectedCrop]);
+
+    const activeData = uploadedImage ? manualAiResult : liveMeta;
+    const rawBoxes = activeData?.bounding_boxes || activeData?.boxes || [];
+    const normalizedBoxes = (Array.isArray(rawBoxes) ? rawBoxes : [])
+        .map((b, idx) => {
+            const det = activeData?.detections?.[idx];
+            const x = Number(b?.x ?? b?.left ?? 0);
+            const y = Number(b?.y ?? b?.top ?? 0);
+            const width = Number(b?.width ?? 0);
+            const height = Number(b?.height ?? 0);
+            if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+            const label = b?.label || det?.class_name || det?.label || activeData?.disease_name || 'Plant Canopy';
+            const conf = b?.conf ?? det?.confidence_pct ?? (det?.confidence ? Math.round(det.confidence * 100) : null);
+            const isHealthy = /healthy|canopy/i.test(label) && !/blight|spot|rot|mold|virus|rust|scab|lesion|chlorosis|necrosis|mildew/i.test(label);
+            return { x, y, width, height, label, conf, isHealthy };
+        })
+        .filter(Boolean);
 
     const displaySrc = uploadedImage
         ? (manualAiResult?.annotated_image || uploadedImage)
@@ -140,13 +175,35 @@ const PlantLiveDiagnostics = ({
 
             <div className="output-frame">
                 <div className="ai-output-container">
-                    <div className="detection-image-container">
+                    <div className="detection-image-container" style={{ position: 'relative' }}>
                         {displaySrc ? (
-                            <img
-                                src={displaySrc}
-                                alt="Live Plant AI Diagnostics"
-                                className="output-image"
-                            />
+                            <>
+                                <img
+                                    src={displaySrc}
+                                    alt="Live Plant AI Diagnostics"
+                                    className="output-image"
+                                />
+                                {normalizedBoxes.length > 0 && (
+                                    <div className="ai-bbox-overlay" aria-label="Plant AI Bounding Boxes">
+                                        {normalizedBoxes.map((box, idx) => (
+                                            <div
+                                                key={`${box.label}-${idx}`}
+                                                className={`ai-bbox-rect ${box.isHealthy ? 'is-healthy' : 'is-disease'}`}
+                                                style={{
+                                                    left: `${Math.max(0, Math.min(98, box.x))}%`,
+                                                    top: `${Math.max(0, Math.min(98, box.y))}%`,
+                                                    width: `${Math.max(2, Math.min(100 - box.x, box.width))}%`,
+                                                    height: `${Math.max(2, Math.min(100 - box.y, box.height))}%`
+                                                }}
+                                            >
+                                                <span className="ai-bbox-tag">
+                                                    {box.label}{box.conf ? ` ${Math.round(box.conf)}%` : ''}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         ) : (
                             <div style={{ color: '#94a3b8', fontSize: '12px', fontWeight: 600 }}>
                                 {errorMsg ? `Plant AI: ${errorMsg}` : 'Initializing Live Plant Diagnostics...'}

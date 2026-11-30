@@ -5,7 +5,7 @@ import Footer from '../../components/Footer';
 import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
 import { useLanguage } from '../../context/LanguageContext';
-import { fetchLatestSensorData, fetchAirQualityLogs } from '../../api/dataService';
+import { fetchLatestSensorData, fetchAirQualityLogs, getCachedSensorData } from '../../api/dataService';
 import {
     PRIORITY_META,
     pickLang,
@@ -29,18 +29,25 @@ const AirPollutionDashboard = () => {
     const { language, t } = useLanguage();
     const [alertDismissed, setAlertDismissed] = useState(false);
 
-    const [telemetry, setTelemetry] = useState({
-        device: 'ESP32-S3-01',
-        node1Online: false,
-        isPreviousData: false,
-        lastSeenTime: null,
-        temperature: null,
-        humidity: null,
-        lux: null,
-        gasDetected: null,
-        rainDetected: null,
-        growLightState: 'OFF',
-        growLightMode: 'AUTO'
+    const [telemetry, setTelemetry] = useState(() => {
+        const c = getCachedSensorData();
+        const n1 = c?.node1 || {};
+        const tVal = n1.temperature ?? c?.temperature ?? null;
+        const hVal = n1.humidity ?? c?.humidity ?? null;
+        const lVal = n1.lux ?? c?.lux ?? null;
+        return {
+            device: 'ESP32-S3-01',
+            node1Online: Boolean(n1.online),
+            isPreviousData: Boolean(c && tVal !== null),
+            lastSeenTime: (n1.lastSeen || c?.timestamp) ? new Date(n1.lastSeen || c.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null,
+            temperature: tVal !== null ? Number(tVal).toFixed(1) : null,
+            humidity: hVal !== null ? Number(hVal).toFixed(1) : null,
+            lux: lVal !== null ? Number(lVal).toFixed(2) : null,
+            gasDetected: n1.gasDetected ?? c?.gasDetected ?? null,
+            rainDetected: n1.rainDetected ?? c?.rainDetected ?? null,
+            growLightState: 'OFF',
+            growLightMode: 'AUTO'
+        };
     });
 
     const [stats, setStats] = useState({
@@ -54,8 +61,10 @@ const AirPollutionDashboard = () => {
 
     const fetchLiveData = async () => {
         try {
-            const data = await fetchLatestSensorData();
-            const controlsRes = await fetch('/api/controls').then(r => r.ok ? r.json() : null).catch(() => null);
+            const [data, controlsRes] = await Promise.all([
+                fetchLatestSensorData(),
+                fetch('/api/controls').then(r => r.ok ? r.json() : null).catch(() => null)
+            ]);
             const growLightActuator = controlsRes?.data?.find(a => a.actuator_type === 'grow_lights');
 
             if (data && typeof data === 'object') {

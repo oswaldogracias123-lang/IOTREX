@@ -308,7 +308,7 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
             })
 
     annotated_b64 = None
-    ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 72])
     if ok:
         annotated_b64 = f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
 

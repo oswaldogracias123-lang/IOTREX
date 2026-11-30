@@ -25,14 +25,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const outputFile = path.resolve(__dirname, '../cloud_tunnels.json');
 
 const renderArgIdx = process.argv.indexOf('--render');
+const aiOnlyFlag = process.argv.includes('--ai-only');
 const renderApiUrl = (
     (renderArgIdx !== -1 ? process.argv[renderArgIdx + 1] : null) ||
     process.env.RENDER_API_URL ||
-    ''
+    'https://iotrex.onrender.com'
 ).trim().replace(/\/+$/, '');
 
 const cameraLocalUrl = (process.env.CAMERA_LOCAL_URL || 'http://ossie.local:8080').trim().replace(/\/+$/, '');
 const aiLocalUrl = (process.env.AI_LOCAL_URL || 'http://127.0.0.1:8001').trim().replace(/\/+$/, '');
+
+async function isReachable(url, timeoutMs = 2500) {
+    try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const res = await fetch(url, { method: 'GET', signal: controller.signal });
+        clearTimeout(timer);
+        return res.ok || res.status < 500;
+    } catch {
+        return false;
+    }
+}
 
 const tunnels = {
     camera: { name: 'Raspberry Pi Camera (MJPG-Streamer)', target: cameraLocalUrl, url: null, streamUrl: null },
@@ -132,18 +145,34 @@ function startTunnel(key, cfg) {
 }
 
 console.log('==============================================================');
-console.log('🌐 EnviroX Mac -> Cloud Dual-Tunnel Bridge (Option A)');
+console.log('🌐 EnviroX Mac -> Cloud Dual-Tunnel Bridge (Cross-Wi-Fi Ready)');
 console.log(`📹 Local Camera Target : ${cameraLocalUrl}`);
 console.log(`🤖 Local AI Target     : ${aiLocalUrl}`);
-console.log(`☁️  Render Auto-Sync    : ${renderApiUrl || '(not set — pass --render https://your-app.onrender.com)'}`);
+console.log(`☁️  Render Auto-Sync    : ${renderApiUrl}`);
 console.log('==============================================================\n');
 
-const camProc = startTunnel('camera', tunnels.camera);
-const aiProc = startTunnel('ai', tunnels.ai);
+const activeProcs = [];
+
+async function main() {
+    const camReachable = !aiOnlyFlag && (await isReachable(`${cameraLocalUrl}/?action=snapshot`, 2500));
+    if (camReachable) {
+        console.log(`✅ Local Raspberry Pi camera reachable on LAN (${cameraLocalUrl}) — starting Camera + AI tunnels.`);
+        activeProcs.push(startTunnel('camera', tunnels.camera));
+    } else {
+        console.log('ℹ️  Raspberry Pi camera is not on this Wi-Fi (or --ai-only set).');
+        console.log('   Keeping Pi\'s autonomous cloud camera tunnel untouched in MongoDB Atlas,');
+        console.log('   and tunneling Mac YOLO11 AI server only!');
+    }
+
+    activeProcs.push(startTunnel('ai', tunnels.ai));
+}
+
+main();
 
 process.on('SIGINT', () => {
     console.log('\nStopping cloud tunnels...');
-    camProc.kill();
-    aiProc.kill();
+    for (const p of activeProcs) {
+        try { p.kill(); } catch {}
+    }
     process.exit(0);
 });

@@ -1884,8 +1884,8 @@ export function createApiMiddleware() {
                     const st = getESP32Status();
                     let frameBuf = null;
 
-                    // 1. Prefer live sniffed MJPEG frame if fresh (< 300ms) for zero-latency millisecond diagnosis
-                    if (latestStreamFrameBuffer && (Date.now() - latestStreamFrameTime < 300)) {
+                    // 1. Prefer live sniffed MJPEG frame if fresh (< 1200ms) for zero-latency diagnosis
+                    if (latestStreamFrameBuffer && (Date.now() - latestStreamFrameTime < 1200)) {
                         frameBuf = latestStreamFrameBuffer;
                     } else {
                         // 2. Otherwise grab a fresh snapshot directly from the live canopy camera
@@ -1914,33 +1914,82 @@ export function createApiMiddleware() {
                     }
 
                     const base64Frame = `data:image/jpeg;base64,${frameBuf.toString('base64')}`;
-                    const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            ...(process.env.AI_SERVER_KEY ? { 'X-AI-Key': process.env.AI_SERVER_KEY } : {})
-                        },
-                        body: JSON.stringify({
-                            image: base64Frame,
-                            cropName,
-                            ai_type: mode === 'pest' ? 'pest' : 'disease'
-                        }),
-                        signal: AbortSignal.timeout(10000)
-                    });
+                    let pyResult = null;
+                    try {
+                        const pyRes = await fetch(`${getAiServerBaseUrl()}/predict/base64`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...(process.env.AI_SERVER_KEY ? { 'X-AI-Key': process.env.AI_SERVER_KEY } : {})
+                            },
+                            body: JSON.stringify({
+                                image: base64Frame,
+                                cropName,
+                                ai_type: mode === 'pest' ? 'pest' : 'disease'
+                            }),
+                            signal: AbortSignal.timeout(8000)
+                        });
+                        if (pyRes.ok) {
+                            pyResult = await pyRes.json();
+                        }
+                    } catch (_aiErr) {
+                        pyResult = null;
+                    }
 
-                    if (!pyRes.ok) {
-                        return sendJson(503, {
-                            status: 'error',
-                            message: `YOLO11 server returned HTTP ${pyRes.status}`
+                    if (!pyResult) {
+                        return sendJson(200, {
+                            status: 'success',
+                            mode,
+                            source: 'live_camera_ai_standby',
+                            ai_offline: true,
+                            timestamp: new Date().toISOString(),
+                            has_detection: false,
+                            has_plant: false,
+                            has_pest: false,
+                            annotated_image: base64Frame,
+                            bounding_boxes: [],
+                            detections: [],
+                            message: 'Camera live — YOLO11 AI server starting or offline',
+                            pipeline: {
+                                last_inference_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                            }
                         });
                     }
 
-                    const pyResult = await pyRes.json();
                     const nowIso = new Date().toISOString();
                     const cycleCount = Date.now();
                     const boxes = Array.isArray(pyResult.bounding_boxes) ? pyResult.bounding_boxes : [];
                     const detections = Array.isArray(pyResult.detections) ? pyResult.detections : [];
                     const hasDetection = boxes.length > 0 || (pyResult.pest_count || 0) > 0 || Boolean(pyResult.disease_name || pyResult.detected_pest);
+
+                    // Auto-sync live AI detections to MongoDB Atlas (throttled to once every 15s per mode)
+                    const syncKey = `_lastAiSync_${mode}`;
+                    if (hasDetection && (Date.now() - (globalThis[syncKey] || 0) > 15000)) {
+                        globalThis[syncKey] = Date.now();
+                        if (mode === 'pest' && (pyResult.pest_count || boxes.length) > 0) {
+                            insertAndSync('pest_detection_logs', {
+                                target_crop: pyResult.target_crop || 'Tomato Canopy',
+                                pest_detected: pyResult.detected_pest || (detections[0]?.class_name || 'Pest Detected'),
+                                pest_count: pyResult.pest_count || boxes.length,
+                                severity_level: pyResult.severity_level || 'MEDIUM',
+                                ai_confidence: pyResult.ai_confidence ?? pyResult.confidence ?? 80,
+                                sector_zone: 'Live Canopy Camera',
+                                detection_source: 'live_yolo11',
+                                recommended_action: pyResult.recommended_action || 'Inspect canopy.',
+                                detected_at: nowIso
+                            }).catch(() => {});
+                        } else if (mode === 'plant' && pyResult.disease_name) {
+                            insertAndSync('plant_growth_logs', {
+                                crop_name: pyResult.crop_name || cropName || 'Tomato',
+                                disease_name: pyResult.disease_name,
+                                health_index: pyResult.health_index ?? 80,
+                                disease_risk: pyResult.disease_risk || 'LOW',
+                                ai_confidence: pyResult.confidence_score ?? pyResult.confidence ?? 85,
+                                detection_source: 'live_yolo11',
+                                recorded_at: nowIso
+                            }).catch(() => {});
+                        }
+                    }
 
                     return sendJson(200, {
                         status: 'success',

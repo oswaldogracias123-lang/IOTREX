@@ -5,7 +5,7 @@ import Footer from '../../components/Footer';
 import DashboardSubNav from '../../components/DashboardSubNav';
 import AudioVoiceButton from '../../components/AudioVoiceButton';
 import { useLanguage } from '../../context/LanguageContext';
-import { fetchLatestSensorData, fetchWaterQualityLogs } from '../../api/dataService';
+import { fetchLatestSensorData, fetchWaterQualityLogs, getCachedSensorData } from '../../api/dataService';
 import {
     PRIORITY_META,
     pickLang,
@@ -27,18 +27,28 @@ const WaterQualityDashboard = () => {
     const { language, t } = useLanguage();
     const [alertDismissed, setAlertDismissed] = useState(false);
 
-    const [telemetry, setTelemetry] = useState({
-        device: 'ESP32-S3-02',
-        node2Online: false,
-        isPreviousData: false,
-        lastSeenTime: null,
-        ph: null,
-        tds: null,
-        turbidity: null,
-        waterTemp: null,
-        soilMoisture: null,
-        pumpState: 'OFF',
-        pumpMode: 'AUTO'
+    const [telemetry, setTelemetry] = useState(() => {
+        const c = getCachedSensorData();
+        const n2 = c?.node2 || {};
+        const safeNum = (v) => v !== null && v !== undefined && Number.isFinite(Number(v));
+        const phV = n2.ph ?? c?.ph ?? null;
+        const tdsV = n2.tds_ppm ?? c?.tds_ppm ?? null;
+        const turbV = n2.turbidity_ntu ?? c?.turbidity_ntu ?? null;
+        const wtV = n2.water_temperature ?? c?.water_temperature ?? null;
+        const smV = n2.soil_moisture ?? c?.soil_moisture ?? null;
+        return {
+            device: 'ESP32-S3-01',
+            node2Online: Boolean(n2.online),
+            isPreviousData: Boolean(c && (safeNum(phV) || safeNum(smV))),
+            lastSeenTime: (n2.lastSeen || c?.timestamp) ? new Date(n2.lastSeen || c.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null,
+            ph: safeNum(phV) ? Number(phV).toFixed(2) : null,
+            tds: safeNum(tdsV) ? Number(tdsV).toFixed(1) : null,
+            turbidity: safeNum(turbV) ? Number(turbV).toFixed(2) : null,
+            waterTemp: safeNum(wtV) ? Number(wtV).toFixed(1) : null,
+            soilMoisture: safeNum(smV) ? Math.round(Number(smV)) : null,
+            pumpState: 'OFF',
+            pumpMode: 'AUTO'
+        };
     });
 
     const [stats, setStats] = useState({
@@ -53,8 +63,10 @@ const WaterQualityDashboard = () => {
 
     const fetchLiveData = async () => {
         try {
-            const data = await fetchLatestSensorData();
-            const controlsRes = await fetch('/api/controls').then(r => r.ok ? r.json() : null).catch(() => null);
+            const [data, controlsRes] = await Promise.all([
+                fetchLatestSensorData(),
+                fetch('/api/controls').then(r => r.ok ? r.json() : null).catch(() => null)
+            ]);
             const pumpActuator = controlsRes?.data?.find(a => a.actuator_type === 'water_pump');
 
             if (data && typeof data === 'object') {

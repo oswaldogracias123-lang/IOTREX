@@ -20,6 +20,27 @@ export const ALLOWED_TABLES = new Set([
     'report_exports'
 ]);
 
+// Fast in-memory TTL cache + in-flight request deduplication (eliminates 1-2s repeated MongoDB round-trips)
+const MEM_CACHE_TTL_MS = 5000;
+const memCache = new Map();
+const inFlightQueries = new Map();
+const indexedTables = new Set();
+
+function invalidateMemTable(tableName) {
+    for (const key of memCache.keys()) {
+        if (key.startsWith(`cache:table:${tableName}:`)) {
+            memCache.delete(key);
+        }
+    }
+}
+
+function ensureTableIndex(col, tableName, sortColumn) {
+    const idxKey = `${tableName}:${sortColumn}`;
+    if (indexedTables.has(idxKey) || !sortColumn) return;
+    indexedTables.add(idxKey);
+    col.createIndex({ [sortColumn]: -1 }, { background: true }).catch(() => {});
+}
+
 export function getDefaultSortColumn(tableName) {
     if ([
         'air_quality_logs',
@@ -52,59 +73,85 @@ export async function queryTable(tableName, { limit = 50, orderBy, ascending = t
     const filterKey = JSON.stringify(filters);
     const cacheKey = `cache:table:${tableName}:${limit}:${sortColumn}:${ascending}:${filterKey}`;
 
-    // 1. Try Redis Fast Cache first
-    try {
-        const cached = await getCache(cacheKey);
-        if (cached && Array.isArray(cached.data)) {
-            return {
-                source: 'redis_cache',
-                data: cached.data,
-                count: cached.data.length,
-                error: null
-            };
-        }
-    } catch (_cacheErr) { }
-
-    // 2. Query Primary Database (MongoDB)
-    try {
-        const col = await getCollection(tableName);
-        if (!col) {
-            return {
-                source: 'empty_fallback',
-                data: [],
-                count: 0,
-                error: null
-            };
-        }
-        const mongoFilters = { ...filters };
-
-        const sortOption = {};
-        if (sortColumn) {
-            sortOption[sortColumn] = ascending ? 1 : -1;
-        }
-
-        const maxLimit = Math.min(parseInt(limit, 10) || 50, 500);
-        const docs = await col
-            .find(mongoFilters)
-            .sort(sortOption)
-            .limit(maxLimit)
-            .toArray();
-
-        const resultData = docs || [];
-
-        // 3. Cache result in Redis for 5 seconds
-        setCache(cacheKey, { data: resultData }, 5).catch(() => {});
-
+    // 0. Instant in-memory TTL cache (<1ms)
+    const memHit = memCache.get(cacheKey);
+    if (memHit && (Date.now() - memHit.ts < MEM_CACHE_TTL_MS)) {
         return {
-            source: 'mongodb_primary',
-            data: resultData,
-            count: resultData.length,
+            source: 'memory_fast_cache',
+            data: memHit.data,
+            count: memHit.data.length,
             error: null
         };
-    } catch (mongoErr) {
-        console.error(`[MongoDB Query Error] Table '${tableName}':`, mongoErr.message);
-        throw new Error(`MongoDB query failed: ${mongoErr.message}`, { cause: mongoErr });
     }
+
+    // Deduplicate identical concurrent in-flight DB queries
+    if (inFlightQueries.has(cacheKey)) {
+        return inFlightQueries.get(cacheKey);
+    }
+
+    const queryPromise = (async () => {
+        // 1. Try Redis Fast Cache first
+        try {
+            const cached = await getCache(cacheKey);
+            if (cached && Array.isArray(cached.data)) {
+                memCache.set(cacheKey, { data: cached.data, ts: Date.now() });
+                return {
+                    source: 'redis_cache',
+                    data: cached.data,
+                    count: cached.data.length,
+                    error: null
+                };
+            }
+        } catch (_cacheErr) { }
+
+        // 2. Query Primary Database (MongoDB)
+        try {
+            const col = await getCollection(tableName);
+            if (!col) {
+                return {
+                    source: 'empty_fallback',
+                    data: [],
+                    count: 0,
+                    error: null
+                };
+            }
+            ensureTableIndex(col, tableName, sortColumn);
+            const mongoFilters = { ...filters };
+
+            const sortOption = {};
+            if (sortColumn) {
+                sortOption[sortColumn] = ascending ? 1 : -1;
+            }
+
+            const maxLimit = Math.min(parseInt(limit, 10) || 50, 500);
+            const docs = await col
+                .find(mongoFilters)
+                .sort(sortOption)
+                .limit(maxLimit)
+                .toArray();
+
+            const resultData = docs || [];
+
+            // 3. Cache result in memory (5s) & Redis (10s)
+            memCache.set(cacheKey, { data: resultData, ts: Date.now() });
+            setCache(cacheKey, { data: resultData }, 10).catch(() => {});
+
+            return {
+                source: 'mongodb_primary',
+                data: resultData,
+                count: resultData.length,
+                error: null
+            };
+        } catch (mongoErr) {
+            console.error(`[MongoDB Query Error] Table '${tableName}':`, mongoErr.message);
+            throw new Error(`MongoDB query failed: ${mongoErr.message}`, { cause: mongoErr });
+        } finally {
+            inFlightQueries.delete(cacheKey);
+        }
+    })();
+
+    inFlightQueries.set(cacheKey, queryPromise);
+    return queryPromise;
 }
 
 export async function insertAndSync(tableName, record) {
@@ -118,7 +165,8 @@ export async function insertAndSync(tableName, record) {
 
     const savedRecord = await syncRecordToMongo(tableName, record);
 
-    // Invalidate Redis cache for this table
+    // Invalidate in-memory & Redis cache for this table
+    invalidateMemTable(tableName);
     invalidateCachePattern(`cache:table:${tableName}`).catch(() => {});
 
     return {
