@@ -21,6 +21,7 @@ const PestDetectionDashboard = lazy(() => import('./dashboard/pest_detection/pd'
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Profile = lazy(() => import('./pages/Profile'));
 const KisanHub = lazy(() => import('./pages/KisanHub'));
+const KisanSimpleMode = lazy(() => import('./pages/KisanSimpleMode'));
 const IpConfig = lazy(() => import('./pages/IpConfig'));
 
 function App() {
@@ -56,6 +57,14 @@ function App() {
                                 }
                             />
 
+                            <Route
+                                path="/dashboard/simple"
+                                element={
+                                    <ProtectedRoute>
+                                        <KisanSimpleMode />
+                                    </ProtectedRoute>
+                                }
+                            />
                             <Route
                                 path="/dashboard/air"
                                 element={

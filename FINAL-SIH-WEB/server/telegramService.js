@@ -305,9 +305,15 @@ async function runPollingLoop(token, signal) {
                             registeredChatIds.add(chatId);
                             saveSubscriber(chatId, userMeta);
 
-                            handleTelegramMessage(chatId, text, userMeta).catch (e => {
-                                console.error('[Telegram Handler Error]:', e.message);
-                            });
+                            if (Array.isArray(msg.photo) && msg.photo.length > 0) {
+                                handleTelegramPhotoDiagnosis(token, chatId, msg.photo, msg.caption || '').catch(e => {
+                                    console.error('[Telegram Photo Diagnosis Error]:', e.message);
+                                });
+                            } else {
+                                handleTelegramMessage(chatId, text, userMeta).catch (e => {
+                                    console.error('[Telegram Handler Error]:', e.message);
+                                });
+                            }
                         }
                     }
 
@@ -334,6 +340,116 @@ async function runPollingLoop(token, signal) {
             await new Promise(r => setTimeout(r, 2000));
         }
     }
+}
+
+async function resolveLiveAiServerUrl() {
+    try {
+        const cfgCol = await getCollection('system_runtime_config');
+        if (cfgCol) {
+            const doc = await cfgCol.findOne({ _id: 'cloud_tunnels' });
+            if (doc?.aiServerUrl && String(doc.aiServerUrl).startsWith('http')) {
+                return String(doc.aiServerUrl).trim().replace(/\/+$/, '');
+            }
+        }
+    } catch (_e) {}
+    return (process.env.AI_SERVER_URL || 'http://127.0.0.1:8001').trim().replace(/\/+$/, '');
+}
+
+async function sendTelegramPhotoBase64(token, chatId, dataUri, caption) {
+    try {
+        const b64 = String(dataUri || '').includes(',') ? String(dataUri).split(',')[1] : String(dataUri || '');
+        if (!b64) return false;
+        const buf = Buffer.from(b64, 'base64');
+        const form = new FormData();
+        form.append('chat_id', String(chatId));
+        form.append('photo', new Blob([buf], { type: 'image/jpeg' }), 'iotrex_diagnosis.jpg');
+        if (caption) {
+            form.append('caption', caption.slice(0, 1000));
+            form.append('parse_mode', 'HTML');
+        }
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+            method: 'POST',
+            body: form
+        });
+        return res.ok;
+    } catch (_e) {
+        return false;
+    }
+}
+
+async function handleTelegramPhotoDiagnosis(token, chatId, photos, caption = '') {
+    await sendTelegram(
+        '🔬 <b>IOTREX AI Crop Doctor</b>\n' +
+        'Scanning your photo with Unified 3-Model YOLO11 (Crop Disease + Endangered Flora + 102 Pest Species)...\n' +
+        '<i>आपकी फसल की फोटो की जाँच हो रही है... / तुमच्या पिकाच्या फोटोची तपासणी सुरू आहे...</i>',
+        chatId
+    );
+
+    const bestPhoto = photos[photos.length - 1];
+    const fileMetaRes = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(bestPhoto.file_id)}`);
+    const fileMeta = await fileMetaRes.json();
+    if (!fileMeta.ok || !fileMeta.result?.file_path) {
+        return sendTelegram('⚠️ Could not download photo from Telegram. Please try sending it again.', chatId);
+    }
+
+    const imgRes = await fetch(`https://api.telegram.org/file/bot${token}/${fileMeta.result.file_path}`);
+    if (!imgRes.ok) {
+        return sendTelegram('⚠️ Failed to fetch photo bytes. Please try again.', chatId);
+    }
+    const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+    const base64Image = `data:image/jpeg;base64,${imgBuf.toString('base64')}`;
+
+    const aiBase = await resolveLiveAiServerUrl();
+    const headers = { 'Content-Type': 'application/json' };
+    if (process.env.AI_SERVER_KEY) headers['X-AI-Key'] = process.env.AI_SERVER_KEY;
+
+    const callAi = async (aiType) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
+        try {
+            const r = await fetch(`${aiBase}/predict/base64`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ image: base64Image, ai_type: aiType, cropName: caption || null }),
+                signal: controller.signal
+            });
+            return r.ok ? await r.json() : null;
+        } catch (_e) {
+            return null;
+        } finally {
+            clearTimeout(timer);
+        }
+    };
+
+    const [plantRes, pestRes] = await Promise.all([callAi('plant'), callAi('pest')]);
+    if (!plantRes && !pestRes) {
+        return sendTelegram(
+            '⚠️ <b>AI Engine Offline</b>\nYOLO11 AI server is currently unreachable. Please check your IOTREX gateway or try again shortly.',
+            chatId
+        );
+    }
+
+    const plantLabel = plantRes?.disease || plantRes?.primary_class || plantRes?.label || 'No Crop Disease Detected';
+    const plantConf = Number(plantRes?.confidence || 0).toFixed(1);
+    const pestCount = Number(pestRes?.pest_count ?? pestRes?.count ?? (Array.isArray(pestRes?.detections) ? pestRes.detections.length : 0));
+    const pestLabel = pestRes?.primary_class || pestRes?.pest_name || (pestCount > 0 ? 'Pest Detected' : 'No Pests Detected');
+    const pestConf = Number(pestRes?.confidence || 0).toFixed(1);
+    const treatment = plantRes?.treatment || pestRes?.treatment || 'Maintain balanced irrigation, inspect undersides of leaves, and apply neem oil (2 ml/L) if symptoms spread.';
+
+    const reportText =
+        `🌿 <b>IOTREX Unified YOLO11 Diagnosis</b>\n\n` +
+        `• <b>Crop / Leaf:</b> ${plantLabel}${Number(plantConf) > 0 ? ` (${plantConf}%)` : ''}\n` +
+        `• <b>Pests Found:</b> ${pestCount > 0 ? `${pestLabel} — ${pestCount} detected (${pestConf}%)` : 'None detected (0)'}\n\n` +
+        `💊 <b>Recommended Action:</b>\n${treatment}\n\n` +
+        `🇮🇳 <i>हिंदी:</i> ${pestCount > 0 ? `कीट मिले (${pestCount}) — नीम तेल (2ml/L) का छिड़काव करें।` : `फसल जांच पूरी हुई: ${plantLabel}।`}\n` +
+        `🇮🇳 <i>मराठी:</i> ${pestCount > 0 ? `कीड आढळली (${pestCount}) — निंबोळी तेल (2ml/L) फवारा.` : `पीक तपासणी पूर्ण: ${plantLabel}.`}`;
+
+    const annotatedImg = (pestCount > 0 && pestRes?.annotated_image) || plantRes?.annotated_image || pestRes?.annotated_image;
+    if (annotatedImg) {
+        const sent = await sendTelegramPhotoBase64(token, chatId, annotatedImg, reportText);
+        if (sent) return;
+    }
+    return sendTelegram(reportText, chatId);
 }
 
 async function saveSubscriber(chatId, userMeta = {}) {
