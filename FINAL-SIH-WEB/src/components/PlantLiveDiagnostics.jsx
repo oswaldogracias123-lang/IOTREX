@@ -31,10 +31,13 @@ const PlantLiveDiagnostics = ({
     const [errorMsg, setErrorMsg] = useState(null);
 
     const isFetchingRef = useRef(false);
-    const firstFastDoneRef = useRef(false);
+    const missedFramesRef = useRef(0);
+    const lastValidDataRef = useRef(null);
     const onLiveResultRef = useRef(onLiveResult);
     const isMountedRef = useRef(true);
     const abortControllerRef = useRef(null);
+    const isHttpsHost = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const apiBase = isHttpsHost ? 'https://iotrex.onrender.com' : '';
 
     useEffect(() => {
         onLiveResultRef.current = onLiveResult;
@@ -60,16 +63,15 @@ const PlantLiveDiagnostics = ({
         } catch {}
     };
 
-    const runSingleFrameScan = async (fast = false) => {
+    const runSingleFrameScan = async () => {
         const cropParam = selectedCrop ? `&cropName=${encodeURIComponent(selectedCrop)}` : '';
-        const fastParam = fast ? '&fast=1' : '';
         abortControllerRef.current?.abort();
         const controller = new AbortController();
         abortControllerRef.current = controller;
-        const timer = setTimeout(() => controller.abort(), 9000);
+        const timer = setTimeout(() => controller.abort(), 5000);
         try {
             const res = await fetch(
-                `/api/ai/live-frame-diagnose?mode=plant${cropParam}${fastParam}&t=${Date.now()}`,
+                `${apiBase}/api/ai/live-frame-diagnose?mode=plant${cropParam}&t=${Date.now()}`,
                 { cache: 'no-store', signal: controller.signal }
             );
             if (!res.ok) {
@@ -134,14 +136,29 @@ const PlantLiveDiagnostics = ({
             isFetchingRef.current = true;
             let hadError = false;
             try {
-                const useFast = !firstFastDoneRef.current;
-                firstFastDoneRef.current = true;
-                const data = await runSingleFrameScan(useFast);
+                const data = await runSingleFrameScan();
                 if (mounted && data) {
                     setErrorMsg(null);
                     if (data.annotated_image) setLiveFrameSrc(data.annotated_image);
-                    saveMeta(data);
-                    onLiveResultRef.current?.(data);
+                    if (data.has_plant) {
+                        missedFramesRef.current = 0;
+                        lastValidDataRef.current = data;
+                        saveMeta(data);
+                        onLiveResultRef.current?.(data);
+                    } else if (lastValidDataRef.current && missedFramesRef.current < 2) {
+                        missedFramesRef.current += 1;
+                        const held = {
+                            ...lastValidDataRef.current,
+                            annotated_image: data.annotated_image || lastValidDataRef.current.annotated_image,
+                            timestamp: data.timestamp,
+                            pipeline: data.pipeline
+                        };
+                        saveMeta(held);
+                        onLiveResultRef.current?.(held);
+                    } else {
+                        saveMeta(data);
+                        onLiveResultRef.current?.(data);
+                    }
                 }
             } catch (err) {
                 hadError = true;
@@ -149,7 +166,7 @@ const PlantLiveDiagnostics = ({
             } finally {
                 isFetchingRef.current = false;
                 if (mounted && scanMode === 'auto' && !uploadedImage) {
-                    timerId = setTimeout(loop, hadError ? 2000 : 500);
+                    timerId = setTimeout(loop, hadError ? 500 : 80);
                 }
             }
         };

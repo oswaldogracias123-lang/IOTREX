@@ -40,11 +40,11 @@ MODEL_PATH, MODEL_IS_NCNN = _resolve_model_path("best")
 PLANT_MODEL_PATH, PLANT_IS_NCNN = _resolve_model_path("plant")
 ENDANGERED_MODEL_PATH, ENDANGERED_IS_NCNN = _resolve_model_path("endangered")
 INFERENCE_BACKEND = "ncnn" if MODEL_IS_NCNN else "pytorch"
-CONF_THRESHOLD = 0.28
-PLANT_CONF_THRESHOLD = 0.35
+CONF_THRESHOLD = 0.25
+PLANT_CONF_THRESHOLD = 0.18
 ENDANGERED_SPECIES_MIN_CONF = 0.55
-IMG_SIZE = 640
-PLANT_IMG_SIZE = 640
+IMG_SIZE = 480
+PLANT_IMG_SIZE = 416
 AI_SERVER_KEY = os.getenv("AI_SERVER_KEY", "").strip()
 ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv(
@@ -196,13 +196,11 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
 
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
 
-    # 1. Strict real chlorophyll green mask (OpenCV H: 40-86 = true green; excludes yellow lamps/walls H: 20-38)
-    hsv_green = cv2.inRange(hsv, np.array([40, 55, 40]), np.array([86, 255, 255]))
-    # Scientific Excess Green Index (ExG = 2G - R - B > 22, G > R + 12, G > B + 10)
-    # Rejects 100% of warm yellow lights, beige walls, wood, and skin where R >= G!
+    # 1. Real chlorophyll green mask (works under both daylight and white-balanced LED grow lights)
+    hsv_green = cv2.inRange(hsv, np.array([30, 22, 22]), np.array([98, 255, 255]))
     b_ch, g_ch, r_ch = cv2.split(bgr.astype(np.int16))
     exg = (2 * g_ch) - r_ch - b_ch
-    exg_mask = ((exg > 22) & ((g_ch - r_ch) > 12) & ((g_ch - b_ch) > 10)).astype(np.uint8) * 255
+    exg_mask = ((exg > 8) & ((g_ch - r_ch) > 4)).astype(np.uint8) * 255
     green_mask = cv2.bitwise_and(hsv_green, exg_mask)
 
     # 2. Chlorotic / yellowing leaf mask (only valid strictly adjacent to verified ExG green foliage)
@@ -210,7 +208,7 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     # 3. Necrotic / brown blight spots (only valid inside verified plant canopy region)
     brown_mask = cv2.inRange(hsv, np.array([6, 55, 30]), np.array([18, 230, 150]))
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
     green_clean = cv2.morphologyEx(green_clean, cv2.MORPH_CLOSE, kernel)
 
@@ -226,10 +224,10 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     lesions = []
     annotated = bgr.copy()
 
-    # Strict plant-presence gate: require >= 6% true ExG chlorophyll green + real foliage texture
-    if green_ratio < 0.06 or lap_var < 15.0:
+    # Plant-presence gate: require >= 2.5% foliage green + real foliage texture
+    if green_ratio < 0.025 or lap_var < 12.0:
         annotated_b64 = None
-        ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 65])
         if ok:
             annotated_b64 = f"data:image/jpeg;base64,{base64.b64encode(buf).decode('utf-8')}"
         return {
@@ -549,6 +547,9 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
 
     start = time.time()
     infer_image = _auto_white_balance_grow_light(image)
+    if max(infer_image.size) > 480:
+        infer_image = infer_image.copy()
+        infer_image.thumbnail((480, 480), Image.Resampling.BILINEAR)
     img_w, img_h = infer_image.size
 
     plant_res, plant_dets, plant_boxes, plant_lesions = None, [], [], []
@@ -559,7 +560,7 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
         plant_dets, plant_boxes, plant_lesions = _extract_yolo_boxes(plant_res, PLANT_CLASS_NAMES, img_w, img_h)
 
     end_res, end_dets, end_boxes, end_lesions = None, [], [], []
-    if endangered_model is not None:
+    if endangered_model is not None and not plant_dets:
         end_res = endangered_model.predict(
             source=infer_image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
         )[0]
