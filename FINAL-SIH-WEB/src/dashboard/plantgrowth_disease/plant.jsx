@@ -64,15 +64,33 @@ const PlantHealthDashboard = () => {
     const isFetchingCamRef = useRef(false);
     const uploadIdRef = useRef(0);
     const isMountedRef = useRef(true);
-    const STREAM_SOURCES = [
-        '/api/camera/stream',
-        'http://ossie.local:8080/?action=stream',
-        '/api/camera/capture'
-    ];
+    const isHttpsHost = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const [streamSources, setStreamSources] = useState(() => (
+        isHttpsHost
+            ? ['https://iotrex.onrender.com/api/camera/stream', '/api/camera/capture']
+            : ['/api/camera/stream', 'http://ossie.local:8080/?action=stream', '/api/camera/capture']
+    ));
     const [streamSourceIndex, setStreamSourceIndex] = useState(0);
 
+    useEffect(() => {
+        if (!isHttpsHost) return;
+        let cancelled = false;
+        fetch('/api/camera/status')
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => {
+                const liveUrl = data?.streamUrl;
+                if (!cancelled && typeof liveUrl === 'string' && liveUrl.startsWith('https://')) {
+                    setStreamSources([liveUrl, 'https://iotrex.onrender.com/api/camera/stream', '/api/camera/capture']);
+                    setStreamSourceIndex(0);
+                    setCameraConnected(true);
+                }
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [isHttpsHost]);
+
     const handleStreamError = () => {
-        if (streamSourceIndex < STREAM_SOURCES.length - 1) {
+        if (streamSourceIndex < streamSources.length - 1) {
             setStreamSourceIndex(prev => prev + 1);
         } else {
             setCameraConnected(false);
@@ -301,8 +319,8 @@ const PlantHealthDashboard = () => {
 
                         <div className="cam-frame">
                             <img
-                                key={streamSourceIndex}
-                                src={STREAM_SOURCES[streamSourceIndex]}
+                                key={streamSources[streamSourceIndex]}
+                                src={streamSources[streamSourceIndex]}
                                 alt="Live Canopy"
                                 className="cam-live-feed"
                                 onError={handleStreamError}

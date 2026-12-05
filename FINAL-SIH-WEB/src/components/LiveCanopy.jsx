@@ -2,22 +2,42 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import './LiveCanopy.css';
 
-const DIRECT_STREAM_URL = 'http://ossie.local:8080/?action=stream';
-const PROXY_STREAM_URL = '/api/camera/stream';
+const RENDER_STREAM_URL = 'https://iotrex.onrender.com/api/camera/stream';
+const LOCAL_PROXY_STREAM_URL = '/api/camera/stream';
+const CAPTURE_FALLBACK_URL = '/api/camera/capture';
 
 const LiveCanopy = ({
     title = 'LIVE CANOPY',
     isAnalyzing = false
 }) => {
     const { language } = useLanguage();
-    const [currentStreamUrl, setCurrentStreamUrl] = useState(DIRECT_STREAM_URL);
+    const isHttpsHost = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const [sources, setSources] = useState(() => (
+        isHttpsHost
+            ? [RENDER_STREAM_URL, CAPTURE_FALLBACK_URL]
+            : [LOCAL_PROXY_STREAM_URL, 'http://ossie.local:8080/?action=stream', CAPTURE_FALLBACK_URL]
+    ));
+    const [sourceIdx, setSourceIdx] = useState(0);
     const [streamError, setStreamError] = useState(false);
     const isMountedRef = useRef(true);
     const imgRef = useRef(null);
 
-    // Stream cleanup on unmount to prevent duplicate stream connections
+    // Resolve live HTTPS tunnel URL on cloud hosts + stream cleanup on unmount
     useEffect(() => {
         isMountedRef.current = true;
+        if (isHttpsHost) {
+            fetch('/api/camera/status')
+                .then(r => (r.ok ? r.json() : null))
+                .then(data => {
+                    const liveUrl = data?.streamUrl;
+                    if (isMountedRef.current && typeof liveUrl === 'string' && liveUrl.startsWith('https://')) {
+                        setSources([liveUrl, RENDER_STREAM_URL, CAPTURE_FALLBACK_URL]);
+                        setSourceIdx(0);
+                        setStreamError(false);
+                    }
+                })
+                .catch(() => {});
+        }
         const currentImg = imgRef.current;
         return () => {
             isMountedRef.current = false;
@@ -26,24 +46,26 @@ const LiveCanopy = ({
                 currentImg.onload = null;
             }
         };
-    }, []);
+    }, [isHttpsHost]);
 
     const handleRefreshStream = useCallback(() => {
         if (isMountedRef.current) {
             setStreamError(false);
-            setCurrentStreamUrl(DIRECT_STREAM_URL);
+            setSourceIdx(0);
         }
     }, []);
 
     const handleImageError = useCallback(() => {
         if (isMountedRef.current) {
-            if (currentStreamUrl === DIRECT_STREAM_URL) {
-                setCurrentStreamUrl(PROXY_STREAM_URL);
+            if (sourceIdx < sources.length - 1) {
+                setSourceIdx(prev => prev + 1);
             } else {
                 setStreamError(true);
             }
         }
-    }, [currentStreamUrl]);
+    }, [sourceIdx, sources.length]);
+
+    const currentStreamUrl = sources[sourceIdx] || CAPTURE_FALLBACK_URL;
 
     const defaultTitle = language === 'hi' ? 'लाइव फसल दृश्य' : language === 'mr' ? 'थेट पीक कॅमेरा' : 'LIVE CANOPY';
 
