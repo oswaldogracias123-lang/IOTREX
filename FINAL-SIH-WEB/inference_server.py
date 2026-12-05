@@ -43,8 +43,8 @@ INFERENCE_BACKEND = "ncnn" if MODEL_IS_NCNN else "pytorch"
 CONF_THRESHOLD = 0.25
 PLANT_CONF_THRESHOLD = 0.18
 ENDANGERED_SPECIES_MIN_CONF = 0.55
-IMG_SIZE = 480
-PLANT_IMG_SIZE = 416
+IMG_SIZE = 640
+PLANT_IMG_SIZE = 640
 AI_SERVER_KEY = os.getenv("AI_SERVER_KEY", "").strip()
 ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv(
@@ -208,7 +208,7 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     # 3. Necrotic / brown blight spots (only valid inside verified plant canopy region)
     brown_mask = cv2.inRange(hsv, np.array([6, 55, 30]), np.array([18, 230, 150]))
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
     green_clean = cv2.morphologyEx(green_clean, cv2.MORPH_CLOSE, kernel)
 
@@ -224,8 +224,8 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     lesions = []
     annotated = bgr.copy()
 
-    # Plant-presence gate: require >= 2.5% foliage green + real foliage texture
-    if green_ratio < 0.025 or lap_var < 12.0:
+    # Plant-presence gate: require >= 1.0% foliage green + real foliage texture (supports sparse chilli canopies)
+    if green_ratio < 0.010 or lap_var < 10.0:
         annotated_b64 = None
         ok, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 65])
         if ok:
@@ -547,9 +547,9 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
 
     start = time.time()
     infer_image = _auto_white_balance_grow_light(image)
-    if max(infer_image.size) > 480:
+    if max(infer_image.size) > 640:
         infer_image = infer_image.copy()
-        infer_image.thumbnail((480, 480), Image.Resampling.BILINEAR)
+        infer_image.thumbnail((640, 640), Image.Resampling.BILINEAR)
     img_w, img_h = infer_image.size
 
     plant_res, plant_dets, plant_boxes, plant_lesions = None, [], [], []
