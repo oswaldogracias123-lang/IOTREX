@@ -108,7 +108,7 @@ function startTunnel(key, cfg) {
 
     const handleOutput = (data) => {
         const text = data.toString();
-        const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
+        const match = text.match(/https:\/\/(?!api\.)[a-zA-Z0-9-]+\.trycloudflare\.com/);
         if (match && !tunnels[key].url) {
             const url = match[0];
             tunnels[key].url = url;

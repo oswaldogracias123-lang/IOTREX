@@ -7,6 +7,7 @@ import AudioVoiceButton from '../../components/AudioVoiceButton';
 import RainForecastBanner from '../../components/RainForecastBanner';
 import { useLanguage } from '../../context/LanguageContext';
 import { fetchLatestSensorData, fetchWaterQualityLogs, getCachedSensorData, subscribeLiveTelemetry } from '../../api/dataService';
+import { normalizePh, normalizeTds } from '../../utils/sensorFaultGuard';
 import {
     PRIORITY_META,
     pickLang,
@@ -48,8 +49,8 @@ const WaterQualityDashboard = () => {
     const [telemetry, setTelemetry] = useState(() => {
         const c = getCachedSensorData();
         const n2 = c?.node2 || {};
-        const phV = toFiniteNumber(n2.ph ?? c?.ph);
-        const tdsV = toFiniteNumber(n2.tds_ppm ?? c?.tds_ppm);
+        const phV = normalizePh(n2.ph ?? c?.ph);
+        const tdsV = normalizeTds(n2.tds_ppm ?? c?.tds_ppm);
         const turbV = toFiniteNumber(n2.turbidity_ntu ?? c?.turbidity_ntu);
         const wtV = toFiniteNumber(n2.water_temperature ?? c?.water_temperature);
         const smV = toFiniteNumber(n2.soil_moisture ?? c?.soil_moisture);
@@ -116,8 +117,8 @@ const WaterQualityDashboard = () => {
                     } catch (_err) {}
                 }
 
-                const phNum = toFiniteNumber(phVal);
-                const tdsNum = toFiniteNumber(tdsVal);
+                const phNum = normalizePh(phVal);
+                const tdsNum = normalizeTds(tdsVal);
                 const turbNum = toFiniteNumber(turbVal);
                 const wTempNum = toFiniteNumber(wTempVal);
                 const soilNum = toFiniteNumber(soilVal);
@@ -153,8 +154,8 @@ const WaterQualityDashboard = () => {
 
                 const phs = data
                     .filter(d => d.current_ph !== null && d.current_ph !== undefined && d.current_ph !== '')
-                    .map(d => Number(d.current_ph))
-                    .filter(v => Number.isFinite(v));
+                    .map(d => normalizePh(d.current_ph))
+                    .filter(v => v !== null);
 
                 const nextStats = {
                     avgTemp: temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : 'N/A',
@@ -220,8 +221,8 @@ const WaterQualityDashboard = () => {
                 const water = payload?.water;
                 const soil = payload?.soil;
                 if (!water && !soil) return;
-                const phNum = toFiniteNumber(water?.current_ph ?? water?.ph);
-                const tdsNum = toFiniteNumber(water?.tds_ppm ?? water?.tds);
+                const phNum = normalizePh(water?.current_ph ?? water?.ph);
+                const tdsNum = normalizeTds(water?.tds_ppm ?? water?.tds);
                 const turbNum = toFiniteNumber(water?.turbidity_ntu ?? water?.turbidity);
                 const wTempNum = toFiniteNumber(water?.current_water_temp);
                 const soilNum = toFiniteNumber(soil?.moisture_percentage ?? water?.soil_moisture);

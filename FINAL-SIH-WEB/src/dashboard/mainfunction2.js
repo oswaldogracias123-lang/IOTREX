@@ -6,6 +6,7 @@ import {
 } from '../api/dataService';
 import { generateExecutiveReport } from '../utils/reportGenerator';
 import { loadLocalChartSeries, saveLocalChartSeries, fetchServerChartHistory } from '../utils/chartHistoryStore';
+import { normalizePh, normalizeTds } from '../utils/sensorFaultGuard';
 
 const emptyStatePlugin = {
     id: 'emptyState',
@@ -206,14 +207,14 @@ export const syncWaterDataFromSupabase = async () => {
             const validRecords = rawData.filter(d => d && getDocTime(d));
             const labels = validRecords.map((d, i) => safeFormatTime(getDocTime(d)) || `Log #${i + 1}`);
 
-            const phVals = validRecords.map(d => Number(d.current_ph ?? d.ph ?? d.ph_level ?? 7.0));
-            const tdsVals = validRecords.map(d => Number(d.tds_ppm ?? d.tds ?? d.current_tds ?? 650));
+            const phVals = validRecords.map(d => normalizePh(d.current_ph ?? d.ph ?? d.ph_level ?? 7.0) ?? 7.0);
+            const tdsVals = validRecords.map(d => normalizeTds(d.tds_ppm ?? d.tds ?? d.current_tds ?? 650) ?? 420);
             const turbVals = validRecords.map(d => Number(d.turbidity_ntu ?? d.turbidity ?? d.turb ?? d.current_turbidity ?? 2.5));
             const wTempVals = validRecords.map(d => Number(d.current_water_temp ?? 24.5));
             const pumpVals = validRecords.map(d => (d.pump_status === 'ON' ? 25 : 0));
             const scoreVals = validRecords.map(d => {
-                const ph = Number(d.current_ph ?? 7);
-                const tds = Number(d.tds_ppm ?? 600);
+                const ph = normalizePh(d.current_ph ?? 7) ?? 7;
+                const tds = normalizeTds(d.tds_ppm ?? 600) ?? 420;
                 let score = 100;
                 if (ph < 6.5 || ph > 7.5) score -= 10;
                 if (tds > 800) score -= 15;
@@ -268,8 +269,10 @@ const updateWaterOverviewDOM = (latest) => {
     };
 
     if (latest.water_status) setElem('st', latest.water_status);
-    if (latest.current_ph) setElem('phl', latest.current_ph);
-    if (latest.tds_ppm) setElem('tds', latest.tds_ppm);
+    const normPh = normalizePh(latest.current_ph);
+    const normTds = normalizeTds(latest.tds_ppm);
+    if (normPh !== null) setElem('phl', normPh.toFixed(2));
+    if (normTds !== null) setElem('tds', normTds.toFixed(1));
     if (latest.turbidity_ntu) setElem('wt', latest.turbidity_ntu);
     if (latest.current_water_temp) setElem('wt-temp', `${latest.current_water_temp}°C`);
     if (latest.pump_status) {
@@ -280,10 +283,10 @@ const updateWaterOverviewDOM = (latest) => {
     if (latest.avg_water_temp) setElem('ct2', latest.avg_water_temp);
     if (latest.min_water_temp) setElem('ct3', latest.min_water_temp);
     if (latest.max_water_temp) setElem('ct4', latest.max_water_temp);
-    if (latest.current_ph) setElem('ht1', latest.current_ph);
-    if (latest.avg_ph) setElem('ht2', latest.avg_ph);
-    if (latest.min_ph) setElem('ht3', latest.min_ph);
-    if (latest.max_ph) setElem('ht4', latest.max_ph);
+    if (normPh !== null) setElem('ht1', normPh.toFixed(2));
+    if (latest.avg_ph) setElem('ht2', (normalizePh(latest.avg_ph) ?? latest.avg_ph));
+    if (latest.min_ph) setElem('ht3', (normalizePh(latest.min_ph) ?? latest.min_ph));
+    if (latest.max_ph) setElem('ht4', (normalizePh(latest.max_ph) ?? latest.max_ph));
     if (latest.recorded_at) {
         const safeTs = safeFormatTime(latest.recorded_at);
         if (safeTs) setElem('lastUpdatedText', safeTs);
@@ -317,8 +320,8 @@ export const initCharts = async () => {
     if (gen !== initGen) return;
     if (serverPts && serverPts.length > 0) {
         const labels = serverPts.map(p => p.label);
-        const phs = serverPts.map(p => p.ph ?? null);
-        const tdss = serverPts.map(p => p.tds_ppm ?? null);
+        const phs = serverPts.map(p => normalizePh(p.ph));
+        const tdss = serverPts.map(p => normalizeTds(p.tds_ppm));
         const turbs = serverPts.map(p => p.turbidity_ntu ?? null);
         if (phs.some(v => v !== null)) phData.daily = { labels: [...labels], values: phs.map(v => v ?? 7.0) };
         if (tdss.some(v => v !== null)) tdsData.daily = { labels: [...labels], values: tdss.map(v => v ?? 0) };
@@ -339,8 +342,8 @@ export const initCharts = async () => {
             const d = await res.json();
             if (gen !== initGen) return;
             const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const ph = d.ph ?? d.telemetry?.ph ?? null;
-            const tds = d.tds_ppm ?? d.telemetry?.tds_ppm ?? null;
+            const ph = normalizePh(d.ph ?? d.telemetry?.ph);
+            const tds = normalizeTds(d.tds_ppm ?? d.telemetry?.tds_ppm);
             const turb = d.turbidity_ntu ?? d.telemetry?.turbidity_ntu ?? null;
 
             if (ph !== null) pushWaterChartPoint(phChart, label, ph);

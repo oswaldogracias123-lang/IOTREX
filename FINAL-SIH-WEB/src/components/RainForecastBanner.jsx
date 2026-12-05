@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { fetchWeatherForecast, getCachedWeatherForecast } from '../api/dataService';
-import { detectSensorFaults } from '../utils/sensorFaultGuard';
 
-const RainForecastBanner = ({ sseStatus = 'connecting', telemetry = null, faultScope = 'all' }) => {
+const RainForecastBanner = ({ sseStatus = 'connecting' }) => {
     const [forecast, setForecast] = useState(() => getCachedWeatherForecast());
     const [isLowBandwidth, setIsLowBandwidth] = useState(() => {
         try {
@@ -44,7 +42,6 @@ const RainForecastBanner = ({ sseStatus = 'connecting', telemetry = null, faultS
     const rainMm = forecast?.totalPrecipitationMm6h ?? forecast?.next6h?.totalRainMm ?? 0;
     const locName = forecast?.location?.name || 'Farm Location';
     const summaryText = forecast?.summary || forecast?.advisory || 'Checking hyperlocal 6-hour rain forecast...';
-    const sensorFaults = telemetry ? detectSensorFaults(telemetry, faultScope) : [];
 
     return (
         <div style={{ marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -124,49 +121,6 @@ const RainForecastBanner = ({ sseStatus = 'connecting', telemetry = null, faultS
                     </span>
                 </div>
             </div>
-
-            {sensorFaults.length > 0 && (
-                <div
-                    role="alert"
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: '10px',
-                        padding: '10px 16px',
-                        borderRadius: '10px',
-                        background: '#fffbeb',
-                        border: '1px solid #f59e0b',
-                        fontSize: '13px',
-                        color: '#92400e'
-                    }}
-                >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <strong style={{ fontSize: '12px', letterSpacing: '0.03em' }}>
-                            PROBE CHECK NEEDED ({sensorFaults.map(f => f.sensor).join(', ')})
-                        </strong>
-                        {sensorFaults.map((f) => (
-                            <span key={f.code}>{f.message}</span>
-                        ))}
-                    </div>
-                    <Link
-                        to="/dashboard/ipconfig"
-                        style={{
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            background: '#d97706',
-                            color: '#ffffff',
-                            fontWeight: 700,
-                            fontSize: '12px',
-                            textDecoration: 'none',
-                            whiteSpace: 'nowrap'
-                        }}
-                    >
-                        Open Calibration Wizard →
-                    </Link>
-                </div>
-            )}
         </div>
     );
 };

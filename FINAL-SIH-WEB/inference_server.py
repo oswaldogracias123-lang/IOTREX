@@ -158,6 +158,26 @@ def generate_agronomic_analysis(disease_name: str, confidence: float, count: int
     }
 
 
+def _auto_white_balance_grow_light(image: Image.Image) -> Image.Image:
+    """
+    Neutralizes heavy blue/purple/red LED grow-light color casts (Gray-World white balance)
+    so YOLO11 and OpenCV ExG foliage analysis can accurately detect leaves under grow lights.
+    Leaves normally-lit daylight images untouched.
+    """
+    arr = np.array(image, dtype=np.float32)
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        return image
+    r_mean, g_mean, b_mean = float(arr[:, :, 0].mean()), float(arr[:, :, 1].mean()), float(arr[:, :, 2].mean())
+    if (b_mean - g_mean) > 12.0 or (r_mean - g_mean) > 18.0:
+        avg = (r_mean + g_mean + b_mean) / 3.0
+        balanced = np.empty_like(arr)
+        balanced[:, :, 0] = np.clip(arr[:, :, 0] * (avg / max(r_mean, 1.0)), 0, 255)
+        balanced[:, :, 1] = np.clip(arr[:, :, 1] * (avg / max(g_mean, 1.0)), 0, 255)
+        balanced[:, :, 2] = np.clip(arr[:, :, 2] * (avg / max(b_mean, 1.0)), 0, 255)
+        return Image.fromarray(balanced.astype(np.uint8))
+    return image
+
+
 def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None):
     """
     Dedicated Plant-Only Computer Vision detector (strictly separated from the IP102 pest model).
@@ -165,9 +185,9 @@ def analyze_plant_canopy_cv(image: Image.Image, crop_name: Optional[str] = None)
     Returns NULL / empty detections when no real plant foliage is in view.
     """
     start = time.time()
-    work_img = image
-    if max(image.size) > 640:
-        work_img = image.copy()
+    work_img = _auto_white_balance_grow_light(image)
+    if max(work_img.size) > 640:
+        work_img = work_img.copy()
         work_img.thumbnail((640, 640), Image.Resampling.LANCZOS)
     rgb = np.array(work_img)
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
@@ -528,19 +548,20 @@ def analyze_unified_plant_yolo(image: Image.Image, crop_name: Optional[str] = No
         return analyze_plant_canopy_cv(image, crop_name=crop_name)
 
     start = time.time()
-    img_w, img_h = image.size
+    infer_image = _auto_white_balance_grow_light(image)
+    img_w, img_h = infer_image.size
 
     plant_res, plant_dets, plant_boxes, plant_lesions = None, [], [], []
     if plant_model is not None:
         plant_res = plant_model.predict(
-            source=image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
+            source=infer_image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
         )[0]
         plant_dets, plant_boxes, plant_lesions = _extract_yolo_boxes(plant_res, PLANT_CLASS_NAMES, img_w, img_h)
 
     end_res, end_dets, end_boxes, end_lesions = None, [], [], []
     if endangered_model is not None:
         end_res = endangered_model.predict(
-            source=image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
+            source=infer_image, imgsz=PLANT_IMG_SIZE, conf=PLANT_CONF_THRESHOLD, iou=0.45, agnostic_nms=True, verbose=False
         )[0]
         end_dets, end_boxes, end_lesions = _extract_yolo_boxes(end_res, ENDANGERED_CLASS_NAMES, img_w, img_h)
 

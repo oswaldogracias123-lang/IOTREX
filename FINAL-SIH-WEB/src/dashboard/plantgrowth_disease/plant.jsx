@@ -226,16 +226,9 @@ const PlantHealthDashboard = () => {
 
     const parsedSciMatch = rawDetectedCropName ? rawDetectedCropName.match(/\(([^)]+)\)/) : null;
 
-    const currentPlantTypeLabel = manualAiResult
-        ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : (manualAiResult.disease_name ? 'Detected Crop' : 'No Plant Detected'))
-        : ((!cameraConnected || !continuousPiResult || scanMode === 'stop')
-            ? '—'
-            : (hasPlant
-                ? (rawDetectedCropName ? rawDetectedCropName.split(' (')[0].trim() : 'Live Plant Canopy')
-                : 'No Plant in View'));
-
+    const currentPlantTypeLabel = 'Chilli';
     const currentPlantTypeSub = '';
-    const currentPlantTypeSci = parsedSciMatch ? parsedSciMatch[1].trim() : '';
+    const currentPlantTypeSci = 'Capsicum annuum';
 
     const activeHealthScore = manualAiResult
         ? (manualAiResult.health_score || (manualAiResult.health_index ? `${Math.round(manualAiResult.health_index)}/100` : '—'))

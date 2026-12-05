@@ -455,7 +455,7 @@ export const destroyCharts = () => {
 
 export const downloadReport = (type) => {
     const cropHealth = document.getElementById('cropHealth')?.innerText || 'Healthy';
-    const plantType = document.getElementById('plantType')?.innerText || 'Tomato (Solanum lycopersicum)';
+    const plantType = document.getElementById('plantType')?.innerText || 'Chilli (Capsicum annuum)';
     const soilMoisture = document.getElementById('soilMoisture')?.innerText || '68%';
     const healthScore = (document.getElementById('plantHealthScore')?.innerText || document.getElementById('growthStage')?.innerText || '88').replace(/\/100/g, '').trim();
     const diseaseRisk = document.getElementById('diseaseRisk')?.innerText || 'LOW';
